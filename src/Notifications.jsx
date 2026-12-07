@@ -17,7 +17,7 @@ function timeAgo(iso) {
 
 const GROUPS = [["messages", "💬 Messages"], ["payments", "💳 Payments"], ["other", "📩 Requests"]];
 
-export default function Notifications({ onBack, onOpenReservations, onOpenHost }) {
+export default function Notifications({ onBack, onOpenReservations, onOpenHost, onOpenSpace }) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState("all");
@@ -85,6 +85,14 @@ export default function Notifications({ onBack, onOpenReservations, onOpenHost }
     return () => { alive = false; };
   }, []);
 
+  async function openItem(n) {
+    if (n.type === "messages" && !n.host && n.spaceId && onOpenSpace) {
+      const { data: sp } = await supabase.from("spaces").select("*").eq("id", n.spaceId).maybeSingle();
+      if (sp) { onOpenSpace(sp); return; }
+    }
+    if (n.host) onOpenHost(); else onOpenReservations();
+  }
+
   const shown = items.filter((n) => tab === "all" || n.type === tab);
   const hasNew = (t) => items.some((n) => n.isNew && (t === "all" || n.type === t));
 
@@ -125,7 +133,7 @@ export default function Notifications({ onBack, onOpenReservations, onOpenHost }
               {list.map((n) => (
                 <button
                   key={n.key}
-                  onClick={() => (n.host ? onOpenHost() : onOpenReservations())}
+                  onClick={() => openItem(n)}
                   style={{ display: "block", width: "100%", border: "none", cursor: "pointer", borderRadius: 12, padding: 12, marginBottom: 8, textAlign: "center", background: n.isNew ? "#ECEEF2" : "#DCE6FF", color: "#000000" }}
                 >
                   <div style={{ fontSize: 14, fontWeight: n.isNew ? 800 : 700 }}>{n.icon} {n.title}</div>
