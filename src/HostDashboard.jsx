@@ -383,7 +383,7 @@ export default function HostDashboard({ onBack }) {
                   const current = hourlyOn && longOn ? "both" : longOn ? "long_term" : "hourly";
                   const opts = [["hourly", "Hourly"], ["long_term", "Long-Term"], ["both", "Both"]];
                   return (
-                    <div style={{ marginTop: 28 }}>
+                    <div style={{ marginTop: 20 }}>
                       <div style={{ textAlign: "center", textDecoration: "underline", fontWeight: 700, fontSize: 14, color: "#000000", marginBottom: 8 }}>Booking Types</div>
                       <div style={{ display: "flex", background: "#C9D6EE", borderRadius: 14, padding: 4, gap: 4 }}>
                         {opts.map(([key, label]) => (
