@@ -169,6 +169,7 @@ export default function MessageThread({ reservationId, recipientId, recipientEma
       </div>
       <form onSubmit={handleSend} style={{ display: "flex", gap: 6 }}>
         <input
+          autoFocus
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder="Type a message..."
