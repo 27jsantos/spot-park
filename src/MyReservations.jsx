@@ -237,7 +237,7 @@ export default function MyReservations({ onBack, onSwitch }) {
                   return (
                     <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 8, margin: "8px 0" }}>
                       {ls.map((l, li) => (
-                        <span key={li} style={{ background: "#F0F1F4", borderRadius: 16, padding: "6px 14px", fontSize: 13, color: "#000000", fontWeight: 600 }}>{l.value}</span>
+                        <span key={li} style={{ background: "#D9DCE3", borderRadius: 16, padding: "6px 14px", fontSize: 13, color: "#000000", fontWeight: 600 }}>{l.value}</span>
                       ))}
                     </div>
                   );

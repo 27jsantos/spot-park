@@ -13,7 +13,7 @@ const FIT_COPY = {
 };
 
 // White input style used by every date/time box
-const smallInputStyle = {
+const dateInputStyle = {
   display: "block",
   width: "100%",
   boxSizing: "border-box",
@@ -24,21 +24,6 @@ const smallInputStyle = {
   background: "#FFFFFF",
   color: "#1E2233",
   fontSize: 13,
-};
-
-const dateInputStyle = {
-  display: "block",
-  width: "100%",
-  boxSizing: "border-box",
-  padding: 8,
-  marginTop: 2,
-  border: "none",
-  borderRadius: 8,
-  background: "#EEF3FF",
-  color: "#000000",
-  fontSize: 13,
-  fontWeight: 700,
-  textAlign: "center",
 };
 
 function fitStatus(space, vehicle) {
@@ -211,7 +196,7 @@ function LongTermRequest({ space, onSubmitted }) {
     <div style={{ marginTop: 12 }}>
       <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
         <div style={{ flex: 1 }}>
-          <label style={{ display: "block", textAlign: "center", fontSize: 12, fontWeight: 700, color: "#000000" }}>Start date</label>
+          <label style={{ fontSize: 12, fontWeight: 700, color: "#000000" }}>Start date</label>
           <DatePicker
             selected={startDate}
             onChange={setStartDate}
@@ -220,12 +205,11 @@ function LongTermRequest({ space, onSubmitted }) {
             endDate={endDate}
             minDate={new Date()}
             placeholderText="Select"
-            dateFormat="MMM d"
             customInput={<input style={dateInputStyle} />}
           />
         </div>
         <div style={{ flex: 1 }}>
-          <label style={{ display: "block", textAlign: "center", fontSize: 12, fontWeight: 700, color: "#000000" }}>End date</label>
+          <label style={{ fontSize: 12, fontWeight: 700, color: "#000000" }}>End date</label>
           <DatePicker
             selected={endDate}
             onChange={setEndDate}
@@ -234,16 +218,14 @@ function LongTermRequest({ space, onSubmitted }) {
             endDate={endDate}
             minDate={startDate || new Date()}
             placeholderText="Select"
-            dateFormat="MMM d"
             customInput={<input style={dateInputStyle} />}
           />
         </div>
       </div>
 
       {days > 0 && (
-        <div style={{ background: "#1E8E3E", color: "#FFFFFF", borderRadius: 16, padding: "3px 14px", margin: "10px auto", textAlign: "center", width: "fit-content" }}>
-          <div style={{ fontSize: 13 }}>{days} day{days === 1 ? "" : "s"} × ${space.daily_price}/day</div>
-          <div style={{ fontSize: 19, fontWeight: 800 }}>${total.toFixed(2)}</div>
+        <div style={{ fontSize: 13, color: "#1E2233", marginBottom: 10 }}>
+          {days} day{days === 1 ? "" : "s"} × ${space.daily_price}/day = <strong>${total.toFixed(2)}</strong>
         </div>
       )}
 
@@ -448,7 +430,7 @@ export default function SpaceDetail({ space, vehicle, onBack, ratingInfo }) {
                       dateFormat="MMM d, h:mm aa"
                       minDate={new Date()}
                       placeholderText="Select"
-                      customInput={<input style={smallInputStyle} />}
+                      customInput={<input style={dateInputStyle} />}
                     />
                   </div>
                   <div style={{ flex: 1 }}>
@@ -456,7 +438,7 @@ export default function SpaceDetail({ space, vehicle, onBack, ratingInfo }) {
                     <select
                       value={hours}
                       onChange={(e) => setHours(Number(e.target.value))}
-                      style={{ ...smallInputStyle, height: 34 }}
+                      style={{ ...dateInputStyle, height: 34 }}
                     >
                       {Array.from({ length: 24 }, (_, i) => i + 1).map((n) => (
                         <option key={n} value={n}>{n}</option>
@@ -465,9 +447,8 @@ export default function SpaceDetail({ space, vehicle, onBack, ratingInfo }) {
                   </div>
                 </div>
 
-                <div style={{ background: "#1E8E3E", color: "#FFFFFF", borderRadius: 16, padding: "3px 14px", margin: "10px auto", textAlign: "center", width: "fit-content" }}>
-                  <div style={{ fontSize: 13 }}>{hours} hour{hours === 1 ? "" : "s"} × ${space.price}/hr</div>
-                  <div style={{ fontSize: 19, fontWeight: 800 }}>${total.toFixed(2)}</div>
+                <div style={{ fontSize: 13, color: "#1E2233", marginBottom: 10 }}>
+                  {hours} hour{hours === 1 ? "" : "s"} × ${space.price}/hr = <strong>${total.toFixed(2)}</strong>
                 </div>
 
                 {timeError && <div style={{ color: "#a33030", fontSize: 12, marginBottom: 8 }}>{timeError}</div>}

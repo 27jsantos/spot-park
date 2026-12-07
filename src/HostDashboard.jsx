@@ -232,7 +232,7 @@ export default function HostDashboard({ onBack, onSwitch }) {
                   return (
                     <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 8, margin: "6px 0 8px" }}>
                       {ls.map((l, li) => (
-                        <span key={li} style={{ background: "#F0F1F4", borderRadius: 16, padding: "6px 14px", fontSize: 13, color: "#000000", fontWeight: 600 }}>{l.value}</span>
+                        <span key={li} style={{ background: "#D9DCE3", borderRadius: 16, padding: "6px 14px", fontSize: 13, color: "#000000", fontWeight: 600 }}>{l.value}</span>
                       ))}
                     </div>
                   );
@@ -273,7 +273,7 @@ export default function HostDashboard({ onBack, onSwitch }) {
                   return (
                     <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 8, margin: "6px 0 8px" }}>
                       {ls.map((l, li) => (
-                        <span key={li} style={{ background: "#F0F1F4", borderRadius: 16, padding: "6px 14px", fontSize: 13, color: "#000000", fontWeight: 600 }}>{l.value}</span>
+                        <span key={li} style={{ background: "#D9DCE3", borderRadius: 16, padding: "6px 14px", fontSize: 13, color: "#000000", fontWeight: 600 }}>{l.value}</span>
                       ))}
                     </div>
                   );
@@ -384,7 +384,7 @@ export default function HostDashboard({ onBack, onSwitch }) {
                     return (
                       <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 8, margin: "8px 0 10px" }}>
                         {chips.map((c, ci) => (
-                          <span key={ci} style={{ background: "#F0F1F4", borderRadius: 16, padding: "6px 14px", fontSize: 13, color: "#000000", fontWeight: 600 }}>{c}</span>
+                          <span key={ci} style={{ background: "#D9DCE3", borderRadius: 16, padding: "6px 14px", fontSize: 13, color: "#000000", fontWeight: 600 }}>{c}</span>
                         ))}
                       </div>
                     );
