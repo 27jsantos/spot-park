@@ -13,6 +13,7 @@ import HostDashboard from "./HostDashboard";
 import MyReservations from "./MyReservations";
 import Notifications from "./Notifications";
 import AdminDashboard from "./AdminDashboard";
+import PhotoCarousel from "./PhotoCarousel";
 import PrivacyPolicy from "./PrivacyPolicy";
 import TermsOfService from "./TermsOfService";
 import { supabase } from "./supabaseClient";
@@ -60,6 +61,8 @@ const blueDot = L.divIcon({
 const DEFAULT_VEHICLE = { id: "suv", label: "SUV", width: 6.5, length: 16.8 };
 const DEFAULT_CENTER = [40.6546, -73.5594];
 
+const directionsUrl = (lat, lng) => (/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent) ? "https://maps.apple.com/?dirflg=d&daddr=" : "https://www.google.com/maps/dir/?api=1&destination=") + lat + "," + lng;
+const dirLinkStyle = { display: "inline-block", marginTop: 6, padding: "6px 12px", borderRadius: 14, background: "#D9730D", color: "#FFFFFF", fontWeight: 700, fontSize: 12, textDecoration: "none" };
 function distanceMiles(lat1, lng1, lat2, lng2) {
   const toRad = (d) => (d * Math.PI) / 180;
   const dLat = toRad(lat2 - lat1);
@@ -137,7 +140,8 @@ function PlacesLayer({ onStatus }) {
       {places.map((p) => (
         <Marker key={p.id} position={[p.lat, p.lng]} icon={p.kind === "train" ? trainIconFor(p.name, zoom) : landmarkIcon}>
           <Popup>
-            <strong>{p.name}</strong><br />{p.kind === "train" ? "Train Station" : "Landmark"}
+            <strong>{p.name}</strong><br />{p.kind === "train" ? "Train Station" : "Landmark"}<br />
+            <a href={directionsUrl(p.lat, p.lng)} target="_blank" rel="noopener noreferrer" style={dirLinkStyle}>🧭 Directions</a>
           </Popup>
         </Marker>
       ))}
@@ -421,7 +425,9 @@ export default function App() {
             {spacesWithLocation.map((s) => (
               <Marker key={s.id} position={[s.latitude, s.longitude]} icon={redPin}>
                 <Popup>
-                  <strong>{s.name}</strong><br />${s.price}/hr
+                  <strong>{s.name}</strong><br />${s.price}/hr<br />
+                  <a href={directionsUrl(s.latitude, s.longitude)} target="_blank" rel="noopener noreferrer" style={dirLinkStyle}>🧭 Directions</a>{" "}
+                  <button onClick={() => setSelectedSpace(s)} style={{ marginTop: 6, padding: "6px 12px", minHeight: 0, borderRadius: 14, border: "none", background: "#1E3A8A", color: "#FFFFFF", fontWeight: 700, fontSize: 12, cursor: "pointer" }}>View Listing</button>
                 </Popup>
               </Marker>
             ))}
@@ -552,7 +558,7 @@ export default function App() {
                 style={{ background: "#FFFFFF", border: "none", borderRadius: 14, marginBottom: 10, cursor: "pointer", overflow: "hidden" }}
               >
                 <div style={{ position: "relative", aspectRatio: "4 / 3", margin: "12px 12px 0", borderRadius: 8, overflow: "hidden", background: "#C9D6EE", display: "flex", alignItems: "center", justifyContent: "center", color: "#1E2233", fontSize: 12, fontWeight: 700 }}>
-                  {(s.photo_urls && s.photo_urls.length > 0 ? s.photo_urls[0] : s.photo_url) ? <img src={s.photo_urls && s.photo_urls.length > 0 ? s.photo_urls[0] : s.photo_url} alt={"Photo of " + s.name} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} /> : "Photo coming soon"}
+                  {(s.photo_urls && s.photo_urls.length > 0 ? s.photo_urls[0] : s.photo_url) ? <PhotoCarousel urls={s.photo_urls && s.photo_urls.length > 0 ? s.photo_urls : [s.photo_url]} label={"Photo of " + s.name} /> : "Photo coming soon"}
                   {s.distance != null && <div style={{ position: "absolute", top: 8, left: 8, background: "#FFFFFF", color: "#1E2233", fontSize: 11, fontWeight: 800, padding: "3px 8px", borderRadius: 20 }}>{s.distance} mi away</div>}
                 </div>
                 <div style={{ padding: 12, textAlign: "center" }}>

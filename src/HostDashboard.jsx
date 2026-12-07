@@ -5,6 +5,7 @@ import MessageThread from "./MessageThread";
 import { loadHostReviews, markReviewsSeen } from "./unread";
 import PayoutsCard from "./PayoutsCard";
 import ChatInbox from "./ChatInbox";
+import PhotoCarousel from "./PhotoCarousel";
 
 const inputStyle = { display: "block", width: "100%", padding: 8, marginTop: 4, border: "1px solid #3B4F73", borderRadius: 6, background: "#FFFFFF", color: "#1E2233", fontSize: 13 };
 
@@ -370,7 +371,7 @@ export default function HostDashboard({ onBack }) {
               <div>
                 <div style={{ textAlign: "center" }}>
                   <div style={{ width: "100%", aspectRatio: "4 / 3", borderRadius: 8, background: "#C9D6EE", overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 700, color: "#1E2233" }}>
-                    {(s.photo_urls && s.photo_urls[0]) || s.photo_url ? <img src={(s.photo_urls && s.photo_urls[0]) || s.photo_url} alt={"Photo of " + s.name} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} /> : "No photo"}
+                    {(s.photo_urls && s.photo_urls[0]) || s.photo_url ? <PhotoCarousel urls={s.photo_urls && s.photo_urls.length > 0 ? s.photo_urls : [s.photo_url]} label={"Photo of " + s.name} /> : "No photo"}
                   </div>
                   <div style={{ color: "#1E2233", fontSize: 22, fontWeight: 700, marginTop: 8, textDecoration: "underline" }}>{s.name}</div>
                   {(() => {

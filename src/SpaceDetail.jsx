@@ -357,7 +357,12 @@ export default function SpaceDetail({ space, vehicle, onBack, ratingInfo }) {
           {!isOwn && !!space.owner_id && !!myUserId && (
             <div style={{ marginBottom: 12 }}>
               <button onClick={() => setShowChat(!showChat)} style={{ display: "block", width: "100%", minHeight: 44, border: "none", borderRadius: 10, background: "#FFD60A", color: "#000000", fontWeight: 800, fontSize: 14, cursor: "pointer" }}>{showChat ? "Hide Chat" : "💬 Message Host"}</button>
-              {showChat && <MessageThread spaceId={space.id} driverId={myUserId} recipientId={space.owner_id} startOpen />}
+              {showChat && (
+                <div style={{ background: "#FFFFFF", borderRadius: 14, padding: 12, marginTop: 8 }}>
+                  <div style={{ textAlign: "center", fontSize: 13, fontWeight: 800, color: "#000000" }}>Chat With The Host</div>
+                  <MessageThread spaceId={space.id} driverId={myUserId} recipientId={space.owner_id} startOpen />
+                </div>
+              )}
             </div>
           )}
 
