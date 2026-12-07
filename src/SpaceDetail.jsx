@@ -183,7 +183,7 @@ function LongTermRequest({ space, onSubmitted }) {
             body: JSON.stringify({
               email: space.owner_email,
               subject: "New long-term request on Park Aura",
-              message: `Someone requested a long-term stay at "${space.name}". Log in to Park Aura and open Host Dashboard to approve or decline.`,
+              message: `Someone requested a long-term stay at "${space.name}". Log in to Park Aura and open My Dashboard, switch to Host, and approve or decline.`,
             }),
           }).catch(() => {});
         });
@@ -386,7 +386,7 @@ export default function SpaceDetail({ space, vehicle, onBack, ratingInfo }) {
             onClick={(e) => { if (!space.latitude || !space.longitude) { e.preventDefault(); alert("This listing doesn't have a map location yet. The host can relist it and pick the address from the suggestions."); } }}
             target="_blank"
             rel="noreferrer"
-            style={{ display: "block", background: "#D9730D", color: "#FFFFFF", fontWeight: 800, fontSize: 15, borderRadius: 12, padding: "14px 0", textAlign: "center", textDecoration: "none", marginTop: 12, marginBottom: 12, minHeight: 44, boxSizing: "border-box" }}
+            style={{ display: "block", background: "#B45309", color: "#FFFFFF", fontWeight: 800, fontSize: 15, borderRadius: 12, padding: "14px 0", textAlign: "center", textDecoration: "none", marginTop: 12, marginBottom: 12, minHeight: 44, boxSizing: "border-box" }}
           >
             🧭 Directions
           </a>
@@ -412,7 +412,7 @@ export default function SpaceDetail({ space, vehicle, onBack, ratingInfo }) {
 
           {isOwn && (
             <div style={{ background: "#FFFFFF", borderRadius: 14, padding: 14, color: "#000000", fontWeight: 800, fontSize: 14, textAlign: "center" }}>
-              This is your own listing. You can't book it. Manage it from Host Dashboard.
+              This is your own listing. You can't book it. Manage it from My Dashboard (Host side).
             </div>
           )}
           {!isOwn && (

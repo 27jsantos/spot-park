@@ -5,6 +5,7 @@ import { supabase } from "./supabaseClient";
 import { stripePromise } from "./stripeClient";
 import MessageThread from "./MessageThread";
 import ChatInbox from "./ChatInbox";
+import DashSwitch from "./DashSwitch";
 
 function PayForm({ reservation, onPaid }) {
   const stripe = useStripe();
@@ -50,7 +51,7 @@ function PayForm({ reservation, onPaid }) {
   );
 }
 
-export default function MyReservations({ onBack }) {
+export default function MyReservations({ onBack, onSwitch }) {
   const [reservations, setReservations] = useState([]);
   const [myReviews, setMyReviews] = useState({});
   const [loading, setLoading] = useState(true);
@@ -183,7 +184,7 @@ export default function MyReservations({ onBack }) {
 
   const STATUS_LABEL = {
     pending: { text: "Waiting For Host Approval", color: "#6D4AE0" },
-    confirmed: { text: "Approved — Not Paid Yet", color: "#D9730D" },
+    confirmed: { text: "Approved — Not Paid Yet", color: "#B45309" },
     declined: { text: "Declined By Host", color: "#D92D20" },
     paid: { text: "Paid", color: "#1E8E3E" },
     cancelled: { text: "Cancelled", color: "#5B6475" },
@@ -195,7 +196,9 @@ export default function MyReservations({ onBack }) {
         <button onClick={onBack} style={{ marginBottom: 16, background: "#3B4F73", border: "none", borderRadius: 6, padding: "5px 10px", minHeight: 44, color: "#FFFFFF", cursor: "pointer" }}>
           ← Back
         </button>
-        <h1 style={{ textAlign: "center", fontSize: 24, marginBottom: 16, color: "#FFFFFF", fontWeight: 800, fontFamily: "'Playfair Display', serif", textDecoration: "underline" }}>My Reservations</h1>
+        <h1 style={{ textAlign: "center", fontSize: 24, marginBottom: 16, color: "#FFFFFF", fontWeight: 800, fontFamily: "'Playfair Display', serif", textDecoration: "underline" }}>My Dashboard</h1>
+        <DashSwitch active="customer" onSwitch={onSwitch} />
+        <h2 style={{ textAlign: "center", color: "#FFFFFF", fontSize: 18, fontWeight: 800, textDecoration: "underline", margin: "0 0 10px" }}>My Reservations</h2>
 
         <ChatInbox role="driver" />
 

@@ -5,6 +5,7 @@ import MessageThread from "./MessageThread";
 import { loadHostReviews, markReviewsSeen } from "./unread";
 import PayoutsCard from "./PayoutsCard";
 import ChatInbox from "./ChatInbox";
+import DashSwitch from "./DashSwitch";
 import PhotoCarousel from "./PhotoCarousel";
 
 const inputStyle = { display: "block", width: "100%", padding: 8, marginTop: 4, border: "1px solid #3B4F73", borderRadius: 6, background: "#FFFFFF", color: "#1E2233", fontSize: 13 };
@@ -22,7 +23,7 @@ function notifyByEmail(email, subject, message) {
   });
 }
 
-export default function HostDashboard({ onBack }) {
+export default function HostDashboard({ onBack, onSwitch }) {
   const [mySpaces, setMySpaces] = useState([]);
   const [requests, setRequests] = useState([]);
   const [bookings, setBookings] = useState([]);
@@ -192,7 +193,8 @@ export default function HostDashboard({ onBack }) {
         <button onClick={onBack} style={{ marginBottom: 16, background: "#3B4F73", border: "none", borderRadius: 6, padding: "5px 10px", minHeight: 44, color: "#FFFFFF", cursor: "pointer" }}>
           ← Back
         </button>
-        <h1 style={{ textAlign: "center", textDecoration: "underline", fontSize: 28, marginBottom: 16, color: "#FFFFFF", fontWeight: 800, fontFamily: "'Playfair Display', serif" }}>Host Dashboard</h1>
+        <h1 style={{ textAlign: "center", textDecoration: "underline", fontSize: 28, marginBottom: 16, color: "#FFFFFF", fontWeight: 800, fontFamily: "'Playfair Display', serif" }}>My Dashboard</h1>
+        <DashSwitch active="host" onSwitch={onSwitch} />
 
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 12 }}>
           <div style={{ background: "#FFFFFF", borderRadius: 12, padding: 12 }}>
@@ -262,7 +264,7 @@ export default function HostDashboard({ onBack }) {
               <div key={r.id} style={{ background: "#FFFFFF", borderRadius: 12, padding: 14, marginBottom: 10 }}>
                 <div style={{ textAlign: "center", fontSize: 18, fontWeight: 700, color: "#1E2233", textDecoration: "underline" }}>{r.space_name}</div>
                 {!!r.status && (
-                  <div style={{ display: "block", width: "fit-content", margin: "6px auto 2px", color: "#FFFFFF", fontSize: 13, fontWeight: 700, padding: "4px 12px", borderRadius: 12, background: r.status === "paid" ? "#1E8E3E" : r.status === "confirmed" ? "#D9730D" : r.status === "declined" ? "#D92D20" : r.status === "cancelled" ? "#5B6475" : "#6D4AE0" }}>
+                  <div style={{ display: "block", width: "fit-content", margin: "6px auto 2px", color: "#FFFFFF", fontSize: 13, fontWeight: 700, padding: "4px 12px", borderRadius: 12, background: r.status === "paid" ? "#1E8E3E" : r.status === "confirmed" ? "#B45309" : r.status === "declined" ? "#D92D20" : r.status === "cancelled" ? "#5B6475" : "#6D4AE0" }}>
                     {r.status === "paid" ? "Paid" : r.status === "confirmed" ? "Approved — Not Paid Yet" : r.status === "declined" ? "Declined" : r.status === "cancelled" ? "Cancelled By Driver" : "Waiting For Your Approval"}
                   </div>
                 )}

@@ -62,7 +62,7 @@ const DEFAULT_VEHICLE = { id: "suv", label: "SUV", width: 6.5, length: 16.8 };
 const DEFAULT_CENTER = [40.6546, -73.5594];
 
 const directionsUrl = (lat, lng) => (/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent) ? "https://maps.apple.com/?dirflg=d&daddr=" : "https://www.google.com/maps/dir/?api=1&destination=") + lat + "," + lng;
-const dirLinkStyle = { display: "inline-block", marginTop: 6, padding: "6px 12px", borderRadius: 14, background: "#D9730D", color: "#FFFFFF", fontWeight: 700, fontSize: 12, textDecoration: "none" };
+const dirLinkStyle = { display: "inline-block", marginTop: 6, padding: "6px 12px", borderRadius: 14, background: "#B45309", color: "#FFFFFF", fontWeight: 700, fontSize: 12, textDecoration: "none" };
 function distanceMiles(lat1, lng1, lat2, lng2) {
   const toRad = (d) => (d * Math.PI) / 180;
   const dLat = toRad(lat2 - lat1);
@@ -82,7 +82,7 @@ function fitStatus(space, vehicle) {
 const FIT_COPY = {
   good: { label: "Fits your", ring: "#639922", bg: "#EAF3DE", text: "#3B6D11" },
   tight: { label: "Tight fit for your", ring: "#EF9F27", bg: "#FAEEDA", text: "#854F0B" },
-  bad: { label: "Not recommended for your", ring: "#E24B4A", bg: "#FCEBEB", text: "#791F1F" },
+  bad: { label: "Not recommended for your", ring: "#C93432", bg: "#FCEBEB", text: "#791F1F" },
 };
 
 function FitDiagram({ status }) {
@@ -334,8 +334,8 @@ export default function App() {
   }
 
   if (viewingNotifications) return <Notifications onBack={() => setViewingNotifications(false)} onOpenReservations={() => { setViewingNotifications(false); setViewingReservations(true); }} onOpenHost={() => { setViewingNotifications(false); setViewingDashboard(true); }} />;
-  if (viewingDashboard) return <HostDashboard onBack={() => setViewingDashboard(false)} />;
-  if (viewingReservations) return <MyReservations onBack={() => setViewingReservations(false)} />;
+  if (viewingDashboard) return <HostDashboard onBack={() => setViewingDashboard(false)} onSwitch={() => { setViewingDashboard(false); setViewingReservations(true); }} />;
+  if (viewingReservations) return <MyReservations onBack={() => setViewingReservations(false)} onSwitch={() => { setViewingReservations(false); setViewingDashboard(true); }} />;
   if (viewingPrivacy) return <PrivacyPolicy onBack={() => setViewingPrivacy(false)} />;
   if (viewingTerms) return <TermsOfService onBack={() => setViewingTerms(false)} />;
 
@@ -491,7 +491,7 @@ export default function App() {
             >
               🔔
               {newHost + newDriver + newRequests + toPay > 0 && (
-                <span style={{ position: "absolute", top: -3, right: -3, minWidth: 20, height: 20, borderRadius: 10, background: "#E24B4A", color: "#FFFFFF", fontSize: 11, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center", padding: "0 4px", border: "2px solid #0d2c64", boxSizing: "border-box" }}>{newHost + newDriver + newRequests + toPay}</span>
+                <span style={{ position: "absolute", top: -3, right: -3, minWidth: 20, height: 20, borderRadius: 10, background: "#C93432", color: "#FFFFFF", fontSize: 11, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center", padding: "0 4px", border: "2px solid #0d2c64", boxSizing: "border-box" }}>{newHost + newDriver + newRequests + toPay}</span>
               )}
             </button>
           </div>
@@ -516,7 +516,7 @@ export default function App() {
             onClick={() => setViewingDashboard(true)}
             style={{ width: "100%", background: "#FFD60A", color: "#1E2233", fontWeight: 800, border: "none", padding: 11, borderRadius: 10, marginBottom: 8, fontSize: 14, cursor: "pointer" }}
           >
-            Host Dashboard
+            My Dashboard
             {newHost > 0 && <div style={{ fontSize: 12, fontWeight: 700, color: "#1E2233", marginTop: 3 }}>{newHost} New {newHost === 1 ? "Message" : "Messages"}</div>}
             {newReviews > 0 && <div style={{ fontSize: 12, fontWeight: 700, color: "#1E2233", marginTop: 3 }}>{newReviews} New {newReviews === 1 ? "Review" : "Reviews"}</div>}
             {newRequests > 0 && <div style={{ fontSize: 12, fontWeight: 700, color: "#1E2233", marginTop: 3 }}>{newRequests} New {newRequests === 1 ? "Request" : "Requests"} To Answer</div>}
