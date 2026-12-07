@@ -227,9 +227,10 @@ export default function HostDashboard({ onBack }) {
                 {(() => {
                   const ls = bookingLines(r, mySpaces.find((x) => x.id === r.space_id));
                   return (
-                    <div style={{ textAlign: "center", margin: "6px 0 8px", color: "#000000" }}>
-                      <div style={{ fontSize: 15, fontWeight: 700 }}>{ls[0].value}</div>
-                      {ls.length > 1 && <div style={{ fontSize: 14, marginTop: 2 }}>{ls.slice(1).map((l) => l.value).join(" · ")}</div>}
+                    <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 8, margin: "6px 0 8px" }}>
+                      {ls.map((l, li) => (
+                        <span key={li} style={{ background: "#E3F2FF", borderRadius: 16, padding: "6px 14px", fontSize: 13, color: "#000000", fontWeight: 600 }}>{l.value}</span>
+                      ))}
                     </div>
                   );
                 })()}
@@ -267,9 +268,10 @@ export default function HostDashboard({ onBack }) {
                 {(() => {
                   const ls = bookingLines(r, mySpaces.find((x) => x.id === r.space_id));
                   return (
-                    <div style={{ textAlign: "center", margin: "6px 0 8px", color: "#000000" }}>
-                      <div style={{ fontSize: 15, fontWeight: 700 }}>{ls[0].value}</div>
-                      {ls.length > 1 && <div style={{ fontSize: 14, marginTop: 2 }}>{ls.slice(1).map((l) => l.value).join(" · ")}</div>}
+                    <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 8, margin: "6px 0 8px" }}>
+                      {ls.map((l, li) => (
+                        <span key={li} style={{ background: "#E3F2FF", borderRadius: 16, padding: "6px 14px", fontSize: 13, color: "#000000", fontWeight: 600 }}>{l.value}</span>
+                      ))}
                     </div>
                   );
                 })()}
@@ -379,7 +381,7 @@ export default function HostDashboard({ onBack }) {
                     return (
                       <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 8, margin: "8px 0 10px" }}>
                         {chips.map((c, ci) => (
-                          <span key={ci} style={{ background: "#DCE6FF", borderRadius: 16, padding: "6px 14px", fontSize: 13, color: "#000000", fontWeight: 600 }}>{c}</span>
+                          <span key={ci} style={{ background: "#E3F2FF", borderRadius: 16, padding: "6px 14px", fontSize: 13, color: "#000000", fontWeight: 600 }}>{c}</span>
                         ))}
                       </div>
                     );
