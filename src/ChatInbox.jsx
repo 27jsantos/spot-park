@@ -16,7 +16,8 @@ function shortAgo(iso) {
 export default function ChatInbox({ role }) {
   const [groups, setGroups] = useState(null);
   const [openKey, setOpenKey] = useState(null);
-  const [openGroups, setOpenGroups] = useState({});
+  const [openSpace, setOpenSpace] = useState(null);
+  const [pressedId, setPressedId] = useState(null);
 
   async function load() {
     const { data: { user } } = await supabase.auth.getUser();
@@ -63,7 +64,7 @@ export default function ChatInbox({ role }) {
 
   return (
     <div style={{ background: "#FFFFFF", borderRadius: 14, padding: 14, marginBottom: 16 }}>
-      <div style={{ textAlign: "center", fontSize: 16, fontWeight: 800, color: "#000000", textDecoration: "underline", marginBottom: 10 }}>💬 Messages</div>
+      <div style={{ textAlign: "center", fontSize: 16, fontWeight: 800, color: "#000000", textDecoration: "underline", marginBottom: 18 }}>💬 Messages</div>
       {groups && groups.length === 0 && (
         <div style={{ textAlign: "center", color: "#000000", fontSize: 13 }}>
           {role === "host" ? "No messages yet. Drivers can message you from your listing." : "No messages yet. Click Message Host on any listing to start a chat."}
@@ -72,47 +73,59 @@ export default function ChatInbox({ role }) {
       {totalUnread > 0 && (
         <button
           onClick={() => {
-            const o = {};
-            (groups || []).forEach((g) => { if (g.chats.some((c) => c.unread > 0)) o[g.spaceId] = true; });
-            setOpenGroups(o);
+            const g = (groups || []).find((x) => x.chats.some((c) => c.unread > 0));
+            if (g) setOpenSpace(g.spaceId);
           }}
-          style={{ display: "block", width: "100%", background: "#FFD60A", border: "none", borderRadius: 19, minHeight: 38, fontSize: 15, fontWeight: 800, color: "#000000", cursor: "pointer", marginBottom: 10 }}
+          style={{ display: "block", width: "100%", background: "#FFD60A", border: "none", borderRadius: 19, minHeight: 38, fontSize: 15, fontWeight: 800, color: "#000000", cursor: "pointer", marginBottom: 14 }}
         >
-          {totalUnread} Unread {totalUnread === 1 ? "Message" : "Messages"}
+          New {totalUnread === 1 ? "Message" : "Messages"}
+          <span style={{ display: "inline-block", marginLeft: 8, background: "#B42318", color: "#FFFFFF", fontWeight: 800, fontSize: 12, borderRadius: 11, minWidth: 22, height: 22, lineHeight: "22px", padding: "0 6px", boxSizing: "border-box", verticalAlign: "middle" }}>{totalUnread}</span>
         </button>
       )}
-      {(groups || []).map((g) => {
-        const isOpen = !!openGroups[g.spaceId];
-        const gUnread = g.chats.reduce((n, c) => n + c.unread, 0);
-        return (
-          <div key={g.spaceId} style={{ marginBottom: 8 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 10 }}>
+        {(groups || []).map((g) => {
+          const gUnread = g.chats.reduce((n, c) => n + c.unread, 0);
+          const sel = openSpace === g.spaceId;
+          return (
             <button
-              onClick={() => setOpenGroups({ ...openGroups, [g.spaceId]: !isOpen })}
-              style={{ display: "flex", alignItems: "center", width: "100%", textAlign: "left", background: "#DCE6FF", border: "none", borderRadius: 9, minHeight: 40, padding: "0 12px", cursor: "pointer", boxSizing: "border-box", gap: 8 }}
+              key={g.spaceId}
+              onClick={() => setOpenSpace(sel ? null : g.spaceId)}
+              onMouseDown={() => setPressedId("t" + g.spaceId)} onMouseUp={() => setPressedId(null)} onMouseLeave={() => setPressedId(null)}
+              onTouchStart={() => setPressedId("t" + g.spaceId)} onTouchEnd={() => setPressedId(null)}
+              style={{ position: "relative", transform: pressedId === "t" + g.spaceId ? "translateY(3px)" : "none", background: pressedId === "t" + g.spaceId ? "#AFC8F5" : "#DCE6FF", border: "2px solid " + (sel ? "#1D6FD0" : pressedId === "t" + g.spaceId ? "#AFC8F5" : "#DCE6FF"), borderRadius: 10, minHeight: 78, padding: 8, cursor: "pointer", color: "#000000", textAlign: "center", boxSizing: "border-box", minWidth: 0 }}
             >
-              <span style={{ flex: 1, minWidth: 0, fontSize: 15, fontWeight: 800, color: "#000000", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{isOpen ? "▾ " : "▸ "}{g.name} ({g.chats.length})</span>
-              {gUnread > 0 && <span style={{ background: "#B42318", color: "#FFFFFF", fontWeight: 800, fontSize: 11, borderRadius: 12, padding: "2px 8px" }}>{gUnread} New</span>}
+              {gUnread > 0 && <span style={{ position: "absolute", top: 6, right: 6, background: "#B42318", color: "#FFFFFF", fontWeight: 800, fontSize: 11, borderRadius: 10, minWidth: 20, padding: "1px 6px", boxSizing: "border-box" }}>{gUnread} New</span>}
+              <span style={{ display: "block", fontSize: 14, fontWeight: 800, textDecoration: "underline", marginBottom: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{g.name}</span>
+              <span style={{ display: "block", fontSize: 11, marginTop: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{g.chats[0].last.body}</span>
+              <span style={{ display: "block", fontSize: 11, marginTop: 2, fontWeight: 700 }}>{g.chats.length} {g.chats.length === 1 ? "chat" : "chats"}</span>
             </button>
-            {isOpen && g.chats.map((c) => (
-              <div key={c.key} style={{ marginTop: 5, marginLeft: 16 }}>
-                <button
-                  onClick={() => { setOpenKey(openKey === c.key ? null : c.key); setTimeout(load, 1500); }}
-                  style={{ display: "flex", width: "100%", textAlign: "left", background: "#EEF3FF", border: "none", borderRadius: 8, padding: "6px 10px", minHeight: 44, cursor: "pointer", boxSizing: "border-box", alignItems: "center", gap: 8 }}
-                >
-                  <span style={{ flex: 1, minWidth: 0 }}>
-                    <span style={{ display: "block", fontSize: 13, fontWeight: 700, color: "#000000", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{role === "host" ? (c.email || "Customer") : "Host"} · {shortAgo(c.last.created_at)}</span>
-                    <span style={{ display: "block", fontSize: 11, color: "#000000", marginTop: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.last.body}</span>
-                  </span>
-                  {c.unread > 0 && <span style={{ background: "#B42318", color: "#FFFFFF", fontWeight: 800, fontSize: 11, borderRadius: 10, padding: "2px 8px" }}>{c.unread} New</span>}
-                </button>
-                {openKey === c.key && (
-                  <MessageThread spaceId={c.spaceId} driverId={c.driverId} driverEmail={c.email} recipientId={c.other} startOpen />
-                )}
-              </div>
-            ))}
-          </div>
-        );
-      })}
+          );
+        })}
+      </div>
+      {(groups || []).filter((g) => g.spaceId === openSpace).map((g) => (
+        <div key={g.spaceId} style={{ marginTop: 10, paddingTop: 14, borderTop: "1px solid #C4C9D4" }}>
+          <div style={{ textAlign: "center", fontSize: 14, fontWeight: 800, color: "#000000", textDecoration: "underline", marginBottom: 10 }}>{g.name}</div>
+          {g.chats.map((c) => (
+            <div key={c.key} style={{ marginBottom: 8 }}>
+              <button
+                onClick={() => { setOpenKey(openKey === c.key ? null : c.key); setTimeout(load, 1500); }}
+                onMouseDown={() => setPressedId(c.key)} onMouseUp={() => setPressedId(null)} onMouseLeave={() => setPressedId(null)}
+                onTouchStart={() => setPressedId(c.key)} onTouchEnd={() => setPressedId(null)}
+                style={{ display: "flex", width: "100%", textAlign: "left", transform: pressedId === c.key ? "translateY(3px)" : "none", background: pressedId === c.key ? "#AFC8F5" : "#EEF3FF", border: "none", borderRadius: 8, padding: "6px 10px", minHeight: 44, cursor: "pointer", boxSizing: "border-box", alignItems: "center", gap: 8 }}
+              >
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  <span style={{ display: "block", fontSize: 13, fontWeight: 700, color: "#000000", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{role === "host" ? (c.email || "Customer") : "Host"} · {shortAgo(c.last.created_at)}</span>
+                  <span style={{ display: "block", fontSize: 11, color: "#000000", marginTop: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.last.body}</span>
+                </span>
+                {c.unread > 0 && <span style={{ background: "#B42318", color: "#FFFFFF", fontWeight: 800, fontSize: 11, borderRadius: 10, padding: "2px 8px" }}>{c.unread} New</span>}
+              </button>
+              {openKey === c.key && (
+                <MessageThread spaceId={c.spaceId} driverId={c.driverId} driverEmail={c.email} recipientId={c.other} startOpen />
+              )}
+            </div>
+          ))}
+        </div>
+      ))}
     </div>
   );
 }
