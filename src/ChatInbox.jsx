@@ -3,12 +3,20 @@ import { supabase } from "./supabaseClient";
 import MessageThread from "./MessageThread";
 import { getSeen, chatKey } from "./unread";
 
-const COLORS = ["#2F7BF5", "#A21CAF", "#1E8E3E", "#D9730D", "#0E7490"];
+function shortAgo(iso) {
+  const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+  if (m < 1) return "now";
+  if (m < 60) return m + "m";
+  const h = Math.round(m / 60);
+  if (h < 24) return h + "h";
+  return Math.round(h / 24) + "d";
+}
 
 // Messages grouped by listing, then by customer. role = "host" or "driver".
 export default function ChatInbox({ role }) {
   const [groups, setGroups] = useState(null);
   const [openKey, setOpenKey] = useState(null);
+  const [openGroups, setOpenGroups] = useState({});
 
   async function load() {
     const { data: { user } } = await supabase.auth.getUser();
@@ -51,6 +59,8 @@ export default function ChatInbox({ role }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const totalUnread = (groups || []).reduce((n, g) => n + g.chats.reduce((m, c) => m + c.unread, 0), 0);
+
   return (
     <div style={{ background: "#FFFFFF", borderRadius: 14, padding: 14, marginBottom: 16 }}>
       <div style={{ textAlign: "center", fontSize: 16, fontWeight: 800, color: "#000000", textDecoration: "underline", marginBottom: 10 }}>💬 Messages</div>
@@ -59,26 +69,41 @@ export default function ChatInbox({ role }) {
           {role === "host" ? "No messages yet. Drivers can message you from your listing." : "No messages yet. Click Message Host on any listing to start a chat."}
         </div>
       )}
-      {(groups || []).map((g, gi) => {
-        const color = COLORS[gi % COLORS.length];
+      {totalUnread > 0 && (
+        <button
+          onClick={() => {
+            const o = {};
+            (groups || []).forEach((g) => { if (g.chats.some((c) => c.unread > 0)) o[g.spaceId] = true; });
+            setOpenGroups(o);
+          }}
+          style={{ display: "block", width: "100%", background: "#FFD60A", border: "none", borderRadius: 28, minHeight: 48, fontSize: 16, fontWeight: 800, color: "#000000", cursor: "pointer", marginBottom: 12 }}
+        >
+          {totalUnread} Unread {totalUnread === 1 ? "Message" : "Messages"}
+        </button>
+      )}
+      {(groups || []).map((g) => {
+        const isOpen = !!openGroups[g.spaceId];
+        const gUnread = g.chats.reduce((n, c) => n + c.unread, 0);
         return (
-          <div key={g.spaceId} style={{ marginBottom: 14 }}>
-            <div style={{ background: color, borderRadius: 8, padding: "8px 12px", marginBottom: 6, fontSize: 14, fontWeight: 800, color: "#FFFFFF", textDecoration: "underline", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{g.name}</div>
-            {g.chats.map((c) => (
-              <div key={c.key} style={{ marginBottom: 6 }}>
+          <div key={g.spaceId} style={{ marginBottom: 10 }}>
+            <button
+              onClick={() => setOpenGroups({ ...openGroups, [g.spaceId]: !isOpen })}
+              style={{ display: "flex", alignItems: "center", width: "100%", textAlign: "left", background: "#E4E6EB", border: "none", borderRadius: 12, minHeight: 52, padding: "0 14px", cursor: "pointer", boxSizing: "border-box", gap: 8 }}
+            >
+              <span style={{ flex: 1, minWidth: 0, fontSize: 16, fontWeight: 800, color: "#000000", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{isOpen ? "▾ " : "▸ "}{g.name} ({g.chats.length})</span>
+              {gUnread > 0 && <span style={{ background: "#B42318", color: "#FFFFFF", fontWeight: 800, fontSize: 12, borderRadius: 12, padding: "3px 10px" }}>{gUnread} New</span>}
+            </button>
+            {isOpen && g.chats.map((c) => (
+              <div key={c.key} style={{ marginTop: 6, marginLeft: 16 }}>
                 <button
                   onClick={() => { setOpenKey(openKey === c.key ? null : c.key); setTimeout(load, 1500); }}
-                  style={{ display: "flex", width: "100%", textAlign: "left", background: "#EEF3FF", border: "none", borderLeft: "6px solid " + color, borderRadius: 4, padding: 10, minHeight: 48, cursor: "pointer", boxSizing: "border-box", alignItems: "center", gap: 8 }}
+                  style={{ display: "flex", width: "100%", textAlign: "left", background: "#F3F4F7", border: "none", borderRadius: 10, padding: 10, minHeight: 52, cursor: "pointer", boxSizing: "border-box", alignItems: "center", gap: 8 }}
                 >
                   <span style={{ flex: 1, minWidth: 0 }}>
-                    <span style={{ display: "block", fontSize: 14, fontWeight: 700, color: "#000000", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{role === "host" ? (c.email || "Customer") : "Host"}</span>
+                    <span style={{ display: "block", fontSize: 14, fontWeight: 700, color: "#000000", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{role === "host" ? (c.email || "Customer") : "Host"} · {shortAgo(c.last.created_at)}</span>
                     <span style={{ display: "block", fontSize: 12, color: "#000000", marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.last.body}</span>
                   </span>
-                  {c.unread > 0 && (
-                    <span style={{ display: "flex", alignItems: "center", gap: 6, color: "#B42318", fontWeight: 800, fontSize: 12 }}>
-                      {c.unread} New <span style={{ width: 12, height: 12, borderRadius: 6, background: "#B42318", display: "inline-block" }} />
-                    </span>
-                  )}
+                  {c.unread > 0 && <span style={{ background: "#B42318", color: "#FFFFFF", fontWeight: 800, fontSize: 11, borderRadius: 10, padding: "2px 8px" }}>{c.unread} New</span>}
                 </button>
                 {openKey === c.key && (
                   <MessageThread spaceId={c.spaceId} driverId={c.driverId} driverEmail={c.email} recipientId={c.other} startOpen />
