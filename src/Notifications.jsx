@@ -118,8 +118,9 @@ export default function Notifications({ onBack, onOpenReservations, onOpenHost }
           <button
             key={n.key}
             onClick={() => (n.host ? onOpenHost() : onOpenReservations())}
-            style={{ display: "block", width: "100%", border: "none", cursor: "pointer", borderRadius: 12, padding: 12, marginBottom: 8, textAlign: "center", background: n.isNew ? "#FFFFFF" : "#DCE6FF", color: "#000000" }}
+            style={{ display: "block", width: "100%", border: n.isNew ? "2px solid #C4C9D4" : "2px solid #DCE6FF", position: "relative", cursor: "pointer", borderRadius: 12, padding: "12px 34px", marginBottom: 12, textAlign: "center", background: n.isNew ? "#ECEEF2" : "#DCE6FF", color: "#000000" }}
           >
+            {n.isNew && <span style={{ position: "absolute", left: 14, top: "50%", marginTop: -7, width: 14, height: 14, borderRadius: 7, background: "#1D6FD0" }} />}
             <div style={{ fontSize: 14, fontWeight: n.isNew ? 800 : 700 }}>{n.icon} {n.title}</div>
             <div style={{ fontSize: 12, marginTop: 3 }}>{n.sub} · {timeAgo(n.time)}</div>
           </button>
