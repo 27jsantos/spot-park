@@ -15,6 +15,8 @@ function timeAgo(iso) {
   return d === 1 ? "Yesterday" : `${d} days ago`;
 }
 
+const GROUPS = [["messages", "💬 Messages"], ["payments", "💳 Payments"], ["other", "📩 Requests"]];
+
 export default function Notifications({ onBack, onOpenReservations, onOpenHost }) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -114,17 +116,25 @@ export default function Notifications({ onBack, onOpenReservations, onOpenHost }
         {loading && <div style={{ fontSize: 13, color: "#B7C4DC", textAlign: "center" }}>Loading...</div>}
         {!loading && shown.length === 0 && <div style={{ fontSize: 13, color: "#B7C4DC", textAlign: "center", marginTop: 8 }}>You're all caught up.</div>}
 
-        {shown.map((n) => (
-          <button
-            key={n.key}
-            onClick={() => (n.host ? onOpenHost() : onOpenReservations())}
-            style={{ display: "block", width: "100%", border: n.isNew ? "2px solid #C4C9D4" : "2px solid #DCE6FF", position: "relative", cursor: "pointer", borderRadius: 12, padding: "12px 34px", marginBottom: 12, textAlign: "center", background: n.isNew ? "#ECEEF2" : "#DCE6FF", color: "#000000" }}
-          >
-            {n.isNew && <span style={{ position: "absolute", left: 14, top: "50%", marginTop: -7, width: 14, height: 14, borderRadius: 7, background: "#1D6FD0" }} />}
-            <div style={{ fontSize: 14, fontWeight: n.isNew ? 800 : 700 }}>{n.icon} {n.title}</div>
-            <div style={{ fontSize: 12, marginTop: 3 }}>{n.sub} · {timeAgo(n.time)}</div>
-          </button>
-        ))}
+        {GROUPS.map(([gtype, gtitle]) => {
+          const list = shown.filter((n) => n.type === gtype);
+          if (list.length === 0) return null;
+          return (
+            <div key={gtype}>
+              <div style={{ fontSize: 17, fontWeight: 800, color: "#FFD60A", textAlign: "center", margin: "8px 0" }}>{gtitle}</div>
+              {list.map((n) => (
+                <button
+                  key={n.key}
+                  onClick={() => (n.host ? onOpenHost() : onOpenReservations())}
+                  style={{ display: "block", width: "100%", border: "none", cursor: "pointer", borderRadius: 12, padding: 12, marginBottom: 8, textAlign: "center", background: n.isNew ? "#ECEEF2" : "#DCE6FF", color: "#000000" }}
+                >
+                  <div style={{ fontSize: 14, fontWeight: n.isNew ? 800 : 700 }}>{n.icon} {n.title}</div>
+                  <div style={{ fontSize: 12, marginTop: 3 }}>{n.sub} · {timeAgo(n.time)}</div>
+                </button>
+              ))}
+            </div>
+          );
+        })}
       </div>
     </div>
   );
