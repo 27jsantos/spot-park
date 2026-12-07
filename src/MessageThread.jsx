@@ -10,12 +10,13 @@ function formatTime(iso) {
   }
 }
 
-export default function MessageThread({ reservationId, recipientId, recipientEmail }) {
+export default function MessageThread({ spaceId, driverId, driverEmail, recipientId, recipientEmail, startOpen }) {
   const [messages, setMessages] = useState([]);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [myId, setMyId] = useState(null);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(!!startOpen);
+  const chatKey = spaceId + ":" + driverId;
   const [blocked, setBlocked] = useState([]);
   const [unread, setUnread] = useState(0);
 
@@ -25,13 +26,14 @@ export default function MessageThread({ reservationId, recipientId, recipientEma
     const { data, error } = await supabase
       .from("messages")
       .select("*")
-      .eq("reservation_id", reservationId)
+      .eq("space_id", spaceId)
+      .eq("driver_id", driverId)
       .order("id", { ascending: true });
     if (error) console.error(error);
     else {
       setMessages(data || []);
       const incoming = (data || []).filter((x) => x.recipient_id === user.id).map((x) => x.id);
-      if (incoming.length) markSeen(user.id, reservationId, Math.max(...incoming));
+      if (incoming.length) markSeen(user.id, chatKey, Math.max(...incoming));
       setUnread(0);
       const unreadIds = (data || []).filter((x) => x.recipient_id === user.id && "read_at" in x && !x.read_at).map((x) => x.id);
       if (unreadIds.length) {
@@ -62,7 +64,7 @@ export default function MessageThread({ reservationId, recipientId, recipientEma
     async function check() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
-      const n = await countUnreadFor(user.id, reservationId);
+      const n = await countUnreadFor(user.id, spaceId, driverId);
       if (alive) setUnread(n);
     }
     check();
@@ -84,7 +86,9 @@ export default function MessageThread({ reservationId, recipientId, recipientEma
     const { data: { user } } = await supabase.auth.getUser();
 
     const { error } = await supabase.from("messages").insert({
-      reservation_id: reservationId,
+      space_id: spaceId,
+      driver_id: driverId,
+      driver_email: user.id === driverId ? user.email : (driverEmail || null),
       sender_id: user.id,
       recipient_id: recipientId,
       body: text.trim(),
@@ -106,7 +110,7 @@ export default function MessageThread({ reservationId, recipientId, recipientEma
             body: JSON.stringify({
               email: recipientEmail,
               subject: "New message on Park Aura",
-              message: `You have a new message about your booking: "${text.trim()}". Log in to Park Aura to reply.`,
+              message: `You have a new message about a parking space: "${text.trim()}". Log in to Park Aura to reply.`,
             }),
           }).catch((err) => console.error("Notification failed:", err));
         });

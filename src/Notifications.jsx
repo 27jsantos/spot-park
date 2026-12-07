@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { supabase } from "./supabaseClient";
-import { getSeen } from "./unread";
+import { getSeen, chatKey } from "./unread";
 
 const TABS = [["all", "All"], ["messages", "Messages"], ["payments", "Payments"]];
 
@@ -43,15 +43,20 @@ export default function Notifications({ onBack, onOpenReservations, onOpenHost }
       const seen = getSeen(me);
       const { data: msgs } = await supabase
         .from("messages")
-        .select("id, reservation_id, sender_id, created_at")
+        .select("id, space_id, driver_id, sender_id, created_at")
         .eq("recipient_id", me)
         .order("id", { ascending: false })
         .limit(30);
 
+      const spaceIds = [...new Set((msgs || []).map((m) => m.space_id).filter((x) => x != null))];
+      const nameBySpace = {};
+      if (spaceIds.length) {
+        const { data: sp } = await supabase.from("spaces").select("id, name").in("id", spaceIds);
+        (sp || []).forEach((x) => { nameBySpace[x.id] = x.name; });
+      }
       const list = [];
       (msgs || []).forEach((m) => {
-        const r = byId[m.reservation_id];
-        list.push({ key: "m" + m.id, type: "messages", icon: "💬", title: "New Message", sub: r ? r.space_name : "Your booking", time: m.created_at, isNew: m.id > (seen[m.reservation_id] || 0), host: r ? r.owner_id === me : false });
+        list.push({ key: "m" + m.id, type: "messages", icon: "💬", title: "New Message", sub: nameBySpace[m.space_id] || "Your listing", time: m.created_at, isNew: m.id > (seen[chatKey(m.space_id, m.driver_id)] || 0), host: m.driver_id !== me });
       });
       reservations.forEach((r) => {
         const mine = r.user_id === me;

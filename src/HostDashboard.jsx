@@ -4,6 +4,7 @@ import { supabase } from "./supabaseClient";
 import MessageThread from "./MessageThread";
 import { loadHostReviews, markReviewsSeen } from "./unread";
 import PayoutsCard from "./PayoutsCard";
+import ChatInbox from "./ChatInbox";
 
 const inputStyle = { display: "block", width: "100%", padding: 8, marginTop: 4, border: "1px solid #3B4F73", borderRadius: 6, background: "#FFFFFF", color: "#1E2233", fontSize: 13 };
 
@@ -215,6 +216,7 @@ export default function HostDashboard({ onBack }) {
         </div>
 
         <PayoutsCard />
+        <ChatInbox role="host" />
 
         {requests.length > 0 && (
           <div style={{ marginBottom: 20 }}>
@@ -245,7 +247,7 @@ export default function HostDashboard({ onBack }) {
                     Decline
                   </button>
                 </div>
-                <MessageThread reservationId={r.id} recipientId={r.user_id} recipientEmail={r.user_email} />
+                <MessageThread spaceId={r.space_id} driverId={r.user_id} driverEmail={r.user_email} recipientId={r.user_id} recipientEmail={r.user_email} />
               </div>
             ))}
           </div>
@@ -272,7 +274,7 @@ export default function HostDashboard({ onBack }) {
                   );
                 })()}
                 {r.user_id !== r.owner_id && (
-                  <MessageThread reservationId={r.id} recipientId={r.user_id} recipientEmail={r.user_email} />
+                  <MessageThread spaceId={r.space_id} driverId={r.user_id} driverEmail={r.user_email} recipientId={r.user_id} recipientEmail={r.user_email} />
                 )}
               </div>
             ))}

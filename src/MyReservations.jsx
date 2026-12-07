@@ -4,6 +4,7 @@ import { Elements, PaymentElement, useStripe, useElements } from "@stripe/react-
 import { supabase } from "./supabaseClient";
 import { stripePromise } from "./stripeClient";
 import MessageThread from "./MessageThread";
+import ChatInbox from "./ChatInbox";
 
 function PayForm({ reservation, onPaid }) {
   const stripe = useStripe();
@@ -196,6 +197,8 @@ export default function MyReservations({ onBack }) {
         </button>
         <h1 style={{ textAlign: "center", fontSize: 24, marginBottom: 16, color: "#FFFFFF", fontWeight: 800, fontFamily: "'Playfair Display', serif", textDecoration: "underline" }}>My Reservations</h1>
 
+        <ChatInbox role="driver" />
+
         {loading && <div style={{ color: "#B7C4DC", textAlign: "center" }}>Loading...</div>}
 
         {!loading && reservations.length === 0 && (
@@ -253,8 +256,8 @@ export default function MyReservations({ onBack }) {
                 </Elements>
               )}
 
-              {r.owner_id && (
-                <MessageThread reservationId={r.id} recipientId={r.owner_id} recipientEmail={r.owner_email} />
+              {r.owner_id && r.space_id && (
+                <MessageThread spaceId={r.space_id} driverId={r.user_id} recipientId={r.owner_id} recipientEmail={r.owner_email} />
               )}
 
               <div style={{ textAlign: "center", marginTop: 8 }}>

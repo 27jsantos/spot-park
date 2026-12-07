@@ -3,6 +3,7 @@ import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import { Elements, PaymentElement, useStripe, useElements } from "@stripe/react-stripe-js";
 import { supabase } from "./supabaseClient";
+import MessageThread from "./MessageThread";
 import { stripePromise } from "./stripeClient";
 
 const FIT_COPY = {
@@ -254,6 +255,8 @@ export default function SpaceDetail({ space, vehicle, onBack, ratingInfo }) {
   const [hours, setHours] = useState(1);
   const [timeError, setTimeError] = useState("");
   const [isOwn, setIsOwn] = useState(false);
+  const [myUserId, setMyUserId] = useState(null);
+  const [showChat, setShowChat] = useState(false);
   async function handleReport() {
     const reason = window.prompt("Report this listing. What's wrong? (Fake or misleading, Unsafe or illegal, Inappropriate content, Other)");
     if (!reason) return;
@@ -268,6 +271,7 @@ export default function SpaceDetail({ space, vehicle, onBack, ratingInfo }) {
   }
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => {
+      if (data && data.user) setMyUserId(data.user.id);
       if (data && data.user && space.owner_id && data.user.id === space.owner_id) setIsOwn(true);
     });
   }, [space.id]);
@@ -348,6 +352,13 @@ export default function SpaceDetail({ space, vehicle, onBack, ratingInfo }) {
               <button key={b[0]} onClick={b[1]} style={{ flex: 1, minHeight: 44, border: "none", borderRadius: 10, background: "#FFFFFF", color: "#1E2233", fontWeight: 800, fontSize: 13, cursor: "pointer" }}>{b[0]}</button>
             ))}
           </div>
+          )}
+
+          {!isOwn && !!space.owner_id && !!myUserId && (
+            <div style={{ marginBottom: 12 }}>
+              <button onClick={() => setShowChat(!showChat)} style={{ display: "block", width: "100%", minHeight: 44, border: "none", borderRadius: 10, background: "#FFD60A", color: "#000000", fontWeight: 800, fontSize: 14, cursor: "pointer" }}>{showChat ? "Hide Chat" : "💬 Message Host"}</button>
+              {showChat && <MessageThread spaceId={space.id} driverId={myUserId} recipientId={space.owner_id} startOpen />}
+            </div>
           )}
 
           <div style={{ background: "#FFFFFF", borderRadius: 16, padding: "6px 14px 16px", textAlign: "center" }}>

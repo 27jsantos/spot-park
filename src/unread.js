@@ -19,32 +19,32 @@ export function markSeen(userId, reservationId, maxId) {
   } catch (e) {}
 }
 
-export async function countUnreadFor(userId, reservationId) {
+export const chatKey = (spaceId, driverId) => spaceId + ":" + driverId;
+
+// Number of new messages in one chat (messages sent to me that I have not opened).
+export async function countUnreadFor(userId, spaceId, driverId) {
   const seen = getSeen(userId);
   const { data } = await supabase
     .from("messages")
     .select("id")
-    .eq("reservation_id", reservationId)
+    .eq("space_id", spaceId)
+    .eq("driver_id", driverId)
     .eq("recipient_id", userId)
-    .gt("id", seen[reservationId] || 0);
+    .gt("id", seen[chatKey(spaceId, driverId)] || 0);
   return (data || []).length;
 }
 
+// Totals for the home screen: new messages as a host and as a driver.
 export async function unreadSummary(userId) {
   const seen = getSeen(userId);
-  const { data: msgs } = await supabase.from("messages").select("id, reservation_id, sender_id").eq("recipient_id", userId);
-  const unread = (msgs || []).filter((m) => m.sender_id !== userId && m.id > (seen[m.reservation_id] || 0));
-  if (unread.length === 0) return { host: 0, driver: 0 };
-  const ids = [...new Set(unread.map((m) => m.reservation_id))];
-  const { data: res } = await supabase.from("reservations").select("id, owner_id, user_id").in("id", ids);
-  const ownerOf = {};
-  const driverOf = {};
-  (res || []).forEach((r) => { ownerOf[r.id] = r.owner_id; driverOf[r.id] = r.user_id; });
+  const { data: msgs } = await supabase.from("messages").select("id, space_id, driver_id, sender_id").eq("recipient_id", userId);
   let host = 0;
   let driver = 0;
-  unread.forEach((m) => {
-    if (ownerOf[m.reservation_id] === userId) host += 1;
-    else if (driverOf[m.reservation_id] === userId && ownerOf[m.reservation_id]) driver += 1;
+  (msgs || []).forEach((m) => {
+    if (m.sender_id === userId || m.space_id == null) return;
+    if (m.id <= (seen[chatKey(m.space_id, m.driver_id)] || 0)) return;
+    if (m.driver_id === userId) driver += 1;
+    else host += 1;
   });
   return { host, driver };
 }
