@@ -367,7 +367,7 @@ export default function HostDashboard({ onBack }) {
                   <div style={{ width: "100%", aspectRatio: "4 / 3", borderRadius: 8, background: "#C9D6EE", overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 700, color: "#1E2233" }}>
                     {(s.photo_urls && s.photo_urls[0]) || s.photo_url ? <img src={(s.photo_urls && s.photo_urls[0]) || s.photo_url} alt={"Photo of " + s.name} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} /> : "No photo"}
                   </div>
-                  <div style={{ color: "#1E2233", fontSize: 18, fontWeight: 700, marginTop: 8, textDecoration: "underline" }}>{s.name}</div>
+                  <div style={{ color: "#1E2233", fontSize: 22, fontWeight: 700, marginTop: 8, textDecoration: "underline" }}>{s.name}</div>
                   <div style={{ fontSize: 14, color: "#000000", marginBottom: 6 }}>${s.price}/hr · {s.hours} · {s.width}' × {s.length}'</div>
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
                     <span style={{ background: s.paused ? "#5B6475" : "#EAF3DE", color: s.paused ? "#FFFFFF" : "#27500A", fontSize: 13, fontWeight: 800, padding: "2px 10px", borderRadius: 12 }}>{s.paused ? "Paused" : "Live"}</span>
@@ -387,23 +387,23 @@ export default function HostDashboard({ onBack }) {
                       <div style={{ textAlign: "center", textDecoration: "underline", fontWeight: 700, fontSize: 14, color: "#000000", marginBottom: 8 }}>Booking Types</div>
                       <div style={{ display: "flex", background: "#C9D6EE", borderRadius: 14, padding: 4, gap: 4 }}>
                         {opts.map(([key, label]) => (
-                          <button key={key} aria-label={`${label} bookings`} onClick={() => setBookingTypes(s, key)} style={{ flex: 1, minHeight: 44, borderRadius: 11, border: "none", cursor: "pointer", background: current === key ? "#0B6FB8" : "transparent", color: current === key ? "#FFFFFF" : "#000000", fontWeight: current === key ? 700 : 400, fontSize: 13 }}>{label}</button>
+                          <button key={key} aria-label={`${label} bookings`} onClick={() => setBookingTypes(s, key)} style={{ flex: 1, minHeight: 38, borderRadius: 11, border: "none", cursor: "pointer", background: current === key ? "#0B6FB8" : "transparent", color: current === key ? "#FFFFFF" : "#000000", fontWeight: current === key ? 700 : 400, fontSize: 13 }}>{label}</button>
                         ))}
                       </div>
                     </div>
                   );
                 })()}
-                <button onClick={() => startEditing(s)} style={{ width: "100%", marginTop: 12, background: "#1E8E3E", border: "none", color: "#FFFFFF", minHeight: 40, borderRadius: 20, fontSize: 14, fontWeight: 700, cursor: "pointer" }}>✏️ Edit Space</button>
-                <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
+                <button onClick={() => startEditing(s)} style={{ width: "100%", marginTop: 12, background: "#1E8E3E", border: "none", color: "#FFFFFF", minHeight: 36, borderRadius: 20, fontSize: 14, fontWeight: 700, cursor: "pointer" }}>✏️ Edit Space</button>
+                <div style={{ display: "flex", gap: 6, marginTop: 16 }}>
                   <button
                     onClick={async () => {
                       const { error } = await supabase.from("spaces").update({ paused: !s.paused }).eq("id", s.id);
                       if (error) alert("Couldn't update this space."); else load();
                     }}
-                    style={{ flex: 1, padding: "0 4px", background: "#FFFFFF", border: "2px solid #0D2C64", boxSizing: "border-box", color: "#000000", minHeight: 40, borderRadius: 20, fontSize: 12, fontWeight: 700, cursor: "pointer" }}
+                    style={{ flex: 1, padding: "0 4px", background: "#FFFFFF", border: "2px solid #0D2C64", boxSizing: "border-box", color: "#000000", minHeight: 36, borderRadius: 20, fontSize: 12, fontWeight: 700, cursor: "pointer" }}
                   >{s.paused ? "▶️ Resume" : "⏸ Pause"}</button>
-                  <button onClick={() => handleDuplicate(s)} disabled={duplicatingId === s.id} style={{ flex: 1, padding: "0 4px", background: "#FFFFFF", border: "2px solid #0D2C64", boxSizing: "border-box", color: "#000000", minHeight: 40, borderRadius: 20, fontSize: 12, fontWeight: 700, cursor: "pointer" }}>{duplicatingId === s.id ? "..." : "📄 Copy"}</button>
-                  <button onClick={() => handleDelete(s.id)} style={{ flex: 1, padding: "0 4px", background: "#FFFFFF", border: "2px solid #D92D20", boxSizing: "border-box", color: "#B3261E", minHeight: 40, borderRadius: 20, fontSize: 12, fontWeight: 700, cursor: "pointer" }}>🗑 Remove</button>
+                  <button onClick={() => handleDuplicate(s)} disabled={duplicatingId === s.id} style={{ flex: 1, padding: "0 4px", background: "#FFFFFF", border: "2px solid #0D2C64", boxSizing: "border-box", color: "#000000", minHeight: 36, borderRadius: 20, fontSize: 12, fontWeight: 700, cursor: "pointer" }}>{duplicatingId === s.id ? "..." : "📄 Copy"}</button>
+                  <button onClick={() => handleDelete(s.id)} style={{ flex: 1, padding: "0 4px", background: "#FFFFFF", border: "2px solid #D92D20", boxSizing: "border-box", color: "#B3261E", minHeight: 36, borderRadius: 20, fontSize: 12, fontWeight: 700, cursor: "pointer" }}>🗑 Remove</button>
                 </div>
               </div>
             )}
