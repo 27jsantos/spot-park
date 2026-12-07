@@ -3,6 +3,8 @@ import { supabase } from "./supabaseClient";
 import MessageThread from "./MessageThread";
 import { getSeen, chatKey } from "./unread";
 
+const COLORS = ["#2F7BF5", "#A21CAF", "#1E8E3E", "#D9730D", "#0E7490"];
+
 // Messages grouped by listing, then by customer. role = "host" or "driver".
 export default function ChatInbox({ role }) {
   const [groups, setGroups] = useState(null);
@@ -57,28 +59,35 @@ export default function ChatInbox({ role }) {
           {role === "host" ? "No messages yet. Drivers can message you from your listing." : "No messages yet. Click Message Host on any listing to start a chat."}
         </div>
       )}
-      {(groups || []).map((g) => (
-        <div key={g.spaceId} style={{ marginBottom: 12 }}>
-          <div style={{ fontSize: 15, fontWeight: 800, color: "#000000", textDecoration: "underline", textAlign: "center", marginBottom: 6 }}>{g.name}</div>
-          {g.chats.map((c) => (
-            <div key={c.key} style={{ marginBottom: 6 }}>
-              <button
-                onClick={() => { setOpenKey(openKey === c.key ? null : c.key); setTimeout(load, 1500); }}
-                style={{ display: "block", width: "100%", textAlign: "left", background: c.unread ? "#FFFFFF" : "#DCE6FF", border: c.unread ? "2px solid #FFD60A" : "none", borderRadius: 10, padding: 10, minHeight: 44, cursor: "pointer", boxSizing: "border-box" }}
-              >
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <span style={{ fontSize: 14, fontWeight: 700, color: "#000000", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{role === "host" ? (c.email || "Customer") : "Host"}</span>
-                  {c.unread > 0 && <span style={{ color: "#B42318", fontWeight: 800, fontSize: 12 }}>{c.unread} New</span>}
-                </div>
-                <div style={{ fontSize: 12, color: "#000000", marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.last.body}</div>
-              </button>
-              {openKey === c.key && (
-                <MessageThread spaceId={c.spaceId} driverId={c.driverId} driverEmail={c.email} recipientId={c.other} startOpen />
-              )}
-            </div>
-          ))}
-        </div>
-      ))}
+      {(groups || []).map((g, gi) => {
+        const color = COLORS[gi % COLORS.length];
+        return (
+          <div key={g.spaceId} style={{ marginBottom: 14 }}>
+            <div style={{ background: color, borderRadius: 8, padding: "8px 12px", marginBottom: 6, fontSize: 14, fontWeight: 800, color: "#FFFFFF", textDecoration: "underline", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{g.name}</div>
+            {g.chats.map((c) => (
+              <div key={c.key} style={{ marginBottom: 6 }}>
+                <button
+                  onClick={() => { setOpenKey(openKey === c.key ? null : c.key); setTimeout(load, 1500); }}
+                  style={{ display: "flex", width: "100%", textAlign: "left", background: "#EEF3FF", border: "none", borderLeft: "6px solid " + color, borderRadius: 4, padding: 10, minHeight: 48, cursor: "pointer", boxSizing: "border-box", alignItems: "center", gap: 8 }}
+                >
+                  <span style={{ flex: 1, minWidth: 0 }}>
+                    <span style={{ display: "block", fontSize: 14, fontWeight: 700, color: "#000000", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{role === "host" ? (c.email || "Customer") : "Host"}</span>
+                    <span style={{ display: "block", fontSize: 12, color: "#000000", marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.last.body}</span>
+                  </span>
+                  {c.unread > 0 && (
+                    <span style={{ display: "flex", alignItems: "center", gap: 6, color: "#B42318", fontWeight: 800, fontSize: 12 }}>
+                      {c.unread} New <span style={{ width: 12, height: 12, borderRadius: 6, background: "#B42318", display: "inline-block" }} />
+                    </span>
+                  )}
+                </button>
+                {openKey === c.key && (
+                  <MessageThread spaceId={c.spaceId} driverId={c.driverId} driverEmail={c.email} recipientId={c.other} startOpen />
+                )}
+              </div>
+            ))}
+          </div>
+        );
+      })}
     </div>
   );
 }
