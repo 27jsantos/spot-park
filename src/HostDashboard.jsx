@@ -371,7 +371,19 @@ export default function HostDashboard({ onBack }) {
                     {(s.photo_urls && s.photo_urls[0]) || s.photo_url ? <img src={(s.photo_urls && s.photo_urls[0]) || s.photo_url} alt={"Photo of " + s.name} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} /> : "No photo"}
                   </div>
                   <div style={{ color: "#1E2233", fontSize: 22, fontWeight: 700, marginTop: 8, textDecoration: "underline" }}>{s.name}</div>
-                  <div style={{ fontSize: 14, color: "#000000", marginBottom: 6 }}>{(() => { const h = s.allow_hourly !== false; const l = s.allow_long_term !== false && !!s.daily_price; return h && l ? `$${s.price}/hr · $${s.daily_price}/day` : l ? `$${s.daily_price}/day` : `$${s.price}/hr`; })()} · {s.hours} · {s.width}' × {s.length}'</div>
+                  {(() => {
+                    const h = s.allow_hourly !== false;
+                    const l = s.allow_long_term !== false && !!s.daily_price;
+                    const price = h && l ? `$${s.price}/hr · $${s.daily_price}/day` : l ? `$${s.daily_price}/day` : `$${s.price}/hr`;
+                    const chips = [price, s.hours, `${s.width}' × ${s.length}'`].filter(Boolean);
+                    return (
+                      <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 8, margin: "8px 0 10px" }}>
+                        {chips.map((c, ci) => (
+                          <span key={ci} style={{ background: "#DCE6FF", borderRadius: 16, padding: "6px 14px", fontSize: 13, color: "#000000", fontWeight: 600 }}>{c}</span>
+                        ))}
+                      </div>
+                    );
+                  })()}
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
                     <span style={{ background: s.paused ? "#5B6475" : "#EAF3DE", color: s.paused ? "#FFFFFF" : "#27500A", fontSize: 13, fontWeight: 800, padding: "2px 10px", borderRadius: 12 }}>{s.paused ? "Paused" : "Live"}</span>
                     {(() => {
