@@ -13,7 +13,7 @@ const FIT_COPY = {
 };
 
 // White input style used by every date/time box
-const dateInputStyle = {
+const smallInputStyle = {
   display: "block",
   width: "100%",
   boxSizing: "border-box",
@@ -24,6 +24,22 @@ const dateInputStyle = {
   background: "#FFFFFF",
   color: "#1E2233",
   fontSize: 13,
+};
+
+const dateInputStyle = {
+  display: "block",
+  width: "100%",
+  boxSizing: "border-box",
+  padding: "12px 8px",
+  marginTop: 4,
+  border: "none",
+  borderRadius: 12,
+  background: "#EEF3FF",
+  color: "#000000",
+  fontSize: 18,
+  fontWeight: 700,
+  textAlign: "center",
+  minHeight: 64,
 };
 
 function fitStatus(space, vehicle) {
@@ -196,7 +212,7 @@ function LongTermRequest({ space, onSubmitted }) {
     <div style={{ marginTop: 12 }}>
       <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
         <div style={{ flex: 1 }}>
-          <label style={{ fontSize: 12, fontWeight: 700, color: "#000000" }}>Start date</label>
+          <label style={{ display: "block", textAlign: "center", fontSize: 12, fontWeight: 700, color: "#000000" }}>Start date</label>
           <DatePicker
             selected={startDate}
             onChange={setStartDate}
@@ -205,11 +221,12 @@ function LongTermRequest({ space, onSubmitted }) {
             endDate={endDate}
             minDate={new Date()}
             placeholderText="Select"
+            dateFormat="MMM d"
             customInput={<input style={dateInputStyle} />}
           />
         </div>
         <div style={{ flex: 1 }}>
-          <label style={{ fontSize: 12, fontWeight: 700, color: "#000000" }}>End date</label>
+          <label style={{ display: "block", textAlign: "center", fontSize: 12, fontWeight: 700, color: "#000000" }}>End date</label>
           <DatePicker
             selected={endDate}
             onChange={setEndDate}
@@ -218,14 +235,16 @@ function LongTermRequest({ space, onSubmitted }) {
             endDate={endDate}
             minDate={startDate || new Date()}
             placeholderText="Select"
+            dateFormat="MMM d"
             customInput={<input style={dateInputStyle} />}
           />
         </div>
       </div>
 
       {days > 0 && (
-        <div style={{ fontSize: 13, color: "#1E2233", marginBottom: 10 }}>
-          {days} day{days === 1 ? "" : "s"} × ${space.daily_price}/day = <strong>${total.toFixed(2)}</strong>
+        <div style={{ background: "#1E8E3E", color: "#FFFFFF", borderRadius: 32, padding: "10px 36px", margin: "0 auto 14px", textAlign: "center", width: "fit-content" }}>
+          <div style={{ fontSize: 12 }}>{days} day{days === 1 ? "" : "s"} × ${space.daily_price}/day</div>
+          <div style={{ fontSize: 22, fontWeight: 800 }}>${total.toFixed(2)}</div>
         </div>
       )}
 
@@ -234,7 +253,7 @@ function LongTermRequest({ space, onSubmitted }) {
       <button
         onClick={handleRequest}
         disabled={saving}
-        style={{ width: "100%", background: "#3B6FE0", color: "#FFFFFF", border: "none", padding: 12, borderRadius: 8, fontWeight: 700, cursor: "pointer" }}
+        style={{ width: "100%", background: "#3B6FE0", color: "#FFFFFF", border: "none", padding: 12, minHeight: 52, borderRadius: 14, fontSize: 16, fontWeight: 700, cursor: "pointer" }}
       >
         {saving ? "Sending..." : "Send Request to Host"}
       </button>
@@ -430,7 +449,7 @@ export default function SpaceDetail({ space, vehicle, onBack, ratingInfo }) {
                       dateFormat="MMM d, h:mm aa"
                       minDate={new Date()}
                       placeholderText="Select"
-                      customInput={<input style={dateInputStyle} />}
+                      customInput={<input style={smallInputStyle} />}
                     />
                   </div>
                   <div style={{ flex: 1 }}>
@@ -438,7 +457,7 @@ export default function SpaceDetail({ space, vehicle, onBack, ratingInfo }) {
                     <select
                       value={hours}
                       onChange={(e) => setHours(Number(e.target.value))}
-                      style={{ ...dateInputStyle, height: 34 }}
+                      style={{ ...smallInputStyle, height: 34 }}
                     >
                       {Array.from({ length: 24 }, (_, i) => i + 1).map((n) => (
                         <option key={n} value={n}>{n}</option>
