@@ -215,8 +215,8 @@ export default function MyReservations({ onBack }) {
                   const sp = spaceMap[r.space_id];
                   const src = sp && ((sp.photo_urls && sp.photo_urls[0]) || sp.photo_url);
                   return (
-                    <div style={{ width: "100%", height: 160, borderRadius: 8, background: "#C9D6EE", overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 8, fontSize: 12, fontWeight: 700, color: "#1E2233" }}>
-                      {src ? <img src={src} alt={"Photo of " + r.space_name} style={{ width: "100%", height: 160, objectFit: "cover", display: "block" }} /> : "No photo"}
+                    <div style={{ width: "100%", aspectRatio: "4 / 3", borderRadius: 8, background: "#C9D6EE", overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 8, fontSize: 12, fontWeight: 700, color: "#1E2233" }}>
+                      {src ? <img src={src} alt={"Photo of " + r.space_name} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} /> : "No photo"}
                     </div>
                   );
                 })()}

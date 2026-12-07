@@ -550,8 +550,8 @@ export default function App() {
                 onClick={() => setSelectedSpace(s)}
                 style={{ background: "#FFFFFF", border: "none", borderRadius: 14, marginBottom: 10, cursor: "pointer", overflow: "hidden" }}
               >
-                <div style={{ position: "relative", height: 160, margin: "12px 12px 0", borderRadius: 8, overflow: "hidden", background: "#C9D6EE", display: "flex", alignItems: "center", justifyContent: "center", color: "#1E2233", fontSize: 12, fontWeight: 700 }}>
-                  {(s.photo_urls && s.photo_urls.length > 0 ? s.photo_urls[0] : s.photo_url) ? <img src={s.photo_urls && s.photo_urls.length > 0 ? s.photo_urls[0] : s.photo_url} alt={"Photo of " + s.name} style={{ width: "100%", height: 160, objectFit: "cover", display: "block" }} /> : "Photo coming soon"}
+                <div style={{ position: "relative", aspectRatio: "4 / 3", margin: "12px 12px 0", borderRadius: 8, overflow: "hidden", background: "#C9D6EE", display: "flex", alignItems: "center", justifyContent: "center", color: "#1E2233", fontSize: 12, fontWeight: 700 }}>
+                  {(s.photo_urls && s.photo_urls.length > 0 ? s.photo_urls[0] : s.photo_url) ? <img src={s.photo_urls && s.photo_urls.length > 0 ? s.photo_urls[0] : s.photo_url} alt={"Photo of " + s.name} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} /> : "Photo coming soon"}
                   {s.distance != null && <div style={{ position: "absolute", top: 8, left: 8, background: "#FFFFFF", color: "#1E2233", fontSize: 11, fontWeight: 800, padding: "3px 8px", borderRadius: 20 }}>{s.distance} mi away</div>}
                 </div>
                 <div style={{ padding: 12, textAlign: "center" }}>

@@ -364,8 +364,8 @@ export default function HostDashboard({ onBack }) {
             ) : (
               <div>
                 <div style={{ textAlign: "center" }}>
-                  <div style={{ width: "100%", height: 160, borderRadius: 8, background: "#C9D6EE", overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 700, color: "#1E2233" }}>
-                    {(s.photo_urls && s.photo_urls[0]) || s.photo_url ? <img src={(s.photo_urls && s.photo_urls[0]) || s.photo_url} alt={"Photo of " + s.name} style={{ width: "100%", height: 160, objectFit: "cover", display: "block" }} /> : "No photo"}
+                  <div style={{ width: "100%", aspectRatio: "4 / 3", borderRadius: 8, background: "#C9D6EE", overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 700, color: "#1E2233" }}>
+                    {(s.photo_urls && s.photo_urls[0]) || s.photo_url ? <img src={(s.photo_urls && s.photo_urls[0]) || s.photo_url} alt={"Photo of " + s.name} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} /> : "No photo"}
                   </div>
                   <div style={{ color: "#1E2233", fontSize: 18, fontWeight: 700, marginTop: 8 }}>{s.name}</div>
                   <div style={{ fontSize: 14, color: "#000000", marginBottom: 6 }}>${s.price}/hr · {s.hours} · {s.width}' × {s.length}'</div>
