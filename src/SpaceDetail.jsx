@@ -224,7 +224,7 @@ function LongTermRequest({ space, onSubmitted }) {
       </div>
 
       {days > 0 && (
-        <div style={{ fontSize: 13, color: "#1E2233", marginBottom: 10 }}>
+        <div style={{ fontSize: 13, color: "#1E2233", marginTop: 10, marginBottom: 14 }}>
           {days} day{days === 1 ? "" : "s"} × ${space.daily_price}/day = <strong>${total.toFixed(2)}</strong>
         </div>
       )}
@@ -447,7 +447,7 @@ export default function SpaceDetail({ space, vehicle, onBack, ratingInfo }) {
                   </div>
                 </div>
 
-                <div style={{ fontSize: 13, color: "#1E2233", marginBottom: 10 }}>
+                <div style={{ fontSize: 13, color: "#1E2233", marginTop: 10, marginBottom: 14 }}>
                   {hours} hour{hours === 1 ? "" : "s"} × ${space.price}/hr = <strong>${total.toFixed(2)}</strong>
                 </div>
 
