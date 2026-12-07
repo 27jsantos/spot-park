@@ -395,14 +395,14 @@ export default function SpaceDetail({ space, vehicle, onBack, ratingInfo }) {
             <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
               <button
                 onClick={() => setMode("hourly")}
-                style={{ flex: 1, background: mode === "hourly" ? "#3B6FE0" : "#FFFFFF", color: mode === "hourly" ? "#FFFFFF" : "#1E2233", border: "1px solid #3B4F73", padding: 8, borderRadius: 8, fontSize: 12, fontWeight: 700, cursor: "pointer" }}
+                style={{ flex: 1, background: mode === "hourly" ? "#3B6FE0" : "#FFFFFF", color: mode === "hourly" ? "#FFFFFF" : "#1E2233", border: "1px solid #3B4F73", padding: 8, minHeight: 44, borderRadius: 8, fontSize: 14, fontWeight: 700, cursor: "pointer" }}
               >
                 Hourly
               </button>
               {space.daily_price && (
                 <button
                   onClick={() => setMode("long_term")}
-                  style={{ flex: 1, background: mode === "long_term" ? "#3B6FE0" : "#FFFFFF", color: mode === "long_term" ? "#FFFFFF" : "#1E2233", border: "1px solid #3B4F73", padding: 8, borderRadius: 8, fontSize: 12, fontWeight: 700, cursor: "pointer" }}
+                  style={{ flex: 1, background: mode === "long_term" ? "#3B6FE0" : "#FFFFFF", color: mode === "long_term" ? "#FFFFFF" : "#1E2233", border: "1px solid #3B4F73", padding: 8, minHeight: 44, borderRadius: 8, fontSize: 14, fontWeight: 700, cursor: "pointer" }}
                 >
                   Long-term
                 </button>

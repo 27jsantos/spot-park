@@ -407,7 +407,7 @@ export default function HostDashboard({ onBack, onSwitch }) {
                       <div style={{ textAlign: "center", textDecoration: "underline", fontWeight: 700, fontSize: 14, color: "#000000", marginBottom: 8 }}>Booking Types</div>
                       <div style={{ display: "flex", background: "#C9D6EE", borderRadius: 14, padding: 4, gap: 4 }}>
                         {opts.map(([key, label]) => (
-                          <button key={key} aria-label={`${label} bookings`} onClick={() => setBookingTypes(s, key)} style={{ flex: 1, minHeight: 38, borderRadius: 11, border: "none", cursor: "pointer", background: current === key ? "#2F7BF5" : "transparent", color: current === key ? "#FFFFFF" : "#000000", fontWeight: current === key ? 700 : 400, fontSize: 13 }}>{label}</button>
+                          <button key={key} aria-label={`${label} bookings`} onClick={() => setBookingTypes(s, key)} style={{ flex: 1, minHeight: 44, borderRadius: 11, border: "none", cursor: "pointer", background: current === key ? "#2F7BF5" : "transparent", color: current === key ? "#FFFFFF" : "#000000", fontWeight: current === key ? 700 : 400, fontSize: 14 }}>{label}</button>
                         ))}
                       </div>
                     </div>
