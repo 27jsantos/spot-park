@@ -81,12 +81,12 @@ export default function ChatInbox({ role }) {
         </button>
       )}
       {chatList.map((c) => (
-        <div key={c.key}>
+        <div key={c.key} style={{ marginBottom: 8 }}>
           <button
             onClick={() => { setOpenKey(c.key); setTimeout(load, 1500); }}
             onMouseDown={() => setPressedId(c.key)} onMouseUp={() => setPressedId(null)} onMouseLeave={() => setPressedId(null)}
             onTouchStart={() => setPressedId(c.key)} onTouchEnd={() => setPressedId(null)}
-            style={{ display: "block", width: "100%", textAlign: "left", background: pressedId === c.key ? "#DCE6FF" : "#FFFFFF", border: "none", borderBottom: "1px solid #E3E7EF", padding: "7px 8px", minHeight: 54, cursor: "pointer", boxSizing: "border-box", color: "#333B4D" }}
+            style={{ display: "block", width: "100%", textAlign: "left", background: pressedId === c.key ? "#DCE6FF" : "#FFFFFF", border: "2px solid #C9D1DE", borderRadius: 12, padding: "7px 10px", minHeight: 56, cursor: "pointer", boxSizing: "border-box", color: "#333B4D" }}
           >
             <span style={{ display: "flex", alignItems: "center" }}>
               {c.photo ? (
