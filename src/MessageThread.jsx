@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { supabase } from "./supabaseClient";
 import { countUnreadFor, markSeen } from "./unread";
 
@@ -17,6 +17,9 @@ export default function MessageThread({ spaceId, driverId, driverEmail, recipien
   const [myId, setMyId] = useState(null);
   const [open, setOpen] = useState(!!startOpen);
   const chatKey = spaceId + ":" + driverId;
+  const listRef = useRef(null);
+  const formRef = useRef(null);
+  const lastCount = useRef(0);
   const [blocked, setBlocked] = useState([]);
   const [unread, setUnread] = useState(0);
 
@@ -120,6 +123,13 @@ export default function MessageThread({ spaceId, driverId, driverEmail, recipien
     }
   }
 
+  useEffect(() => {
+    if (messages.length !== lastCount.current && listRef.current) {
+      lastCount.current = messages.length;
+      listRef.current.scrollTop = listRef.current.scrollHeight;
+    }
+  }, [messages, open]);
+
   if (!open) {
     return (
       <button
@@ -132,8 +142,8 @@ export default function MessageThread({ spaceId, driverId, driverEmail, recipien
   }
 
   return (
-    <div style={{ marginTop: 10, paddingTop: 10, borderTop: "1px solid #EEE" }}>
-      <div style={{ maxHeight: 280, overflowY: "auto", marginBottom: 8, display: "flex", flexDirection: "column" }}>
+    <div style={{ marginTop: 10, padding: 12, borderRadius: 16, background: "#F5F8FF", border: "1px solid #C9D6EE", maxWidth: 560, marginLeft: "auto", marginRight: "auto", boxSizing: "border-box" }}>
+      <div ref={listRef} style={{ minHeight: 240, maxHeight: 420, overflowY: "auto", marginBottom: 10, display: "flex", flexDirection: "column" }}>
         {messages.length === 0 && (
           <div style={{ fontSize: 12, color: "#000000", textAlign: "center" }}>No messages yet.</div>
         )}
@@ -175,18 +185,19 @@ export default function MessageThread({ spaceId, driverId, driverEmail, recipien
           );
         })}
       </div>
-      <form onSubmit={handleSend} style={{ display: "flex", gap: 6 }}>
+      <form ref={formRef} onSubmit={handleSend} style={{ display: "flex", gap: 8 }}>
         <input
           autoFocus
+          onFocus={() => setTimeout(() => { if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight; formRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, 250)}
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder="Type a message..."
-          style={{ flex: 1, padding: "10px 16px", minHeight: 44, boxSizing: "border-box", border: "1px solid #DDD", borderRadius: 22, fontSize: 14, color: "#000000" }}
+          style={{ flex: 1, padding: "12px 16px", minHeight: 48, boxSizing: "border-box", border: "1px solid #C9D6EE", borderRadius: 22, fontSize: 16, color: "#000000" }}
         />
         <button
           type="submit"
           disabled={sending}
-          style={{ background: "#3B6FE0", color: "#FFFFFF", border: "none", padding: "8px 18px", minHeight: 44, borderRadius: 22, fontSize: 13, fontWeight: 700, cursor: "pointer" }}
+          style={{ background: "#3B6FE0", color: "#FFFFFF", border: "none", padding: "8px 20px", minHeight: 48, borderRadius: 22, fontSize: 13, fontWeight: 700, cursor: "pointer" }}
         >
           Send
         </button>
