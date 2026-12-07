@@ -30,16 +30,15 @@ const dateInputStyle = {
   display: "block",
   width: "100%",
   boxSizing: "border-box",
-  padding: "12px 8px",
-  marginTop: 4,
+  padding: 8,
+  marginTop: 2,
   border: "none",
-  borderRadius: 12,
+  borderRadius: 8,
   background: "#EEF3FF",
   color: "#000000",
-  fontSize: 18,
+  fontSize: 13,
   fontWeight: 700,
   textAlign: "center",
-  minHeight: 64,
 };
 
 function fitStatus(space, vehicle) {
@@ -242,9 +241,9 @@ function LongTermRequest({ space, onSubmitted }) {
       </div>
 
       {days > 0 && (
-        <div style={{ background: "#1E8E3E", color: "#FFFFFF", borderRadius: 32, padding: "10px 36px", margin: "0 auto 14px", textAlign: "center", width: "fit-content" }}>
-          <div style={{ fontSize: 12 }}>{days} day{days === 1 ? "" : "s"} × ${space.daily_price}/day</div>
-          <div style={{ fontSize: 22, fontWeight: 800 }}>${total.toFixed(2)}</div>
+        <div style={{ background: "#1E8E3E", color: "#FFFFFF", borderRadius: 20, padding: "6px 22px", margin: "10px auto", textAlign: "center", width: "fit-content" }}>
+          <div style={{ fontSize: 11 }}>{days} day{days === 1 ? "" : "s"} × ${space.daily_price}/day</div>
+          <div style={{ fontSize: 16, fontWeight: 800 }}>${total.toFixed(2)}</div>
         </div>
       )}
 
@@ -253,7 +252,7 @@ function LongTermRequest({ space, onSubmitted }) {
       <button
         onClick={handleRequest}
         disabled={saving}
-        style={{ width: "100%", background: "#3B6FE0", color: "#FFFFFF", border: "none", padding: 12, minHeight: 52, borderRadius: 14, fontSize: 16, fontWeight: 700, cursor: "pointer" }}
+        style={{ width: "100%", background: "#3B6FE0", color: "#FFFFFF", border: "none", padding: 12, borderRadius: 8, fontWeight: 700, cursor: "pointer" }}
       >
         {saving ? "Sending..." : "Send Request to Host"}
       </button>
