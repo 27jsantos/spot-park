@@ -1,6 +1,10 @@
 import React, { useState, useEffect } from "react";
 import { supabase } from "./supabaseClient";
 
+const priceLine = (s) => { const h = s.allow_hourly !== false; const l = s.allow_long_term !== false && !!s.daily_price; return h && l ? `$${s.price}/hr · $${s.daily_price}/day` : l ? `$${s.daily_price}/day` : `$${s.price}/hr`; };
+const typeLabel = (s) => { const h = s.allow_hourly !== false; const l = s.allow_long_term !== false && !!s.daily_price; return h && l ? "Both" : l ? "Long-Term" : "Hourly"; };
+const addedOn = (s) => (s.created_at ? new Date(s.created_at).toLocaleDateString([], { month: "short", day: "numeric" }) : "");
+
 export default function AdminDashboard({ onBack }) {
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -20,7 +24,7 @@ export default function AdminDashboard({ onBack }) {
         totalReservations: (reservations || []).length,
         pendingRequests: (reservations || []).filter((r) => r.status === "pending").length,
         grossBookings,
-        recentSpaces: (spaces || []).slice(-5).reverse(),
+        recentSpaces: [...(spaces || [])].sort((a, b) => (new Date(b.created_at || 0) - new Date(a.created_at || 0)) || (Number(b.id) - Number(a.id))).slice(0, 5),
         reports: (reports || []).map((r) => ({ ...r, spaceName: r.space_id ? ((spaces || []).find((sp) => String(sp.id) === String(r.space_id)) || {}).name : null })),
       });
       setLoading(false);
@@ -71,8 +75,13 @@ export default function AdminDashboard({ onBack }) {
 
             <h2 style={{ fontFamily: "'Playfair Display', serif", fontWeight: 700, fontSize: 22, textAlign: "center", textDecoration: "underline", color: "#FFFFFF", margin: "0 0 12px" }}>Recent Spaces</h2>
             {stats.recentSpaces.map((s) => (
-              <div key={s.id} style={{ background: "#FFFFFF", borderRadius: 12, padding: 14, marginBottom: 8, fontSize: 15, fontWeight: 700, color: "#1E2233", textAlign: "center" }}>
-                <strong style={{ textDecoration: "underline" }}>{s.name}</strong> — ${s.price}/hr
+              <div key={s.id} style={{ background: "#FFFFFF", borderRadius: 12, padding: 14, marginBottom: 8, color: "#1E2233", textAlign: "center" }}>
+                <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 8 }}>
+                  <strong style={{ fontSize: 15, textDecoration: "underline" }}>{s.name}</strong>
+                  <span style={{ background: s.paused ? "#5B6475" : "#EAF3DE", color: s.paused ? "#FFFFFF" : "#27500A", fontSize: 12, fontWeight: 800, padding: "2px 8px", borderRadius: 10 }}>{s.paused ? "Paused" : "Live"}</span>
+                </div>
+                <div style={{ fontSize: 14, color: "#000000", marginTop: 4 }}>{priceLine(s)}</div>
+                <div style={{ fontSize: 12, color: "#000000", marginTop: 2 }}>{addedOn(s) ? `Added ${addedOn(s)} · ` : ""}{typeLabel(s)}</div>
               </div>
             ))}
           </>
