@@ -5,7 +5,7 @@ const priceLine = (s) => { const h = s.allow_hourly !== false; const l = s.allow
 const typeLabel = (s) => { const h = s.allow_hourly !== false; const l = s.allow_long_term !== false && !!s.daily_price; return h && l ? "Both" : l ? "Long-Term" : "Hourly"; };
 const addedOn = (s) => (s.created_at ? new Date(s.created_at).toLocaleDateString([], { month: "short", day: "numeric" }) : "");
 
-export default function AdminDashboard({ onBack }) {
+export default function AdminDashboard({ onBack, onOpenSpace }) {
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -75,13 +75,14 @@ export default function AdminDashboard({ onBack }) {
 
             <h2 style={{ fontFamily: "'Playfair Display', serif", fontWeight: 700, fontSize: 22, textAlign: "center", textDecoration: "underline", color: "#FFFFFF", margin: "0 0 12px" }}>Recent Spaces</h2>
             {stats.recentSpaces.map((s) => (
-              <div key={s.id} style={{ background: "#FFFFFF", borderRadius: 12, padding: 14, marginBottom: 8, color: "#1E2233", textAlign: "center" }}>
+              <div key={s.id} role="button" tabIndex={0} onClick={() => onOpenSpace && onOpenSpace(s)} onKeyDown={(e) => { if (e.key === "Enter") onOpenSpace && onOpenSpace(s); }} style={{ background: "#FFFFFF", borderRadius: 12, padding: 14, marginBottom: 8, color: "#1E2233", textAlign: "center", cursor: "pointer" }}>
                 <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 8 }}>
                   <strong style={{ fontSize: 15, textDecoration: "underline" }}>{s.name}</strong>
                   <span style={{ background: s.paused ? "#5B6475" : "#EAF3DE", color: s.paused ? "#FFFFFF" : "#27500A", fontSize: 12, fontWeight: 800, padding: "2px 8px", borderRadius: 10 }}>{s.paused ? "Paused" : "Live"}</span>
                 </div>
                 <div style={{ fontSize: 14, color: "#000000", marginTop: 4 }}>{priceLine(s)}</div>
                 <div style={{ fontSize: 12, color: "#000000", marginTop: 2 }}>{addedOn(s) ? `Added ${addedOn(s)} · ` : ""}{typeLabel(s)}</div>
+                <div style={{ fontSize: 12, color: "#000000", marginTop: 4, fontWeight: 700 }}>Tap To Open →</div>
               </div>
             ))}
           </>

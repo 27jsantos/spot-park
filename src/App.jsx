@@ -332,7 +332,6 @@ export default function App() {
   if (viewingNotifications) return <Notifications onBack={() => setViewingNotifications(false)} onOpenReservations={() => { setViewingNotifications(false); setViewingReservations(true); }} onOpenHost={() => { setViewingNotifications(false); setViewingDashboard(true); }} />;
   if (viewingDashboard) return <HostDashboard onBack={() => setViewingDashboard(false)} />;
   if (viewingReservations) return <MyReservations onBack={() => setViewingReservations(false)} />;
-  if (viewingAdmin) return <AdminDashboard onBack={() => setViewingAdmin(false)} />;
   if (viewingPrivacy) return <PrivacyPolicy onBack={() => setViewingPrivacy(false)} />;
   if (viewingTerms) return <TermsOfService onBack={() => setViewingTerms(false)} />;
 
@@ -358,6 +357,8 @@ export default function App() {
       />
     );
   }
+
+  if (viewingAdmin) return <AdminDashboard onBack={() => setViewingAdmin(false)} onOpenSpace={setSelectedSpace} />;
 
   function goToMyLocation() {
     if (!navigator.geolocation) return;

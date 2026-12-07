@@ -367,13 +367,13 @@ export default function SpaceDetail({ space, vehicle, onBack, ratingInfo }) {
             </div>
             <FitVisual space={space} vehicle={vehicle} status={status} />
             <div style={{ display: "flex", justifyContent: "space-around", fontSize: 12, color: "#000000" }}>
-              <span style={{ background: "#E3F2FF", borderRadius: 16, padding: "6px 14px", fontSize: 13, fontWeight: 600 }}>{space.width}' wide</span>
-              <span style={{ background: "#E3F2FF", borderRadius: 16, padding: "6px 14px", fontSize: 13, fontWeight: 600 }}>{space.length}' deep</span>
+              <span style={{ background: "#D9DCE3", borderRadius: 16, padding: "6px 14px", fontSize: 13, fontWeight: 600 }}>{space.width}' wide</span>
+              <span style={{ background: "#D9DCE3", borderRadius: 16, padding: "6px 14px", fontSize: 13, fontWeight: 600 }}>{space.length}' deep</span>
             </div>
           </div>
 
           <div style={{ margin: "14px 0", textAlign: "center" }}>
-            <span style={{ background: "#E3F2FF", color: "#000000", borderRadius: 16, padding: "6px 14px", fontSize: 13, fontWeight: 600 }}>Available: {space.hours}</span>
+            <span style={{ background: "#D9DCE3", color: "#000000", borderRadius: 16, padding: "6px 14px", fontSize: 13, fontWeight: 600 }}>Available: {space.hours}</span>
           </div>
 
           <a
