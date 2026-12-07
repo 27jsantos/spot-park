@@ -185,11 +185,11 @@ export default function MessageThread({ spaceId, driverId, driverEmail, recipien
                 <div style={{ display: "flex", flexDirection: "column", alignItems: mine ? "flex-end" : "flex-start", fontSize: 11, marginTop: 3, color: "#000000" }}>
                   {mine ? (
                     <>
-                      <span>Sent {formatTime(m.created_at)}</span>
-                      <span>{m.read_at ? `Read ${formatTime(m.read_at)}` : "Not read yet"}</span>
+                      <span style={{ background: "#E4E6EB", borderRadius: 11, padding: "3px 10px", marginTop: 4 }}>Sent {formatTime(m.created_at)}</span>
+                      <span style={{ background: m.read_at ? "#CDEBD6" : "#E4E6EB", borderRadius: 11, padding: "3px 10px", marginTop: 4 }}>{m.read_at ? `Read ${formatTime(m.read_at)}` : "Not read yet"}</span>
                     </>
                   ) : (
-                    <span>Received {formatTime(m.created_at)}</span>
+                    <span style={{ background: "#E4E6EB", borderRadius: 11, padding: "3px 10px", marginTop: 4 }}>Received {formatTime(m.created_at)}</span>
                   )}
                 </div>
               )}
