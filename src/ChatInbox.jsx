@@ -37,13 +37,14 @@ export default function ChatInbox({ role }) {
     });
     const spaceIds = [...new Set(Object.values(chats).map((c) => c.spaceId))];
     const names = {};
+    const photos = {};
     if (spaceIds.length) {
-      const { data: sp } = await supabase.from("spaces").select("id, name").in("id", spaceIds);
-      (sp || []).forEach((x) => { names[x.id] = x.name; });
+      const { data: sp } = await supabase.from("spaces").select("id, name, photo_url, photo_urls").in("id", spaceIds);
+      (sp || []).forEach((x) => { names[x.id] = x.name; photos[x.id] = (x.photo_urls && x.photo_urls[0]) || x.photo_url || null; });
     }
     const bySpace = {};
     Object.values(chats).forEach((c) => {
-      if (!bySpace[c.spaceId]) bySpace[c.spaceId] = { spaceId: c.spaceId, name: names[c.spaceId] || "Listing", chats: [], latest: 0 };
+      if (!bySpace[c.spaceId]) bySpace[c.spaceId] = { spaceId: c.spaceId, name: names[c.spaceId] || "Listing", photo: photos[c.spaceId] || null, chats: [], latest: 0 };
       bySpace[c.spaceId].chats.push(c);
       bySpace[c.spaceId].latest = Math.max(bySpace[c.spaceId].latest, c.last.id);
     });
@@ -59,7 +60,7 @@ export default function ChatInbox({ role }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const chatList = (groups || []).flatMap((g) => g.chats.map((c) => ({ ...c, spaceName: g.name }))).sort((a, b) => b.last.id - a.last.id);
+  const chatList = (groups || []).flatMap((g) => g.chats.map((c) => ({ ...c, spaceName: g.name, photo: g.photo }))).sort((a, b) => b.last.id - a.last.id);
   const totalUnread = (groups || []).reduce((n, g) => n + g.chats.reduce((m, c) => m + c.unread, 0), 0);
 
   return (
@@ -85,15 +86,24 @@ export default function ChatInbox({ role }) {
             onClick={() => { setOpenKey(c.key); setTimeout(load, 1500); }}
             onMouseDown={() => setPressedId(c.key)} onMouseUp={() => setPressedId(null)} onMouseLeave={() => setPressedId(null)}
             onTouchStart={() => setPressedId(c.key)} onTouchEnd={() => setPressedId(null)}
-            style={{ display: "block", width: "100%", textAlign: "left", background: pressedId === c.key ? "#DCE6FF" : c.unread > 0 ? "#EEF3FF" : "#FFFFFF", border: "none", borderBottom: "1px solid #E3E7EF", padding: "12px 8px", minHeight: 60, cursor: "pointer", boxSizing: "border-box", color: "#333B4D" }}
+            style={{ display: "block", width: "100%", textAlign: "left", background: pressedId === c.key ? "#DCE6FF" : "#FFFFFF", border: "none", borderBottom: "1px solid #E3E7EF", padding: "7px 8px", minHeight: 54, cursor: "pointer", boxSizing: "border-box", color: "#333B4D" }}
           >
-            <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-              <span style={{ flex: 1, minWidth: 0, fontSize: 15, fontWeight: c.unread > 0 ? 800 : 700, color: "#0D2C64", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.spaceName}</span>
-              <span style={{ fontSize: 11 }}>{shortAgo(c.last.created_at)}</span>
-            </span>
-            <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginTop: 3 }}>
-              <span style={{ flex: 1, minWidth: 0, fontSize: 12, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.lastMine ? "You" : role === "host" ? (c.email || "Customer") : "Host"}: {c.last.body}</span>
-              {c.unread > 0 && <span style={{ background: "#0D2C64", color: "#FFFFFF", fontWeight: 800, fontSize: 11, borderRadius: 10, minWidth: 22, height: 20, lineHeight: "20px", textAlign: "center", padding: "0 6px", boxSizing: "border-box" }}>{c.unread}</span>}
+            <span style={{ display: "flex", alignItems: "center" }}>
+              {c.photo ? (
+                <img src={c.photo} alt={"Photo of " + c.spaceName} style={{ width: 38, height: 38, borderRadius: 19, objectFit: "cover", background: "#C9D6EE", flexShrink: 0 }} />
+              ) : (
+                <span style={{ width: 38, height: 38, borderRadius: 19, background: "#0D2C64", color: "#FFFFFF", fontSize: 16, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{(c.spaceName || "?").charAt(0).toUpperCase()}</span>
+              )}
+              <span style={{ flex: 1, minWidth: 0, marginLeft: 10 }}>
+                <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                  <span style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: c.unread > 0 ? 800 : 700, color: "#0D2C64", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.spaceName}</span>
+                  <span style={{ fontSize: 10 }}>{shortAgo(c.last.created_at)}</span>
+                </span>
+                <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginTop: 1 }}>
+                  <span style={{ flex: 1, minWidth: 0, fontSize: 11, fontWeight: c.unread > 0 ? 700 : 400, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.lastMine ? "You" : role === "host" ? (c.email || "Customer") : "Host"}: {c.last.body}</span>
+                  {c.unread > 0 && <span aria-label={c.unread + " new"} style={{ width: 10, height: 10, borderRadius: 5, background: "#2F7BF5", flexShrink: 0 }} />}
+                </span>
+              </span>
             </span>
           </button>
           {openKey === c.key && (
