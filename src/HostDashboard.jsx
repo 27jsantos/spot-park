@@ -285,7 +285,7 @@ export default function HostDashboard({ onBack }) {
             </div>
             {reviews.map((r) => (
               <div key={r.id} style={{ background: "#FFFFFF", borderRadius: 12, padding: 14, marginBottom: 10 }}>
-                <strong style={{ color: "#1E2233" }}>{r.space_name}</strong>
+                <strong style={{ color: "#1E2233", textDecoration: "underline" }}>{r.space_name}</strong>
                 <div style={{ fontSize: 12, color: "#000000", margin: "4px 0" }}>
                   {"⭐".repeat(r.rating)}{r.id > reviewSeen && <span style={{ color: "#D92D20", fontWeight: 800 }}>{"  ·  NEW"}</span>}
                 </div>
@@ -367,7 +367,7 @@ export default function HostDashboard({ onBack }) {
                   <div style={{ width: "100%", aspectRatio: "4 / 3", borderRadius: 8, background: "#C9D6EE", overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 700, color: "#1E2233" }}>
                     {(s.photo_urls && s.photo_urls[0]) || s.photo_url ? <img src={(s.photo_urls && s.photo_urls[0]) || s.photo_url} alt={"Photo of " + s.name} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} /> : "No photo"}
                   </div>
-                  <div style={{ color: "#1E2233", fontSize: 18, fontWeight: 700, marginTop: 8 }}>{s.name}</div>
+                  <div style={{ color: "#1E2233", fontSize: 18, fontWeight: 700, marginTop: 8, textDecoration: "underline" }}>{s.name}</div>
                   <div style={{ fontSize: 14, color: "#000000", marginBottom: 6 }}>${s.price}/hr · {s.hours} · {s.width}' × {s.length}'</div>
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
                     <span style={{ background: s.paused ? "#5B6475" : "#EAF3DE", color: s.paused ? "#FFFFFF" : "#27500A", fontSize: 13, fontWeight: 800, padding: "2px 10px", borderRadius: 12 }}>{s.paused ? "Paused" : "Live"}</span>
@@ -393,7 +393,7 @@ export default function HostDashboard({ onBack }) {
                     </div>
                   );
                 })()}
-                <button onClick={() => startEditing(s)} style={{ width: "100%", marginTop: 12, background: "#1E3A8A", border: "none", color: "#FFFFFF", minHeight: 40, borderRadius: 20, fontSize: 14, fontWeight: 700, cursor: "pointer" }}>✏️ Edit Space</button>
+                <button onClick={() => startEditing(s)} style={{ width: "100%", marginTop: 12, background: "#1E8E3E", border: "none", color: "#FFFFFF", minHeight: 40, borderRadius: 20, fontSize: 14, fontWeight: 700, cursor: "pointer" }}>✏️ Edit Space</button>
                 <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
                   <button
                     onClick={async () => {

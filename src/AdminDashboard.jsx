@@ -72,7 +72,7 @@ export default function AdminDashboard({ onBack }) {
             <h2 style={{ fontFamily: "'Playfair Display', serif", fontWeight: 700, fontSize: 22, textAlign: "center", textDecoration: "underline", color: "#FFFFFF", margin: "0 0 12px" }}>Recent Spaces</h2>
             {stats.recentSpaces.map((s) => (
               <div key={s.id} style={{ background: "#FFFFFF", borderRadius: 12, padding: 14, marginBottom: 8, fontSize: 15, fontWeight: 700, color: "#1E2233", textAlign: "center" }}>
-                <strong>{s.name}</strong> — ${s.price}/hr
+                <strong style={{ textDecoration: "underline" }}>{s.name}</strong> — ${s.price}/hr
               </div>
             ))}
           </>
