@@ -360,7 +360,7 @@ export default function SpaceDetail({ space, vehicle, onBack, ratingInfo }) {
               {showChat && (
                 <div style={{ background: "#FFFFFF", borderRadius: 14, padding: 12, marginTop: 8 }}>
                   <div style={{ textAlign: "center", fontSize: 13, fontWeight: 800, color: "#000000" }}>Chat With The Host</div>
-                  <MessageThread spaceId={space.id} driverId={myUserId} recipientId={space.owner_id} startOpen />
+                  <MessageThread spaceId={space.id} driverId={myUserId} recipientId={space.owner_id} />
                 </div>
               )}
             </div>

@@ -119,7 +119,7 @@ export default function ChatInbox({ role }) {
                 {c.unread > 0 && <span style={{ background: "#B42318", color: "#FFFFFF", fontWeight: 800, fontSize: 11, borderRadius: 10, padding: "2px 8px" }}>{c.unread} New</span>}
               </button>
               {openKey === c.key && (
-                <MessageThread spaceId={c.spaceId} driverId={c.driverId} driverEmail={c.email} recipientId={c.other} startOpen />
+                <MessageThread spaceId={c.spaceId} driverId={c.driverId} driverEmail={c.email} recipientId={c.other} startOpen onClose={() => setOpenKey(null)} />
               )}
             </div>
           ))}

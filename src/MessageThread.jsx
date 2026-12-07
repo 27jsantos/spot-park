@@ -10,13 +10,14 @@ function formatTime(iso) {
   }
 }
 
-export default function MessageThread({ spaceId, driverId, driverEmail, recipientId, recipientEmail, startOpen }) {
+export default function MessageThread({ spaceId, driverId, driverEmail, recipientId, recipientEmail, startOpen, onClose }) {
   const [messages, setMessages] = useState([]);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [myId, setMyId] = useState(null);
   const [open, setOpen] = useState(!!startOpen);
   const chatKey = spaceId + ":" + driverId;
+  const [title, setTitle] = useState("");
   const listRef = useRef(null);
   const formRef = useRef(null);
   const lastCount = useRef(0);
@@ -124,6 +125,16 @@ export default function MessageThread({ spaceId, driverId, driverEmail, recipien
   }
 
   useEffect(() => {
+    if (!open) return;
+    supabase.from("spaces").select("name").eq("id", spaceId).maybeSingle().then(({ data }) => { if (data && data.name) setTitle(data.name); });
+  }, [open, spaceId]);
+
+  function closeChat() {
+    setOpen(false);
+    if (onClose) onClose();
+  }
+
+  useEffect(() => {
     if (messages.length !== lastCount.current && listRef.current) {
       lastCount.current = messages.length;
       listRef.current.scrollTop = listRef.current.scrollHeight;
@@ -142,8 +153,14 @@ export default function MessageThread({ spaceId, driverId, driverEmail, recipien
   }
 
   return (
-    <div style={{ marginTop: 10, padding: 12, borderRadius: 16, background: "#F5F8FF", border: "1px solid #C9D6EE", maxWidth: 560, marginLeft: "auto", marginRight: "auto", boxSizing: "border-box" }}>
-      <div ref={listRef} style={{ minHeight: 240, maxHeight: 420, overflowY: "auto", marginBottom: 10, display: "flex", flexDirection: "column" }}>
+    <div style={{ position: "fixed", inset: 0, zIndex: 1000, background: "#F5F8FF", display: "flex", flexDirection: "column", height: "100dvh" }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 14px 10px", background: "#FFFFFF", borderBottom: "1px solid #C9D6EE" }}>
+        <button type="button" onClick={closeChat} style={{ background: "#3B4F73", color: "#FFFFFF", border: "none", borderRadius: 8, minHeight: 44, minWidth: 76, fontSize: 13, fontWeight: 700, cursor: "pointer" }}>← Back</button>
+        <div style={{ flex: 1, textAlign: "center", fontSize: 20, fontWeight: 800, color: "#000000", textDecoration: "underline", margin: "0 8px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{title || "Messages"}</div>
+        <div style={{ width: 76 }} />
+      </div>
+      <div style={{ flex: 1, display: "flex", flexDirection: "column", width: "100%", maxWidth: 640, margin: "0 auto", padding: "10px 14px 14px", boxSizing: "border-box", minHeight: 0 }}>
+      <div ref={listRef} style={{ flex: 1, minHeight: 0, overflowY: "auto", marginBottom: 10, display: "flex", flexDirection: "column" }}>
         {messages.length === 0 && (
           <div style={{ fontSize: 12, color: "#000000", textAlign: "center" }}>No messages yet.</div>
         )}
@@ -202,6 +219,7 @@ export default function MessageThread({ spaceId, driverId, driverEmail, recipien
           Send
         </button>
       </form>
+      </div>
     </div>
   );
 }
