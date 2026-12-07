@@ -32,6 +32,7 @@ export default function HostDashboard({ onBack }) {
   const [newFiles, setNewFiles] = useState([]);
   const [saving, setSaving] = useState(false);
   const [duplicatingId, setDuplicatingId] = useState(null);
+  const [pressedBtn, setPressedBtn] = useState(null);
 
   async function load() {
     setLoading(true);
@@ -395,15 +396,15 @@ export default function HostDashboard({ onBack }) {
                 })()}
                 <button onClick={() => startEditing(s)} style={{ width: "100%", marginTop: 12, background: "#1E8E3E", border: "none", color: "#FFFFFF", minHeight: 36, borderRadius: 20, fontSize: 14, fontWeight: 700, cursor: "pointer" }}>✏️ Edit Space</button>
                 <div style={{ display: "flex", gap: 6, marginTop: 16 }}>
-                  <button
+                  <button onMouseDown={() => setPressedBtn("pause-" + s.id)} onMouseUp={() => setPressedBtn(null)} onMouseLeave={() => setPressedBtn(null)} onTouchStart={() => setPressedBtn("pause-" + s.id)} onTouchEnd={() => setPressedBtn(null)} 
                     onClick={async () => {
                       const { error } = await supabase.from("spaces").update({ paused: !s.paused }).eq("id", s.id);
                       if (error) alert("Couldn't update this space."); else load();
                     }}
-                    style={{ flex: 1, padding: "0 4px", background: "#FFFFFF", border: "2px solid #0D2C64", boxSizing: "border-box", color: "#000000", minHeight: 36, borderRadius: 20, fontSize: 12, fontWeight: 700, cursor: "pointer" }}
+                    style={{ flex: 1, padding: "0 4px", background: pressedBtn === "pause-" + s.id ? "#FFD60A" : "#FFFFFF", border: "2px solid #0D2C64", boxSizing: "border-box", color: pressedBtn === "pause-" + s.id ? "#000000" : "#000000", minHeight: 36, borderRadius: 20, fontSize: 12, fontWeight: 700, cursor: "pointer" }}
                   >{s.paused ? "▶️ Resume" : "⏸ Pause"}</button>
-                  <button onClick={() => handleDuplicate(s)} disabled={duplicatingId === s.id} style={{ flex: 1, padding: "0 4px", background: "#FFFFFF", border: "2px solid #0D2C64", boxSizing: "border-box", color: "#000000", minHeight: 36, borderRadius: 20, fontSize: 12, fontWeight: 700, cursor: "pointer" }}>{duplicatingId === s.id ? "..." : "📄 Copy"}</button>
-                  <button onClick={() => handleDelete(s.id)} style={{ flex: 1, padding: "0 4px", background: "#FFFFFF", border: "2px solid #D92D20", boxSizing: "border-box", color: "#B3261E", minHeight: 36, borderRadius: 20, fontSize: 12, fontWeight: 700, cursor: "pointer" }}>🗑 Remove</button>
+                  <button onMouseDown={() => setPressedBtn("copy-" + s.id)} onMouseUp={() => setPressedBtn(null)} onMouseLeave={() => setPressedBtn(null)} onTouchStart={() => setPressedBtn("copy-" + s.id)} onTouchEnd={() => setPressedBtn(null)}  onClick={() => handleDuplicate(s)} disabled={duplicatingId === s.id} style={{ flex: 1, padding: "0 4px", background: pressedBtn === "copy-" + s.id ? "#A21CAF" : "#FFFFFF", border: "2px solid #0D2C64", boxSizing: "border-box", color: pressedBtn === "copy-" + s.id ? "#FFFFFF" : "#000000", minHeight: 36, borderRadius: 20, fontSize: 12, fontWeight: 700, cursor: "pointer" }}>{duplicatingId === s.id ? "..." : "📄 Copy"}</button>
+                  <button onMouseDown={() => setPressedBtn("remove-" + s.id)} onMouseUp={() => setPressedBtn(null)} onMouseLeave={() => setPressedBtn(null)} onTouchStart={() => setPressedBtn("remove-" + s.id)} onTouchEnd={() => setPressedBtn(null)}  onClick={() => handleDelete(s.id)} style={{ flex: 1, padding: "0 4px", background: pressedBtn === "remove-" + s.id ? "#D92D20" : "#FFFFFF", border: "2px solid #D92D20", boxSizing: "border-box", color: pressedBtn === "remove-" + s.id ? "#FFFFFF" : "#B3261E", minHeight: 36, borderRadius: 20, fontSize: 12, fontWeight: 700, cursor: "pointer" }}>🗑 Remove</button>
                 </div>
               </div>
             )}
