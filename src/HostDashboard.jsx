@@ -193,7 +193,7 @@ export default function HostDashboard({ onBack, onSwitch }) {
         <button onClick={onBack} style={{ marginBottom: 16, background: "#3B4F73", border: "none", borderRadius: 6, padding: "5px 10px", minHeight: 44, color: "#FFFFFF", cursor: "pointer" }}>
           ← Back
         </button>
-        <h1 style={{ textAlign: "center", textDecoration: "underline", fontSize: 28, marginBottom: 16, color: "#FFFFFF", fontWeight: 800, fontFamily: "'Playfair Display', serif" }}>My Dashboard</h1>
+        <h1 style={{ textAlign: "center", textDecoration: "underline", fontSize: 28, marginBottom: 16, color: "#FFFFFF", fontWeight: 800, fontFamily: "'Playfair Display', serif" }}>Host Dashboard</h1>
         <DashSwitch active="host" onSwitch={onSwitch} />
 
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 12 }}>

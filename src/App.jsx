@@ -170,6 +170,15 @@ export default function App() {
   const [editingVehicle, setEditingVehicle] = useState(false);
   const [addingSpace, setAddingSpace] = useState(false);
   const [viewingDashboard, setViewingDashboard] = useState(false);
+  const [dashSide, setDashSide] = useState(() => {
+    try { const v = localStorage.getItem("park_aura_dash_side"); return v === "host" ? "host" : "customer"; } catch { return "customer"; }
+  });
+  function openDash(side) {
+    setDashSide(side);
+    try { localStorage.setItem("park_aura_dash_side", side); } catch { /* ignore */ }
+    setViewingDashboard(side === "host");
+    setViewingReservations(side === "customer");
+  }
   const [viewingReservations, setViewingReservations] = useState(false);
   const [viewingNotifications, setViewingNotifications] = useState(false);
   const [newHost, setNewHost] = useState(0);
@@ -333,9 +342,9 @@ export default function App() {
     );
   }
 
-  if (viewingNotifications) return <Notifications onBack={() => setViewingNotifications(false)} onOpenReservations={() => { setViewingNotifications(false); setViewingReservations(true); }} onOpenHost={() => { setViewingNotifications(false); setViewingDashboard(true); }} />;
-  if (viewingDashboard) return <HostDashboard onBack={() => setViewingDashboard(false)} onSwitch={() => { setViewingDashboard(false); setViewingReservations(true); }} />;
-  if (viewingReservations) return <MyReservations onBack={() => setViewingReservations(false)} onSwitch={() => { setViewingReservations(false); setViewingDashboard(true); }} />;
+  if (viewingNotifications) return <Notifications onBack={() => setViewingNotifications(false)} onOpenReservations={() => { setViewingNotifications(false); openDash("customer"); }} onOpenHost={() => { setViewingNotifications(false); openDash("host"); }} />;
+  if (viewingDashboard) return <HostDashboard onBack={() => setViewingDashboard(false)} onSwitch={() => openDash("customer")} />;
+  if (viewingReservations) return <MyReservations onBack={() => setViewingReservations(false)} onSwitch={() => openDash("host")} />;
   if (viewingPrivacy) return <PrivacyPolicy onBack={() => setViewingPrivacy(false)} />;
   if (viewingTerms) return <TermsOfService onBack={() => setViewingTerms(false)} />;
 
@@ -513,7 +522,7 @@ export default function App() {
           )}
 
           <button
-            onClick={() => setViewingDashboard(true)}
+            onClick={() => openDash(dashSide)}
             style={{ width: "100%", background: "#FFD60A", color: "#1E2233", fontWeight: 800, border: "none", padding: 11, borderRadius: 10, marginBottom: 8, fontSize: 14, cursor: "pointer" }}
           >
             My Dashboard
@@ -528,7 +537,7 @@ export default function App() {
             + List a Space
           </button>
           <button
-            onClick={() => setViewingReservations(true)}
+            onClick={() => openDash("customer")}
             style={{ width: "100%", background: "#334155", color: "#FFFFFF", fontWeight: 800, border: "none", padding: 11, borderRadius: 10, marginBottom: 20, fontSize: 14, cursor: "pointer" }}
           >
             My Reservations

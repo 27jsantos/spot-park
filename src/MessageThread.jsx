@@ -154,13 +154,17 @@ export default function MessageThread({ spaceId, driverId, driverEmail, recipien
               >
                 {m.body}
               </div>
-              {!!m.created_at && (
-                <div style={{ fontSize: 11, marginTop: 3, color: "#000000" }}>
-                  {mine
-                    ? `Sent ${formatTime(m.created_at)}${m.read_at ? `  ·  Read ${formatTime(m.read_at)}` : "  ·  Not read yet"}`
-                    : `Received ${formatTime(m.created_at)}`}
-                </div>
-              )}
+              <div style={{ display: "flex", alignItems: "center", fontSize: 11, marginTop: 3, color: "#000000" }}>
+                <span style={{ width: 8, height: 8, borderRadius: 4, marginRight: 5, display: "inline-block", background: mine ? "#3B6FE0" : "#1E8E3E" }} />
+                <strong>{mine ? "Me" : (myId === driverId ? "Host" : "Customer")}</strong>
+                {!!m.created_at && (
+                  <span style={{ marginLeft: 6 }}>
+                    {mine
+                      ? `·  Sent ${formatTime(m.created_at)}${m.read_at ? `  ·  Read ${formatTime(m.read_at)}` : "  ·  Not read yet"}`
+                      : `·  Received ${formatTime(m.created_at)}`}
+                  </span>
+                )}
+              </div>
               {!mine && (
                 <div style={{ marginTop: 2, fontSize: 11 }}>
                   <a href="#" onClick={(e) => { e.preventDefault(); reportMessage(m); }} style={{ color: "#B3261E", marginRight: 14 }}>Report</a>
