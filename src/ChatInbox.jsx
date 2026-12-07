@@ -96,8 +96,7 @@ export default function ChatInbox({ role }) {
             >
               {gUnread > 0 && <span style={{ position: "absolute", top: 6, right: 6, background: "#B42318", color: "#FFFFFF", fontWeight: 800, fontSize: 11, borderRadius: 10, minWidth: 20, padding: "1px 6px", boxSizing: "border-box" }}>{gUnread} New</span>}
               <span style={{ display: "block", fontSize: 14, fontWeight: 800, textDecoration: "underline", marginBottom: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{g.name}</span>
-              <span style={{ display: "block", fontSize: 11, marginTop: 3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{g.chats[0].last.body}</span>
-              <span style={{ display: "block", fontSize: 11, marginTop: 2, fontWeight: 700 }}>{g.chats.length} {g.chats.length === 1 ? "chat" : "chats"}</span>
+              <span style={{ display: "block", fontSize: 12, marginTop: 4, fontWeight: 700 }}>{g.chats.length} {g.chats.length === 1 ? "chat" : "chats"}</span>
             </button>
           );
         })}
