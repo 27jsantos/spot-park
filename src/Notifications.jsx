@@ -134,7 +134,7 @@ export default function Notifications({ onBack, onOpenReservations, onOpenHost, 
                 <button
                   key={n.key}
                   onClick={() => openItem(n)}
-                  style={{ display: "block", width: "100%", border: "none", cursor: "pointer", borderRadius: 12, padding: 12, marginBottom: 8, textAlign: "center", background: n.isNew ? "#D9DCE3" : "#DCE6FF", color: "#000000" }}
+                  style={{ display: "block", width: "100%", border: "none", cursor: "pointer", borderRadius: 12, padding: 12, marginBottom: 8, textAlign: "center", background: n.isNew ? (n.type === "messages" ? "#FFD60A" : "#D9DCE3") : "#DCE6FF", color: "#000000" }}
                 >
                   <div style={{ fontSize: 14, fontWeight: n.isNew ? 800 : 700 }}>{n.icon} {n.title}</div>
                   <div style={{ fontSize: 12, marginTop: 3 }}>{n.sub} · {timeAgo(n.time)}</div>
