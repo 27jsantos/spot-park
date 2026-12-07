@@ -17,6 +17,13 @@ function timeAgo(iso) {
 
 const GROUPS = [["messages", "💬 Messages"], ["payments", "💳 Payments"], ["other", "📩 Requests"]];
 
+function rowColors(n) {
+  if (!n.isNew) return { bg: "#D9DCE3", fg: "#000000" };
+  if (n.type === "messages") return { bg: "#FFD60A", fg: "#000000" };
+  if (n.title === "Payment Needed") return { bg: "#1E8E3E", fg: "#FFFFFF" };
+  return { bg: "#FFFFFF", fg: "#000000" };
+}
+
 export default function Notifications({ onBack, onOpenReservations, onOpenHost, onOpenSpace }) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -134,7 +141,7 @@ export default function Notifications({ onBack, onOpenReservations, onOpenHost, 
                 <button
                   key={n.key}
                   onClick={() => openItem(n)}
-                  style={{ display: "block", width: "100%", border: "none", cursor: "pointer", borderRadius: 12, padding: 12, marginBottom: 8, textAlign: "center", background: n.isNew ? (n.type === "messages" ? "#FFD60A" : "#D9DCE3") : "#DCE6FF", color: "#000000" }}
+                  style={{ display: "block", width: "100%", border: "none", cursor: "pointer", borderRadius: 12, padding: 12, marginBottom: 8, textAlign: "center", background: rowColors(n).bg, color: rowColors(n).fg }}
                 >
                   <div style={{ fontSize: 14, fontWeight: n.isNew ? 800 : 700 }}>{n.icon} {n.title}</div>
                   <div style={{ fontSize: 12, marginTop: 3 }}>{n.sub} · {timeAgo(n.time)}</div>
