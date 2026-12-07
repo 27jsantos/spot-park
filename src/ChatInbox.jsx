@@ -76,7 +76,7 @@ export default function ChatInbox({ role }) {
             (groups || []).forEach((g) => { if (g.chats.some((c) => c.unread > 0)) o[g.spaceId] = true; });
             setOpenGroups(o);
           }}
-          style={{ display: "block", width: "100%", background: "#FFD60A", border: "none", borderRadius: 28, minHeight: 48, fontSize: 16, fontWeight: 800, color: "#000000", cursor: "pointer", marginBottom: 12 }}
+          style={{ display: "block", width: "100%", background: "#FFD60A", border: "none", borderRadius: 19, minHeight: 38, fontSize: 15, fontWeight: 800, color: "#000000", cursor: "pointer", marginBottom: 10 }}
         >
           {totalUnread} Unread {totalUnread === 1 ? "Message" : "Messages"}
         </button>
@@ -85,23 +85,23 @@ export default function ChatInbox({ role }) {
         const isOpen = !!openGroups[g.spaceId];
         const gUnread = g.chats.reduce((n, c) => n + c.unread, 0);
         return (
-          <div key={g.spaceId} style={{ marginBottom: 10 }}>
+          <div key={g.spaceId} style={{ marginBottom: 8 }}>
             <button
               onClick={() => setOpenGroups({ ...openGroups, [g.spaceId]: !isOpen })}
-              style={{ display: "flex", alignItems: "center", width: "100%", textAlign: "left", background: "#E4E6EB", border: "none", borderRadius: 12, minHeight: 52, padding: "0 14px", cursor: "pointer", boxSizing: "border-box", gap: 8 }}
+              style={{ display: "flex", alignItems: "center", width: "100%", textAlign: "left", background: "#DCE6FF", border: "none", borderRadius: 9, minHeight: 40, padding: "0 12px", cursor: "pointer", boxSizing: "border-box", gap: 8 }}
             >
-              <span style={{ flex: 1, minWidth: 0, fontSize: 16, fontWeight: 800, color: "#000000", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{isOpen ? "▾ " : "▸ "}{g.name} ({g.chats.length})</span>
-              {gUnread > 0 && <span style={{ background: "#B42318", color: "#FFFFFF", fontWeight: 800, fontSize: 12, borderRadius: 12, padding: "3px 10px" }}>{gUnread} New</span>}
+              <span style={{ flex: 1, minWidth: 0, fontSize: 15, fontWeight: 800, color: "#000000", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{isOpen ? "▾ " : "▸ "}{g.name} ({g.chats.length})</span>
+              {gUnread > 0 && <span style={{ background: "#B42318", color: "#FFFFFF", fontWeight: 800, fontSize: 11, borderRadius: 12, padding: "2px 8px" }}>{gUnread} New</span>}
             </button>
             {isOpen && g.chats.map((c) => (
-              <div key={c.key} style={{ marginTop: 6, marginLeft: 16 }}>
+              <div key={c.key} style={{ marginTop: 5, marginLeft: 16 }}>
                 <button
                   onClick={() => { setOpenKey(openKey === c.key ? null : c.key); setTimeout(load, 1500); }}
-                  style={{ display: "flex", width: "100%", textAlign: "left", background: "#F3F4F7", border: "none", borderRadius: 10, padding: 10, minHeight: 52, cursor: "pointer", boxSizing: "border-box", alignItems: "center", gap: 8 }}
+                  style={{ display: "flex", width: "100%", textAlign: "left", background: "#EEF3FF", border: "none", borderRadius: 8, padding: "6px 10px", minHeight: 44, cursor: "pointer", boxSizing: "border-box", alignItems: "center", gap: 8 }}
                 >
                   <span style={{ flex: 1, minWidth: 0 }}>
-                    <span style={{ display: "block", fontSize: 14, fontWeight: 700, color: "#000000", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{role === "host" ? (c.email || "Customer") : "Host"} · {shortAgo(c.last.created_at)}</span>
-                    <span style={{ display: "block", fontSize: 12, color: "#000000", marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.last.body}</span>
+                    <span style={{ display: "block", fontSize: 13, fontWeight: 700, color: "#000000", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{role === "host" ? (c.email || "Customer") : "Host"} · {shortAgo(c.last.created_at)}</span>
+                    <span style={{ display: "block", fontSize: 11, color: "#000000", marginTop: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.last.body}</span>
                   </span>
                   {c.unread > 0 && <span style={{ background: "#B42318", color: "#FFFFFF", fontWeight: 800, fontSize: 11, borderRadius: 10, padding: "2px 8px" }}>{c.unread} New</span>}
                 </button>
