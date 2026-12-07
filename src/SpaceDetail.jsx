@@ -241,9 +241,9 @@ function LongTermRequest({ space, onSubmitted }) {
       </div>
 
       {days > 0 && (
-        <div style={{ background: "#1E8E3E", color: "#FFFFFF", borderRadius: 20, padding: "6px 22px", margin: "10px auto", textAlign: "center", width: "fit-content" }}>
-          <div style={{ fontSize: 11 }}>{days} day{days === 1 ? "" : "s"} × ${space.daily_price}/day</div>
-          <div style={{ fontSize: 16, fontWeight: 800 }}>${total.toFixed(2)}</div>
+        <div style={{ background: "#1E8E3E", color: "#FFFFFF", borderRadius: 16, padding: "3px 14px", margin: "10px auto", textAlign: "center", width: "fit-content" }}>
+          <div style={{ fontSize: 13 }}>{days} day{days === 1 ? "" : "s"} × ${space.daily_price}/day</div>
+          <div style={{ fontSize: 19, fontWeight: 800 }}>${total.toFixed(2)}</div>
         </div>
       )}
 
@@ -465,8 +465,9 @@ export default function SpaceDetail({ space, vehicle, onBack, ratingInfo }) {
                   </div>
                 </div>
 
-                <div style={{ fontSize: 13, color: "#1E2233", marginBottom: 10 }}>
-                  {hours} hour{hours === 1 ? "" : "s"} × ${space.price}/hr = <strong>${total.toFixed(2)}</strong>
+                <div style={{ background: "#1E8E3E", color: "#FFFFFF", borderRadius: 16, padding: "3px 14px", margin: "10px auto", textAlign: "center", width: "fit-content" }}>
+                  <div style={{ fontSize: 13 }}>{hours} hour{hours === 1 ? "" : "s"} × ${space.price}/hr</div>
+                  <div style={{ fontSize: 19, fontWeight: 800 }}>${total.toFixed(2)}</div>
                 </div>
 
                 {timeError && <div style={{ color: "#a33030", fontSize: 12, marginBottom: 8 }}>{timeError}</div>}
