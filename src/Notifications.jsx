@@ -19,7 +19,6 @@ const GROUPS = [["messages", "💬 Messages"], ["payments", "💳 Payments"], ["
 
 function rowColors(n) {
   if (!n.isNew) return { bg: "#D9DCE3", fg: "#000000" };
-  if (n.type === "messages") return { bg: "#FFD60A", fg: "#000000" };
   if (n.title === "Payment Needed") return { bg: "#1E8E3E", fg: "#FFFFFF" };
   return { bg: "#FFFFFF", fg: "#000000" };
 }

@@ -4,12 +4,12 @@ import { supabase } from "./supabaseClient";
 const BODY_TYPES = {
   sedan: { label: "Sedan", width: 6.0, length: 15.5 },
   suv: { label: "SUV", width: 6.5, length: 16.8 },
-  truck: { label: "Pickup truck", width: 6.7, length: 19.5 },
+  truck: { label: "Pickup Truck", width: 6.7, length: 19.5 },
   van: { label: "Minivan", width: 6.6, length: 17.5 },
   motorcycle: { label: "Motorcycle", width: 3.0, length: 7.5 },
 };
 
-const inputStyle = { display: "block", width: "100%", padding: 10, marginTop: 4, border: "1px solid #3B4F73", borderRadius: 8, background: "#FFFFFF", color: "#1E2233" };
+const inputStyle = { display: "block", width: "100%", boxSizing: "border-box", minHeight: 44, fontSize: 16, padding: 10, marginTop: 4, border: "1px solid #3B4F73", borderRadius: 8, background: "#FFFFFF", color: "#1E2233" };
 
 export default function VehicleProfile({ onSave, onBack }) {
   const [year, setYear] = useState("");
@@ -51,7 +51,7 @@ export default function VehicleProfile({ onSave, onBack }) {
             <input value={model} onChange={(e) => setModel(e.target.value)} placeholder="F-150" style={inputStyle} />
           </label>
           <label style={{ fontSize: 13, fontWeight: 700, color: "#B7C4DC" }}>
-            Body type
+            Body Type
             <select value={bodyType} onChange={(e) => setBodyType(e.target.value)} style={inputStyle}>
               {Object.entries(BODY_TYPES).map(([id, v]) => (
                 <option key={id} value={id}>{v.label}</option>

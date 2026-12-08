@@ -196,6 +196,21 @@ export default function HostDashboard({ onBack, onSwitch }) {
         <h1 style={{ textAlign: "center", textDecoration: "underline", fontSize: 28, marginBottom: 16, color: "#FFFFFF", fontWeight: 800, fontFamily: "'Playfair Display', serif", WebkitTextStroke: "0.5px currentColor" }}>Host Dashboard</h1>
         <DashSwitch active="host" onSwitch={onSwitch} />
 
+        {requests.length > 0 && (
+          <button
+            onClick={() => { const el = document.getElementById("pending-requests"); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }}
+            aria-label={`${requests.length} ${requests.length === 1 ? "request" : "requests"} waiting. Click to approve or decline.`}
+            style={{ width: "100%", display: "flex", alignItems: "center", gap: 12, background: "#16A34A", color: "#FFFFFF", border: "2px solid #4ADE80", borderRadius: 14, padding: "12px 14px", minHeight: 60, marginBottom: 12, cursor: "pointer", textAlign: "left" }}
+          >
+            <span style={{ width: 34, height: 34, borderRadius: 17, background: "#FFFFFF", color: "#0E7A35", fontWeight: 900, fontSize: 16, display: "flex", alignItems: "center", justifyContent: "center", flex: "none" }}>{requests.length}</span>
+            <span style={{ flex: 1 }}>
+              <span style={{ display: "block", fontWeight: 800, fontSize: 16 }}>{requests.length === 1 ? "Request Waiting" : "Requests Waiting"}</span>
+              <span style={{ display: "block", fontWeight: 700, fontSize: 12, marginTop: 2 }}>Tap To Approve Or Decline</span>
+            </span>
+            <span style={{ fontWeight: 800, fontSize: 26 }}>›</span>
+          </button>
+        )}
+
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 12 }}>
           <div style={{ background: "#FFFFFF", borderRadius: 12, padding: 12 }}>
             <div style={{ fontSize: 12, fontWeight: 800, textDecoration: "underline", color: "#000000" }}>Earned</div>
@@ -223,7 +238,7 @@ export default function HostDashboard({ onBack, onSwitch }) {
 
         {requests.length > 0 && (
           <div style={{ marginBottom: 20 }}>
-            <h2 style={{ fontFamily: "'Playfair Display', serif", WebkitTextStroke: "0.5px currentColor", fontWeight: 700, fontSize: 22, textAlign: "center", textDecoration: "underline", marginBottom: 12, color: "#FFFFFF", marginTop: 0 }}>Pending Requests ({requests.length})</h2>
+            <h2 id="pending-requests" style={{ fontFamily: "'Playfair Display', serif", WebkitTextStroke: "0.5px currentColor", fontWeight: 700, fontSize: 22, textAlign: "center", textDecoration: "underline", marginBottom: 12, color: "#FFFFFF", marginTop: 0 }}>Pending Requests ({requests.length})</h2>
             {requests.map((r) => (
               <div key={r.id} style={{ background: "#FFFFFF", borderRadius: 12, padding: 14, marginBottom: 10 }}>
                 <div style={{ textAlign: "center", fontSize: 18, fontWeight: 700, color: "#1E2233", textDecoration: "underline" }}>{r.space_name}</div>
@@ -246,7 +261,7 @@ export default function HostDashboard({ onBack, onSwitch }) {
                   </button>
                   <button
                     onClick={() => handleRequestDecision(r, "declined")}
-                    style={{ flex: 1, background: "#fbe6e6", color: "#a33030", border: "none", padding: 8, borderRadius: 6, fontSize: 12, cursor: "pointer" }}
+                    style={{ flex: 1, background: "#D92D20", color: "#FFFFFF", border: "none", padding: 8, minHeight: 44, borderRadius: 6, fontSize: 14, fontWeight: 800, cursor: "pointer" }}
                   >
                     Decline
                   </button>
@@ -413,17 +428,16 @@ export default function HostDashboard({ onBack, onSwitch }) {
                     </div>
                   );
                 })()}
-                <button onMouseDown={() => setPressedBtn("edit-" + s.id)} onMouseUp={() => setPressedBtn(null)} onMouseLeave={() => setPressedBtn(null)} onTouchStart={() => setPressedBtn("edit-" + s.id)} onTouchEnd={() => setPressedBtn(null)} onClick={() => startEditing(s)} style={{ transition: "transform 80ms, box-shadow 80ms", transform: pressedBtn === "edit-" + s.id ? "translateY(3px)" : "none", boxShadow: pressedBtn === "edit-" + s.id ? "none" : "0 3px 0 #8A93A6", width: "100%", marginTop: 12, background: "#FFFFFF", border: "2px solid #0d2c64", color: "#000000", minHeight: 44, borderRadius: 20, fontSize: 14, fontWeight: 700, cursor: "pointer" }}>✏️ Edit Space</button>
+                <button onMouseDown={() => setPressedBtn("edit-" + s.id)} onMouseUp={() => setPressedBtn(null)} onMouseLeave={() => setPressedBtn(null)} onTouchStart={() => setPressedBtn("edit-" + s.id)} onTouchEnd={() => setPressedBtn(null)} onClick={() => startEditing(s)} style={{ transition: "transform 80ms, box-shadow 80ms", transform: pressedBtn === "edit-" + s.id ? "translateY(3px)" : "none", boxShadow: pressedBtn === "edit-" + s.id ? "none" : "0 3px 0 #8A93A6", width: "100%", marginTop: 12, background: "#1E8E3E", border: "2px solid #000000", color: "#FFFFFF", minHeight: 44, borderRadius: 20, fontSize: 14, fontWeight: 700, cursor: "pointer" }}>✏️ Edit Space</button>
                 <div style={{ display: "flex", gap: 6, marginTop: 16 }}>
                   <button onMouseDown={() => setPressedBtn("pause-" + s.id)} onMouseUp={() => setPressedBtn(null)} onMouseLeave={() => setPressedBtn(null)} onTouchStart={() => setPressedBtn("pause-" + s.id)} onTouchEnd={() => setPressedBtn(null)} 
                     onClick={async () => {
                       const { error } = await supabase.from("spaces").update({ paused: !s.paused }).eq("id", s.id);
                       if (error) alert("Couldn't update this space."); else load();
                     }}
-                    style={{ transition: "transform 80ms, box-shadow 80ms", transform: pressedBtn === "pause-" + s.id ? "translateY(3px)" : "none", boxShadow: pressedBtn === "pause-" + s.id ? "none" : "0 3px 0 #8A93A6", flex: 1, padding: "0 4px", background: pressedBtn === "pause-" + s.id ? "#FFD60A" : "#FFFFFF", border: "2px solid #FFD60A", boxSizing: "border-box", color: pressedBtn === "pause-" + s.id ? "#000000" : "#000000", minHeight: 36, borderRadius: 20, fontSize: 12, fontWeight: 700, cursor: "pointer" }}
+                    style={{ transition: "transform 80ms, box-shadow 80ms", transform: pressedBtn === "pause-" + s.id ? "translateY(3px)" : "none", boxShadow: pressedBtn === "pause-" + s.id ? "none" : "0 3px 0 #8A93A6", flex: 1, padding: "0 4px", background: "#FFD60A", border: "2px solid #000000", boxSizing: "border-box", color: "#000000", minHeight: 44, borderRadius: 20, fontSize: 12, fontWeight: 700, cursor: "pointer" }}
                   >{s.paused ? "▶️ Resume" : "⏸ Pause"}</button>
-                  <button onMouseDown={() => setPressedBtn("copy-" + s.id)} onMouseUp={() => setPressedBtn(null)} onMouseLeave={() => setPressedBtn(null)} onTouchStart={() => setPressedBtn("copy-" + s.id)} onTouchEnd={() => setPressedBtn(null)}  onClick={() => { if (window.confirm(`Copy this listing? This makes a second listing named "${s.name} (copy)".`)) handleDuplicate(s); }} disabled={duplicatingId === s.id} style={{ transition: "transform 80ms, box-shadow 80ms", transform: pressedBtn === "copy-" + s.id ? "translateY(3px)" : "none", boxShadow: pressedBtn === "copy-" + s.id ? "none" : "0 3px 0 #8A93A6", flex: 1, padding: "0 4px", background: pressedBtn === "copy-" + s.id ? "#A21CAF" : "#FFFFFF", border: "2px solid #0D2C64", boxSizing: "border-box", color: pressedBtn === "copy-" + s.id ? "#FFFFFF" : "#000000", minHeight: 36, borderRadius: 20, fontSize: 12, fontWeight: 700, cursor: "pointer" }}>{duplicatingId === s.id ? "..." : "📄 Copy"}</button>
-                  <button onMouseDown={() => setPressedBtn("remove-" + s.id)} onMouseUp={() => setPressedBtn(null)} onMouseLeave={() => setPressedBtn(null)} onTouchStart={() => setPressedBtn("remove-" + s.id)} onTouchEnd={() => setPressedBtn(null)}  onClick={() => handleDelete(s.id)} style={{ transition: "transform 80ms, box-shadow 80ms", transform: pressedBtn === "remove-" + s.id ? "translateY(3px)" : "none", boxShadow: pressedBtn === "remove-" + s.id ? "none" : "0 3px 0 #8A93A6", flex: 1, padding: "0 4px", background: pressedBtn === "remove-" + s.id ? "#D92D20" : "#FFFFFF", border: "2px solid #D92D20", boxSizing: "border-box", color: pressedBtn === "remove-" + s.id ? "#FFFFFF" : "#B3261E", minHeight: 36, borderRadius: 20, fontSize: 12, fontWeight: 700, cursor: "pointer" }}>🗑 Remove</button>
+                  <button onMouseDown={() => setPressedBtn("remove-" + s.id)} onMouseUp={() => setPressedBtn(null)} onMouseLeave={() => setPressedBtn(null)} onTouchStart={() => setPressedBtn("remove-" + s.id)} onTouchEnd={() => setPressedBtn(null)}  onClick={() => handleDelete(s.id)} style={{ transition: "transform 80ms, box-shadow 80ms", transform: pressedBtn === "remove-" + s.id ? "translateY(3px)" : "none", boxShadow: pressedBtn === "remove-" + s.id ? "none" : "0 3px 0 #8A93A6", flex: 1, padding: "0 4px", background: "#D92D20", border: "2px solid #000000", boxSizing: "border-box", color: "#FFFFFF", minHeight: 44, borderRadius: 20, fontSize: 12, fontWeight: 700, cursor: "pointer" }}>🗑 Remove</button>
                 </div>
               </div>
             )}

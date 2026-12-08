@@ -91,6 +91,7 @@ export default function LiveParking({ onBack, isAdmin }) {
   const [target, setTarget] = useState(null);
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState(null);
+  const [mapView, setMapView] = useState("map");
 
   async function load(pos) {
     let rows = [];
@@ -146,15 +147,25 @@ export default function LiveParking({ onBack, isAdmin }) {
 
         <div style={{ flex: 1, position: "relative", borderRadius: 20, overflow: "hidden" }}>
           <MapContainer center={DEFAULT_CENTER} zoom={14} style={{ height: "100%", width: "100%" }}>
-            <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" attribution="&copy; OpenStreetMap contributors" />
+            {mapView === "satellite" ? (
+              <TileLayer key="sat" url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}" attribution="Tiles &copy; Esri" maxZoom={19} />
+            ) : (
+              <TileLayer key="map" url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" attribution="&copy; OpenStreetMap contributors" />
+            )}
             <FlyTo target={target} />
             {sorted.map((lot) => (
               <Marker key={lot.id} position={[lot.latitude, lot.longitude]} icon={pinIcon(lot)} eventHandlers={{ click: () => openLot(lot) }} />
             ))}
           </MapContainer>
 
+          <button
+            onClick={() => setMapView(mapView === "map" ? "satellite" : "map")}
+            aria-label={mapView === "map" ? "Switch to satellite view" : "Switch to map view"}
+            style={{ position: "absolute", top: 10, right: 10, zIndex: 1001, width: 44, height: 44, borderRadius: 10, border: "none", background: "#FFFFFF", boxShadow: "0 2px 6px rgba(0,0,0,.25)", fontSize: 22, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}
+          >{mapView === "map" ? "🛰" : "🗺"}</button>
+
           {picked && (
-            <div style={{ position: "absolute", top: 10, left: 10, right: 10, zIndex: 1000, background: "#FFFFFF", borderRadius: 14, padding: 12, boxShadow: "0 4px 12px rgba(0,0,0,.2)", color: "#000000" }}>
+            <div style={{ position: "absolute", top: 10, left: 10, right: 64, zIndex: 1000, background: "#FFFFFF", borderRadius: 14, padding: 12, boxShadow: "0 4px 12px rgba(0,0,0,.2)", color: "#000000" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
                 <div>
                   <div style={{ fontWeight: 800, fontSize: 15 }}>{picked.name}</div>
