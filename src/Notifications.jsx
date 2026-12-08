@@ -120,7 +120,7 @@ export default function Notifications({ onBack, onOpenReservations, onOpenHost, 
                 key={key}
                 aria-label={`${label}${yellow ? ", new" : ""}`}
                 onClick={() => setTab(key)}
-                style={{ flex: 1, minHeight: 44, borderRadius: 11, cursor: "pointer", fontSize: 13, border: selected ? "2px solid #1D6FD0" : "2px solid transparent", background: yellow ? "#FFD60A" : selected ? "#1D6FD0" : "transparent", color: selected && !yellow ? "#FFFFFF" : "#000000", fontWeight: selected || yellow ? 700 : 400 }}
+                style={{ flex: 1, minHeight: 44, borderRadius: 11, cursor: "pointer", fontSize: 13, border: selected ? "2px solid #1D6FD0" : "2px solid transparent", background: yellow ? (key === "payments" ? "#1E8E3E" : "#FFD60A") : selected ? "#1D6FD0" : "transparent", color: (selected && !yellow) || (yellow && key === "payments") ? "#FFFFFF" : "#000000", fontWeight: selected || yellow ? 700 : 400 }}
               >
                 {label}
               </button>
