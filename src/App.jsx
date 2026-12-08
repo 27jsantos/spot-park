@@ -492,7 +492,7 @@ export default function App() {
 
         <div style={{ padding: 16, color: "#FFFFFF" }}>
           <div style={{ position: "relative", display: "flex", justifyContent: "center", alignItems: "center", marginBottom: 4 }}>
-            <span style={{ fontSize: 32, fontWeight: 700, fontStyle: "italic", fontFamily: "'Playfair Display', serif" }}>Park Aura</span>
+            <span style={{ fontSize: 32, fontWeight: 700, fontStyle: "italic", fontFamily: "'Playfair Display', serif", textDecoration: "underline" }}>Park Aura</span>
             <button
               onClick={() => setViewingNotifications(true)}
               aria-label={`Notifications${newHost + newDriver + newRequests + toPay > 0 ? `, ${newHost + newDriver + newRequests + toPay} new` : ""}`}
@@ -506,7 +506,7 @@ export default function App() {
           </div>
 
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", margin: "22px 0 14px" }}>
-            <span style={{ fontSize: 16, color: "#B7C4DC" }}>Driving: <strong style={{ color: "#FFFFFF" }}>{vehicle.label}</strong></span>
+            <span style={{ fontSize: 16, color: "#B7C4DC" }}><span style={{ textDecoration: "underline" }}>Driving:</span> <strong style={{ color: "#FFFFFF" }}>{vehicle.label}</strong></span>
             <button onClick={() => setEditingVehicle(true)} style={{ background: "#1E8E3E", border: "none", color: "#FFFFFF", fontWeight: 700, fontSize: 12, padding: "5px 10px", minHeight: 44, borderRadius: 6, cursor: "pointer" }}>
               Edit
             </button>
