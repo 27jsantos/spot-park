@@ -19,6 +19,7 @@ const GROUPS = [["messages", "💬 Messages"], ["payments", "💳 Payments"], ["
 
 function rowColors(n) {
   if (!n.isNew) return { bg: "#D9DCE3", fg: "#000000" };
+  if (n.type === "messages") return { bg: "#D9DCE3", fg: "#000000" };
   if (n.title === "Payment Needed") return { bg: "#1E8E3E", fg: "#FFFFFF" };
   return { bg: "#FFFFFF", fg: "#000000" };
 }
@@ -145,9 +146,17 @@ export default function Notifications({ onBack, onOpenReservations, onOpenHost, 
                 <button
                   key={n.key}
                   onClick={() => openItem(n)}
-                  style={{ display: "block", width: "100%", border: "none", cursor: "pointer", borderRadius: 12, padding: 12, marginBottom: 8, textAlign: "center", background: rowColors(n).bg, color: rowColors(n).fg }}
+                  style={{ display: "block", width: "100%", border: "none", cursor: "pointer", borderRadius: 12, padding: 12, marginBottom: 8, textAlign: "center", background: rowColors(n).bg, color: rowColors(n).fg, borderLeft: n.type === "messages" && n.isNew ? "5px solid #FFD60A" : "none" }}
                 >
-                  <div style={{ fontSize: 14, fontWeight: n.isNew ? 800 : 700 }}>{n.icon} {n.title}</div>
+                  {n.type === "messages" ? (
+                    n.isNew ? (
+                      <div style={{ display: "inline-block", background: "#FFD60A", color: "#000000", borderRadius: 14, padding: "4px 12px", fontSize: 14, fontWeight: 800 }}>New Message</div>
+                    ) : (
+                      <div style={{ fontSize: 14, fontWeight: 700 }}>Message</div>
+                    )
+                  ) : (
+                    <div style={{ fontSize: 14, fontWeight: n.isNew ? 800 : 700 }}>{n.icon} {n.title}</div>
+                  )}
                   <div style={{ fontSize: 12, marginTop: 3 }}>{n.sub} · {timeAgo(n.time)}</div>
                 </button>
               ))}
