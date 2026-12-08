@@ -200,15 +200,15 @@ export default function MyReservations({ onBack, onSwitch }) {
         <DashSwitch active="customer" onSwitch={onSwitch} />
         <h2 style={{ textAlign: "center", color: "#FFFFFF", fontSize: 18, fontWeight: 800, textDecoration: "underline", margin: "0 0 10px" }}>My Reservations</h2>
 
-        <ChatInbox role="driver" />
-
-        {loading && <div style={{ color: "#B7C4DC", textAlign: "center" }}>Loading...</div>}
-
         {!loading && reservations.length === 0 && (
-          <div style={{ color: "#B7C4DC", fontSize: 14, textAlign: "center" }}>
+          <div style={{ color: "#FFFFFF", fontSize: 14, textAlign: "center", margin: "14px 0 24px" }}>
             You haven't reserved a space yet.
           </div>
         )}
+
+        <ChatInbox role="driver" />
+
+        {loading && <div style={{ color: "#B7C4DC", textAlign: "center" }}>Loading...</div>}
 
         {!loading && reservations.map((r) => {
           const myReview = r.space_id ? myReviews[r.space_id] : null;
