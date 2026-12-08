@@ -16,9 +16,7 @@ export function bookingLines(r, space) {
   } else {
     lines.push({ label: "Booked", value: new Date(r.created_at).toLocaleDateString() });
   }
-  if (space && space.width && space.length) {
-    lines.push({ label: "Size", value: `${space.width} ft × ${space.length} ft` });
-  }
+  // Size is shown only on listings (before booking), not on booking cards.
   lines.push({ label: "Price", value: `$${r.price}` });
   return lines;
 }

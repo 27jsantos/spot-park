@@ -12,6 +12,7 @@ import AddSpace from "./AddSpace";
 import HostDashboard from "./HostDashboard";
 import MyReservations from "./MyReservations";
 import Notifications from "./Notifications";
+import LiveParking from "./LiveParking";
 import AdminDashboard from "./AdminDashboard";
 import PhotoCarousel from "./PhotoCarousel";
 import PrivacyPolicy from "./PrivacyPolicy";
@@ -181,6 +182,7 @@ export default function App() {
   }
   const [viewingReservations, setViewingReservations] = useState(false);
   const [viewingNotifications, setViewingNotifications] = useState(false);
+  const [viewingLive, setViewingLive] = useState(false);
   const [newHost, setNewHost] = useState(0);
   const [newDriver, setNewDriver] = useState(0);
   const [newReviews, setNewReviews] = useState(0);
@@ -371,6 +373,7 @@ export default function App() {
     );
   }
 
+  if (viewingLive) return <LiveParking onBack={() => setViewingLive(false)} isAdmin={user.id === ADMIN_USER_ID} />;
   if (viewingAdmin) return <AdminDashboard onBack={() => setViewingAdmin(false)} onOpenSpace={setSelectedSpace} />;
 
   function goToMyLocation() {
@@ -507,10 +510,18 @@ export default function App() {
 
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", margin: "22px 0 14px" }}>
             <span style={{ fontSize: 16, color: "#B7C4DC" }}><span style={{ textDecoration: "underline" }}>Driving:</span> <strong style={{ color: "#FFFFFF" }}>{vehicle.label}</strong></span>
-            <button onClick={() => setEditingVehicle(true)} style={{ background: "#1E8E3E", border: "none", color: "#FFFFFF", fontWeight: 700, fontSize: 12, padding: "5px 10px", minHeight: 44, borderRadius: 6, cursor: "pointer" }}>
+            <button onClick={() => setEditingVehicle(true)} style={{ background: "#FFFFFF", border: "none", color: "#000000", fontWeight: 700, fontSize: 12, padding: "5px 10px", minHeight: 44, borderRadius: 6, cursor: "pointer" }}>
               Edit
             </button>
           </div>
+
+          <button
+            onClick={() => setViewingLive(true)}
+            style={{ width: "100%", background: "#16A34A", color: "#FFFFFF", fontWeight: 800, border: "2px solid #4ADE80", padding: 12, minHeight: 50, borderRadius: 10, marginBottom: 8, fontSize: 16, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 10 }}
+          >
+            <span style={{ width: 10, height: 10, borderRadius: 5, background: "#FFFFFF", display: "block" }} />
+            Live Parking Spots
+          </button>
 
           {isAdmin && (
             <button
@@ -538,11 +549,11 @@ export default function App() {
           </button>
           <button
             onClick={() => openDash("customer")}
-            style={{ width: "100%", background: "#334155", color: "#FFFFFF", fontWeight: 800, border: "none", padding: 11, borderRadius: 10, marginBottom: 20, fontSize: 14, cursor: "pointer" }}
+            style={{ width: "100%", background: "#D1D5DB", color: "#000000", fontWeight: 800, border: "none", padding: 11, borderRadius: 10, marginBottom: 20, fontSize: 14, cursor: "pointer" }}
           >
             My Reservations
-            {newDriver > 0 && <div style={{ fontSize: 12, fontWeight: 700, color: "#FFD60A", marginTop: 3 }}>{newDriver} New {newDriver === 1 ? "Message" : "Messages"}</div>}
-            {toPay > 0 && <div style={{ fontSize: 12, fontWeight: 700, color: "#FFD60A", marginTop: 3 }}>{toPay} Approved — Ready To Pay</div>}
+            {newDriver > 0 && <div style={{ fontSize: 12, fontWeight: 700, color: "#000000", marginTop: 3 }}>{newDriver} New {newDriver === 1 ? "Message" : "Messages"}</div>}
+            {toPay > 0 && <div style={{ fontSize: 12, fontWeight: 700, color: "#000000", marginTop: 3 }}>{toPay} Approved — Ready To Pay</div>}
           </button>
           <div style={{ height: 14 }} />
           {loading && <div style={{ color: "#B7C4DC", fontSize: 13 }}>Loading spaces...</div>}
