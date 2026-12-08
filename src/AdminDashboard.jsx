@@ -38,7 +38,7 @@ export default function AdminDashboard({ onBack, onOpenSpace }) {
         <button onClick={onBack} style={{ marginBottom: 16, background: "#3B4F73", border: "none", borderRadius: 6, padding: "5px 10px", minHeight: 44, color: "#FFFFFF", cursor: "pointer" }}>
           ← Back
         </button>
-        <h1 style={{ textAlign: "center", fontSize: 24, marginBottom: 16, color: "#FFFFFF", fontWeight: 800, fontFamily: "'Playfair Display', serif", textDecoration: "underline" }}>Admin Dashboard</h1>
+        <h1 style={{ textAlign: "center", fontSize: 24, marginBottom: 16, color: "#FFFFFF", fontWeight: 800, fontFamily: "'Playfair Display', serif", WebkitTextStroke: "0.5px currentColor", textDecoration: "underline" }}>Admin Dashboard</h1>
 
         {loading && <div style={{ color: "#B7C4DC" }}>Loading...</div>}
 
@@ -63,7 +63,7 @@ export default function AdminDashboard({ onBack, onOpenSpace }) {
               </div>
             </div>
 
-            <h2 style={{ fontFamily: "'Playfair Display', serif", fontWeight: 700, fontSize: 22, textAlign: "center", textDecoration: "underline", color: "#FFFFFF", margin: "0 0 12px" }}>{`Reports (${stats.reports.length})`}</h2>
+            <h2 style={{ fontFamily: "'Playfair Display', serif", WebkitTextStroke: "0.5px currentColor", fontWeight: 700, fontSize: 22, textAlign: "center", textDecoration: "underline", color: "#FFFFFF", margin: "0 0 12px" }}>{`Reports (${stats.reports.length})`}</h2>
             {stats.reports.length === 0 && <div style={{ color: "#B7C4DC", fontSize: 13, textAlign: "center", marginBottom: 12 }}>No reports yet.</div>}
             {stats.reports.map((r) => (
               <div key={r.id} style={{ background: "#FFFFFF", borderRadius: 12, padding: 14, marginBottom: 8, color: "#000000", textAlign: "center" }}>
@@ -73,7 +73,7 @@ export default function AdminDashboard({ onBack, onOpenSpace }) {
               </div>
             ))}
 
-            <h2 style={{ fontFamily: "'Playfair Display', serif", fontWeight: 700, fontSize: 22, textAlign: "center", textDecoration: "underline", color: "#FFFFFF", margin: "0 0 12px" }}>Recent Spaces</h2>
+            <h2 style={{ fontFamily: "'Playfair Display', serif", WebkitTextStroke: "0.5px currentColor", fontWeight: 700, fontSize: 22, textAlign: "center", textDecoration: "underline", color: "#FFFFFF", margin: "0 0 12px" }}>Recent Spaces</h2>
             {stats.recentSpaces.map((s) => (
               <div key={s.id} role="button" tabIndex={0} onClick={() => onOpenSpace && onOpenSpace(s)} onKeyDown={(e) => { if (e.key === "Enter") onOpenSpace && onOpenSpace(s); }} style={{ background: "#FFFFFF", borderRadius: 12, padding: 14, marginBottom: 8, color: "#1E2233", textAlign: "center", cursor: "pointer" }}>
                 <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 8 }}>

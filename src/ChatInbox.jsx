@@ -16,6 +16,7 @@ function shortAgo(iso) {
 export default function ChatInbox({ role }) {
   const [groups, setGroups] = useState(null);
   const [openKey, setOpenKey] = useState(null);
+  const [onlyNew, setOnlyNew] = useState(false);
   const [pressedId, setPressedId] = useState(null);
 
   async function load() {
@@ -61,6 +62,8 @@ export default function ChatInbox({ role }) {
   }, []);
 
   const chatList = (groups || []).flatMap((g) => g.chats.map((c) => ({ ...c, spaceName: g.name, photo: g.photo }))).sort((a, b) => b.last.id - a.last.id);
+  const showNew = onlyNew && chatList.some((x) => x.unread > 0);
+  const visibleChats = showNew ? chatList.filter((x) => x.unread > 0 || x.key === openKey) : chatList;
   const totalUnread = (groups || []).reduce((n, g) => n + g.chats.reduce((m, c) => m + c.unread, 0), 0);
 
   return (
@@ -71,16 +74,16 @@ export default function ChatInbox({ role }) {
           {role === "host" ? "No messages yet. Drivers can message you from your listing." : "No messages yet. Click Message Host on any listing to start a chat."}
         </div>
       )}
-      {totalUnread > 0 && (
+      {(totalUnread > 0 || showNew) && (
         <button
-          onClick={() => { const c = chatList.find((x) => x.unread > 0); if (c) setOpenKey(c.key); }}
+          onClick={() => setOnlyNew(!showNew)}
           style={{ display: "block", width: "100%", background: "#FFD60A", border: "none", borderRadius: 19, minHeight: 38, fontSize: 15, fontWeight: 800, color: "#000000", cursor: "pointer", marginBottom: 14 }}
         >
-          New {totalUnread === 1 ? "Message" : "Messages"}
-          <span style={{ display: "inline-block", marginLeft: 8, background: "#B42318", color: "#FFFFFF", fontWeight: 800, fontSize: 12, borderRadius: 11, minWidth: 22, height: 22, lineHeight: "22px", padding: "0 6px", boxSizing: "border-box", verticalAlign: "middle" }}>{totalUnread}</span>
+          {showNew ? "Show All Messages" : "New " + (totalUnread === 1 ? "Message" : "Messages")}
+          {!showNew && <span style={{ display: "inline-block", marginLeft: 8, background: "#B42318", color: "#FFFFFF", fontWeight: 800, fontSize: 12, borderRadius: 11, minWidth: 22, height: 22, lineHeight: "22px", padding: "0 6px", boxSizing: "border-box", verticalAlign: "middle" }}>{totalUnread}</span>}
         </button>
       )}
-      {chatList.map((c) => (
+      {visibleChats.map((c) => (
         <div key={c.key} style={{ marginBottom: 8 }}>
           <button
             onClick={() => { setOpenKey(c.key); setTimeout(load, 1500); }}

@@ -193,7 +193,7 @@ export default function HostDashboard({ onBack, onSwitch }) {
         <button onClick={onBack} style={{ marginBottom: 16, background: "#3B4F73", border: "none", borderRadius: 6, padding: "5px 10px", minHeight: 44, color: "#FFFFFF", cursor: "pointer" }}>
           ← Back
         </button>
-        <h1 style={{ textAlign: "center", textDecoration: "underline", fontSize: 28, marginBottom: 16, color: "#FFFFFF", fontWeight: 800, fontFamily: "'Playfair Display', serif" }}>Host Dashboard</h1>
+        <h1 style={{ textAlign: "center", textDecoration: "underline", fontSize: 28, marginBottom: 16, color: "#FFFFFF", fontWeight: 800, fontFamily: "'Playfair Display', serif", WebkitTextStroke: "0.5px currentColor" }}>Host Dashboard</h1>
         <DashSwitch active="host" onSwitch={onSwitch} />
 
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 12 }}>
@@ -223,7 +223,7 @@ export default function HostDashboard({ onBack, onSwitch }) {
 
         {requests.length > 0 && (
           <div style={{ marginBottom: 20 }}>
-            <h2 style={{ fontFamily: "'Playfair Display', serif", fontWeight: 700, fontSize: 22, textAlign: "center", textDecoration: "underline", marginBottom: 12, color: "#FFFFFF", marginTop: 0 }}>Pending Requests ({requests.length})</h2>
+            <h2 style={{ fontFamily: "'Playfair Display', serif", WebkitTextStroke: "0.5px currentColor", fontWeight: 700, fontSize: 22, textAlign: "center", textDecoration: "underline", marginBottom: 12, color: "#FFFFFF", marginTop: 0 }}>Pending Requests ({requests.length})</h2>
             {requests.map((r) => (
               <div key={r.id} style={{ background: "#FFFFFF", borderRadius: 12, padding: 14, marginBottom: 10 }}>
                 <div style={{ textAlign: "center", fontSize: 18, fontWeight: 700, color: "#1E2233", textDecoration: "underline" }}>{r.space_name}</div>
@@ -259,7 +259,7 @@ export default function HostDashboard({ onBack, onSwitch }) {
 
         {bookings.length > 0 && (
           <div style={{ marginBottom: 16 }}>
-            <div style={{ fontFamily: "'Playfair Display', serif", fontWeight: 700, fontSize: 22, textAlign: "center", textDecoration: "underline", marginBottom: 12, color: "#FFFFFF" }}>Bookings And Messages</div>
+            <div style={{ fontFamily: "'Playfair Display', serif", WebkitTextStroke: "0.5px currentColor", fontWeight: 700, fontSize: 22, textAlign: "center", textDecoration: "underline", marginBottom: 12, color: "#FFFFFF" }}>Bookings And Messages</div>
             {bookings.map((r) => (
               <div key={r.id} style={{ background: "#FFFFFF", borderRadius: 12, padding: 14, marginBottom: 10 }}>
                 <div style={{ textAlign: "center", fontSize: 18, fontWeight: 700, color: "#1E2233", textDecoration: "underline" }}>{r.space_name}</div>
@@ -288,7 +288,7 @@ export default function HostDashboard({ onBack, onSwitch }) {
 
         {reviews.length > 0 && (
           <div style={{ marginBottom: 16 }}>
-            <div style={{ fontFamily: "'Playfair Display', serif", fontWeight: 700, fontSize: 22, textAlign: "center", textDecoration: "underline", marginBottom: 12, color: "#FFFFFF" }}>
+            <div style={{ fontFamily: "'Playfair Display', serif", WebkitTextStroke: "0.5px currentColor", fontWeight: 700, fontSize: 22, textAlign: "center", textDecoration: "underline", marginBottom: 12, color: "#FFFFFF" }}>
               Reviews{reviews.filter((r) => r.id > reviewSeen).length > 0 && <span style={{ color: "#FFD60A" }}>{`  ·  ${reviews.filter((r) => r.id > reviewSeen).length} New`}</span>}
             </div>
             {reviews.map((r) => (
@@ -303,7 +303,7 @@ export default function HostDashboard({ onBack, onSwitch }) {
           </div>
         )}
 
-        <h2 style={{ fontFamily: "'Playfair Display', serif", fontWeight: 700, fontSize: 22, textAlign: "center", textDecoration: "underline", color: "#FFFFFF", margin: "0 0 12px" }}>Your Spaces</h2>
+        <h2 style={{ fontFamily: "'Playfair Display', serif", WebkitTextStroke: "0.5px currentColor", fontWeight: 700, fontSize: 22, textAlign: "center", textDecoration: "underline", color: "#FFFFFF", margin: "0 0 12px" }}>Your Spaces</h2>
         {loading && <div style={{ color: "#B7C4DC" }}>Loading...</div>}
 
         {!loading && mySpaces.length === 0 && (
