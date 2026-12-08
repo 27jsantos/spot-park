@@ -303,7 +303,7 @@ export default function HostDashboard({ onBack, onSwitch }) {
           </div>
         )}
 
-        <h2 style={{ fontFamily: "'Playfair Display', serif", WebkitTextStroke: "0.5px currentColor", fontWeight: 700, fontSize: 22, textAlign: "center", textDecoration: "underline", color: "#FFFFFF", margin: "0 0 12px" }}>Your Spaces</h2>
+        <h2 style={{ fontFamily: "'Playfair Display', serif", WebkitTextStroke: "0.5px currentColor", fontWeight: 700, fontSize: 22, textAlign: "center", textDecoration: "underline", color: "#FFFFFF", margin: "0 0 12px" }}>My Listings</h2>
         {loading && <div style={{ color: "#B7C4DC" }}>Loading...</div>}
 
         {!loading && mySpaces.length === 0 && (
