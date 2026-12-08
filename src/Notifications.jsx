@@ -114,15 +114,20 @@ export default function Notifications({ onBack, onOpenReservations, onOpenHost, 
         <div style={{ display: "flex", background: "#FFFFFF", borderRadius: 14, padding: 4, gap: 4, marginBottom: 12 }}>
           {TABS.map(([key, label]) => {
             const selected = tab === key;
-            const yellow = key !== "all" && hasNew(key);
+            const newCount = key === "all" ? 0 : items.filter((n) => n.isNew && n.type === key).length;
+            const bg = key === "all" ? "#1D6FD0" : key === "messages" ? "#FFD60A" : "#1E8E3E";
+            const fg = key === "messages" ? "#000000" : "#FFFFFF";
             return (
               <button
                 key={key}
-                aria-label={`${label}${yellow ? ", new" : ""}`}
+                aria-label={`${label}${newCount > 0 ? ", " + newCount + " new" : ""}`}
                 onClick={() => setTab(key)}
-                style={{ flex: 1, minHeight: 44, borderRadius: 11, cursor: "pointer", fontSize: 13, border: selected ? "2px solid #1D6FD0" : "2px solid transparent", background: yellow ? (key === "payments" ? "#1E8E3E" : "#FFD60A") : selected ? "#1D6FD0" : "transparent", color: (selected && !yellow) || (yellow && key === "payments") ? "#FFFFFF" : "#000000", fontWeight: selected || yellow ? 700 : 400 }}
+                style={{ flex: 1, minHeight: 44, borderRadius: 11, cursor: "pointer", fontSize: 13, fontWeight: 700, border: "3px solid " + (selected ? "#0D2C64" : bg), background: bg, color: fg, display: "flex", alignItems: "center", justifyContent: "center" }}
               >
                 {label}
+                {newCount > 0 && (
+                  <span style={{ marginLeft: 6, background: "#B42318", color: "#FFFFFF", fontSize: 12, fontWeight: 800, borderRadius: 10, minWidth: 20, height: 20, lineHeight: "20px", padding: "0 5px", boxSizing: "border-box" }}>{newCount}</span>
+                )}
               </button>
             );
           })}
