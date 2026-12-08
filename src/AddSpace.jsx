@@ -1,10 +1,12 @@
 import React, { useState } from "react";
 import { supabase } from "./supabaseClient";
 import AddressInput from "./AddressInput";
+import PinPicker from "./PinPicker";
 
 const inputStyle = { display: "block", width: "100%", padding: "14px 14px", fontSize: 16, boxSizing: "border-box", marginTop: 4, border: "1px solid #3B4F73", borderRadius: 10, background: "#FFFFFF", color: "#1E2233" };
 
 export default function AddSpace({ onBack, onSaved }) {
+  const [pinOpen, setPinOpen] = useState(false);
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
   const [dailyPrice, setDailyPrice] = useState("");
@@ -183,6 +185,24 @@ export default function AddSpace({ onBack, onSaved }) {
               <div style={{ color: "#86EFAC", marginTop: 6, fontSize: 12 }}>📍 Location set: {foundAddress}</div>
             )}
           </label>
+
+          <div>
+            <button
+              type="button"
+              onClick={() => setPinOpen(true)}
+              style={{ display: "block", width: "100%", minHeight: 44, border: "none", borderRadius: 10, background: "#1E8E3E", color: "#FFFFFF", fontWeight: 700, fontSize: 14, cursor: "pointer" }}
+            >
+              {foundAddress === "Dropped pin" ? "Move The Pin" : "Drop A Pin On The Map"}
+            </button>
+            <div style={{ color: "#FFFFFF", fontSize: 12, textAlign: "center", marginTop: 6 }}>Great for big parks, venues and shows</div>
+          </div>
+          {pinOpen && (
+            <PinPicker
+              start={location}
+              onCancel={() => setPinOpen(false)}
+              onConfirm={(p) => { setLocation(p); setFoundAddress("Dropped pin"); setAddress(""); setPinOpen(false); }}
+            />
+          )}
 
           <label style={{ fontSize: 13, fontWeight: 700, color: "#B7C4DC" }}>
             Space name
