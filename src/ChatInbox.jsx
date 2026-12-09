@@ -68,7 +68,7 @@ export default function ChatInbox({ role }) {
 
   return (
     <div style={{ background: "#FFFFFF", borderRadius: 14, padding: 14, marginBottom: 16 }}>
-      <div style={{ textAlign: "center", fontSize: 16, fontWeight: 800, color: "#000000", textDecoration: "underline", marginBottom: 18 }}>Messages</div>
+      <div style={{ textAlign: "center", fontSize: 22, fontFamily: "'Playfair Display', serif", WebkitTextStroke: "0.5px currentColor", fontWeight: 700, color: "#000000", textDecoration: "underline", marginBottom: 18 }}>Messages</div>
       {groups && groups.length === 0 && (
         <div style={{ textAlign: "center", color: "#000000", fontSize: 13 }}>
           {role === "host" ? "No messages yet. Drivers can message you from your listing." : "No messages yet. Click Message Host on any listing to start a chat."}

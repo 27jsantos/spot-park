@@ -210,6 +210,12 @@ export default function App() {
   const [loadError, setLoadError] = useState(false);
   const [ratings, setRatings] = useState({});
   const [loading, setLoading] = useState(true);
+  const [showEmptyHint, setShowEmptyHint] = useState(true);
+  useEffect(() => {
+    if (loading) return;
+    const t = setTimeout(() => setShowEmptyHint(false), 5000);
+    return () => clearTimeout(t);
+  }, [loading]);
   const [mapCenter, setMapCenter] = useState(DEFAULT_CENTER);
   const [searchText, setSearchText] = useState("");
   const [searchedPlace, setSearchedPlace] = useState(null);
@@ -487,7 +493,7 @@ export default function App() {
           </button>
 
           {!loading && spacesWithLocation.length === 0 && (
-            <div style={{ position: "absolute", bottom: 10, left: 130, right: 64, background: "#FFFFFF", borderRadius: 8, padding: "6px 10px", fontSize: 11, color: "#000000", boxShadow: "0 2px 6px rgba(0,0,0,0.15)", zIndex: 1000 }}>
+            <div role="status" style={{ position: "absolute", bottom: 10, left: 130, right: 64, background: "#FFFFFF", borderRadius: 8, padding: "6px 10px", fontSize: 11, color: "#000000", boxShadow: "0 2px 6px rgba(0,0,0,0.15)", zIndex: 1000, opacity: showEmptyHint ? 1 : 0, transition: "opacity 0.6s ease", pointerEvents: "none", visibility: showEmptyHint ? "visible" : "hidden" }}>
               No spaces near you yet — be the first to list one!
             </div>
           )}
@@ -509,7 +515,7 @@ export default function App() {
           </div>
 
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", margin: "22px 0 14px" }}>
-            <span style={{ fontSize: 16, color: "#B7C4DC" }}><span style={{ textDecoration: "underline" }}>Driving:</span> <strong style={{ color: "#FFFFFF" }}>{vehicle.label}</strong></span>
+            <span style={{ fontSize: 16, color: "#B7C4DC", flex: 1, minWidth: 0, marginRight: 8 }}><span style={{ textDecoration: "underline" }}>Driving:</span> <strong style={{ color: "#FFFFFF" }}>{vehicle.label}</strong></span>
             <button onClick={() => setEditingVehicle(true)} style={{ background: "#FFFFFF", border: "none", color: "#000000", fontWeight: 700, fontSize: 12, padding: "5px 10px", minHeight: 44, borderRadius: 6, cursor: "pointer" }}>
               Edit
             </button>

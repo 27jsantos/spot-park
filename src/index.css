@@ -42,3 +42,10 @@ body {
 /* Press effect: buttons sink a little while pressed */
 button { transition: transform 80ms ease; }
 button:active:not(:disabled) { transform: translateY(3px); }
+
+/* Keep every box inside its card so nothing runs off the page */
+input, textarea, select { box-sizing: border-box; max-width: 100%; }
+label { min-width: 0; }
+#root *, .app * { overflow-wrap: anywhere; }
+img, video, canvas { max-width: 100%; }
+button { max-width: 100%; }

@@ -109,7 +109,7 @@ export default function Notifications({ onBack, onOpenReservations, onOpenHost, 
         <button onClick={onBack} style={{ marginBottom: 16, background: "#3B4F73", border: "none", borderRadius: 6, padding: "5px 10px", minHeight: 44, color: "#FFFFFF", cursor: "pointer" }}>
           ← Back
         </button>
-        <h1 style={{ textAlign: "center", fontSize: 24, marginBottom: 16, color: "#FFFFFF", fontWeight: 800, fontFamily: "'Playfair Display', serif", WebkitTextStroke: "0.5px currentColor", textDecoration: "underline" }}>Notifications</h1>
+        <h1 style={{ textAlign: "center", fontSize: 28, marginBottom: 16, color: "#FFFFFF", fontWeight: 800, fontFamily: "'Playfair Display', serif", WebkitTextStroke: "0.5px currentColor", textDecoration: "underline" }}>Notifications</h1>
 
         <div style={{ display: "flex", background: "#FFFFFF", borderRadius: 14, padding: 4, gap: 4, marginBottom: 12 }}>
           {TABS.map(([key, label]) => {
@@ -141,7 +141,7 @@ export default function Notifications({ onBack, onOpenReservations, onOpenHost, 
           if (list.length === 0) return null;
           return (
             <div key={gtype}>
-              <div style={{ fontSize: 17, fontWeight: 800, color: "#FFD60A", textAlign: "center", margin: "8px 0" }}>{gtitle}</div>
+              <div style={{ fontSize: 22, fontFamily: "'Playfair Display', serif", WebkitTextStroke: "0.5px currentColor", fontWeight: 700, color: "#FFD60A", textAlign: "center", margin: "8px 0" }}>{gtitle}</div>
               {list.map((n) => (
                 <button
                   key={n.key}

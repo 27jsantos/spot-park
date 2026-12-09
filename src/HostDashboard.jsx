@@ -8,7 +8,7 @@ import ChatInbox from "./ChatInbox";
 import DashSwitch from "./DashSwitch";
 import PhotoCarousel from "./PhotoCarousel";
 
-const inputStyle = { display: "block", width: "100%", padding: 8, marginTop: 4, border: "1px solid #3B4F73", borderRadius: 6, background: "#FFFFFF", color: "#1E2233", fontSize: 13 };
+const inputStyle = { display: "block", width: "100%", boxSizing: "border-box", padding: 8, marginTop: 4, border: "1px solid #3B4F73", borderRadius: 6, background: "#FFFFFF", color: "#1E2233", fontSize: 13 };
 
 function notifyByEmail(email, subject, message) {
   supabase.auth.getSession().then(({ data: { session } }) => {
