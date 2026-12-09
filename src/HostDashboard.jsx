@@ -23,6 +23,40 @@ function notifyByEmail(email, subject, message) {
   });
 }
 
+const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+const STATUS_INFO = {
+  paid: { text: "Paid", color: "#1E8E3E" },
+  confirmed: { text: "Approved — Not Paid Yet", color: "#B45309" },
+  declined: { text: "Declined", color: "#D92D20" },
+  cancelled: { text: "Cancelled By Driver", color: "#5B6475" },
+  pending: { text: "Waiting For Your Approval", color: "#6D4AE0" },
+};
+function localDate(ymd) {
+  const [y, m, d] = String(ymd).split("-").map(Number);
+  return y && m && d ? new Date(y, m - 1, d) : null;
+}
+function bookingDate(r) {
+  if (r.booking_type === "long_term" && r.start_date) return localDate(r.start_date);
+  if (r.start_time) return new Date(r.start_time);
+  return r.created_at ? new Date(r.created_at) : null;
+}
+function shortDay(d) {
+  return d ? d.toLocaleDateString([], { month: "short", day: "numeric" }) : "";
+}
+function bookingWhen(r) {
+  if (r.booking_type === "long_term" && r.start_date) return `${shortDay(localDate(r.start_date))} → ${shortDay(localDate(r.end_date))}`;
+  if (r.start_time) {
+    const d = new Date(r.start_time);
+    const t = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    return `${shortDay(d)}, ${t}${r.hours ? ` · ${r.hours} hr${Number(r.hours) === 1 ? "" : "s"}` : ""}`;
+  }
+  return r.created_at ? `Booked ${shortDay(new Date(r.created_at))}` : "";
+}
+function driverName(email) {
+  const n = String(email || "Driver").split("@")[0].replace(/[._-]+/g, " ").trim();
+  return n ? n.replace(/\b\w/g, (c) => c.toUpperCase()) : "Driver";
+}
+
 export default function HostDashboard({ onBack, onSwitch }) {
   const [mySpaces, setMySpaces] = useState([]);
   const [requests, setRequests] = useState([]);
@@ -275,29 +309,32 @@ export default function HostDashboard({ onBack, onSwitch }) {
         {bookings.length > 0 && (
           <div style={{ marginBottom: 16 }}>
             <div style={{ fontFamily: "'Playfair Display', serif", WebkitTextStroke: "0.5px currentColor", fontWeight: 700, fontSize: 22, textAlign: "center", textDecoration: "underline", marginBottom: 12, color: "#FFFFFF" }}>Bookings And Messages</div>
-            {bookings.map((r) => (
-              <div key={r.id} style={{ background: "#FFFFFF", borderRadius: 12, padding: 14, marginBottom: 10 }}>
-                <div style={{ textAlign: "center", fontSize: 18, fontWeight: 700, color: "#1E2233", textDecoration: "underline" }}>{r.space_name}</div>
-                {!!r.status && (
-                  <div style={{ display: "block", width: "fit-content", margin: "6px auto 2px", color: "#FFFFFF", fontSize: 13, fontWeight: 700, padding: "4px 12px", borderRadius: 12, background: r.status === "paid" ? "#1E8E3E" : r.status === "confirmed" ? "#B45309" : r.status === "declined" ? "#D92D20" : r.status === "cancelled" ? "#5B6475" : "#6D4AE0" }}>
-                    {r.status === "paid" ? "Paid" : r.status === "confirmed" ? "Approved — Not Paid Yet" : r.status === "declined" ? "Declined" : r.status === "cancelled" ? "Cancelled By Driver" : "Waiting For Your Approval"}
+            {bookings.map((r) => {
+              const d = bookingDate(r);
+              const st = STATUS_INFO[r.status] || STATUS_INFO.pending;
+              return (
+                <div key={r.id} style={{ display: "flex", gap: 10, marginBottom: 10 }}>
+                  <div aria-label={d ? d.toDateString() : "No date"} style={{ width: 58, height: 66, flex: "none", borderRadius: 12, background: "#FFFFFF", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
+                    <span style={{ fontSize: 12, fontWeight: 800, color: "#B91C1C" }}>{d ? MONTHS[d.getMonth()] : "—"}</span>
+                    <span style={{ fontSize: 24, fontWeight: 900, color: "#000000", lineHeight: 1.1 }}>{d ? d.getDate() : ""}</span>
                   </div>
-                )}
-                {(() => {
-                  const ls = bookingLines(r, mySpaces.find((x) => x.id === r.space_id));
-                  return (
-                    <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 8, margin: "6px 0 8px" }}>
-                      {ls.map((l, li) => (
-                        <span key={li} style={{ background: "#D9DCE3", borderRadius: 16, padding: "6px 14px", fontSize: 13, color: "#000000", fontWeight: 600 }}>{l.value}</span>
-                      ))}
+                  <div style={{ flex: 1, minWidth: 0, background: "#FFFFFF", borderRadius: 12, padding: 12, color: "#000000" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
+                      <span style={{ fontSize: 16, fontWeight: 800, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{driverName(r.user_email)}</span>
+                      <span style={{ fontSize: 16, fontWeight: 800 }}>${r.price}</span>
                     </div>
-                  );
-                })()}
-                {r.user_id !== r.owner_id && (
-                  <MessageThread spaceId={r.space_id} driverId={r.user_id} driverEmail={r.user_email} recipientId={r.user_id} recipientEmail={r.user_email} />
-                )}
-              </div>
-            ))}
+                    <div style={{ fontSize: 13, fontWeight: 600, marginTop: 3 }}>{bookingWhen(r)}</div>
+                    <div style={{ fontSize: 12, fontWeight: 600, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.space_name}</div>
+                    <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", columnGap: 8, marginTop: 6 }}>
+                      <span style={{ color: "#FFFFFF", fontSize: 12, fontWeight: 800, padding: "4px 10px", borderRadius: 12, background: st.color, whiteSpace: "nowrap" }}>{st.text}</span>
+                      {r.user_id !== r.owner_id && (
+                        <MessageThread compact spaceId={r.space_id} driverId={r.user_id} driverEmail={r.user_email} recipientId={r.user_id} recipientEmail={r.user_email} />
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
 
@@ -428,16 +465,16 @@ export default function HostDashboard({ onBack, onSwitch }) {
                     </div>
                   );
                 })()}
-                <button onMouseDown={() => setPressedBtn("edit-" + s.id)} onMouseUp={() => setPressedBtn(null)} onMouseLeave={() => setPressedBtn(null)} onTouchStart={() => setPressedBtn("edit-" + s.id)} onTouchEnd={() => setPressedBtn(null)} onClick={() => startEditing(s)} style={{ transition: "transform 80ms, box-shadow 80ms", transform: pressedBtn === "edit-" + s.id ? "translateY(3px)" : "none", boxShadow: pressedBtn === "edit-" + s.id ? "none" : "0 3px 0 #8A93A6", width: "100%", marginTop: 12, background: "#1E8E3E", border: "2px solid #000000", color: "#FFFFFF", minHeight: 44, borderRadius: 20, fontSize: 14, fontWeight: 700, cursor: "pointer" }}>✏️ Edit Space</button>
+                <button onMouseDown={() => setPressedBtn("edit-" + s.id)} onMouseUp={() => setPressedBtn(null)} onMouseLeave={() => setPressedBtn(null)} onTouchStart={() => setPressedBtn("edit-" + s.id)} onTouchEnd={() => setPressedBtn(null)} onClick={() => startEditing(s)} style={{ transition: "transform 80ms, box-shadow 80ms", transform: pressedBtn === "edit-" + s.id ? "translateY(3px)" : "none", boxShadow: pressedBtn === "edit-" + s.id ? "none" : "0 3px 0 #8A93A6", width: "100%", marginTop: 12, background: "#0D2C64", border: "2px solid #0D2C64", color: "#FFFFFF", minHeight: 44, borderRadius: 20, fontSize: 14, fontWeight: 700, cursor: "pointer" }}>✏️ Edit Space</button>
                 <div style={{ display: "flex", gap: 6, marginTop: 16 }}>
                   <button onMouseDown={() => setPressedBtn("pause-" + s.id)} onMouseUp={() => setPressedBtn(null)} onMouseLeave={() => setPressedBtn(null)} onTouchStart={() => setPressedBtn("pause-" + s.id)} onTouchEnd={() => setPressedBtn(null)} 
                     onClick={async () => {
                       const { error } = await supabase.from("spaces").update({ paused: !s.paused }).eq("id", s.id);
                       if (error) alert("Couldn't update this space."); else load();
                     }}
-                    style={{ transition: "transform 80ms, box-shadow 80ms", transform: pressedBtn === "pause-" + s.id ? "translateY(3px)" : "none", boxShadow: pressedBtn === "pause-" + s.id ? "none" : "0 3px 0 #8A93A6", flex: 1, padding: "0 4px", background: "#FFD60A", border: "2px solid #000000", boxSizing: "border-box", color: "#000000", minHeight: 44, borderRadius: 20, fontSize: 12, fontWeight: 700, cursor: "pointer" }}
+                    style={{ transition: "transform 80ms, box-shadow 80ms", transform: pressedBtn === "pause-" + s.id ? "translateY(3px)" : "none", boxShadow: pressedBtn === "pause-" + s.id ? "none" : "0 3px 0 #8A93A6", flex: 1, padding: "0 4px", background: "#FFFFFF", border: "2px solid #0D2C64", boxSizing: "border-box", color: "#0D2C64", minHeight: 44, borderRadius: 20, fontSize: 12, fontWeight: 700, cursor: "pointer" }}
                   >{s.paused ? "▶️ Resume" : "⏸ Pause"}</button>
-                  <button onMouseDown={() => setPressedBtn("remove-" + s.id)} onMouseUp={() => setPressedBtn(null)} onMouseLeave={() => setPressedBtn(null)} onTouchStart={() => setPressedBtn("remove-" + s.id)} onTouchEnd={() => setPressedBtn(null)}  onClick={() => handleDelete(s.id)} style={{ transition: "transform 80ms, box-shadow 80ms", transform: pressedBtn === "remove-" + s.id ? "translateY(3px)" : "none", boxShadow: pressedBtn === "remove-" + s.id ? "none" : "0 3px 0 #8A93A6", flex: 1, padding: "0 4px", background: "#D92D20", border: "2px solid #000000", boxSizing: "border-box", color: "#FFFFFF", minHeight: 44, borderRadius: 20, fontSize: 12, fontWeight: 700, cursor: "pointer" }}>🗑 Remove</button>
+                  <button onMouseDown={() => setPressedBtn("remove-" + s.id)} onMouseUp={() => setPressedBtn(null)} onMouseLeave={() => setPressedBtn(null)} onTouchStart={() => setPressedBtn("remove-" + s.id)} onTouchEnd={() => setPressedBtn(null)}  onClick={() => handleDelete(s.id)} style={{ transition: "transform 80ms, box-shadow 80ms", transform: pressedBtn === "remove-" + s.id ? "translateY(3px)" : "none", boxShadow: pressedBtn === "remove-" + s.id ? "none" : "0 3px 0 #8A93A6", flex: 1, padding: "0 4px", background: "#FFFFFF", border: "2px solid #DC2626", boxSizing: "border-box", color: "#B91C1C", minHeight: 44, borderRadius: 20, fontSize: 12, fontWeight: 700, cursor: "pointer" }}>🗑 Remove</button>
                 </div>
               </div>
             )}

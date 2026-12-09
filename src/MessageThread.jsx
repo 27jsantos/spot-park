@@ -10,7 +10,7 @@ function formatTime(iso) {
   }
 }
 
-export default function MessageThread({ spaceId, driverId, driverEmail, recipientId, recipientEmail, startOpen, onClose }) {
+export default function MessageThread({ spaceId, driverId, driverEmail, recipientId, recipientEmail, startOpen, onClose, compact }) {
   const [messages, setMessages] = useState([]);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
@@ -140,6 +140,14 @@ export default function MessageThread({ spaceId, driverId, driverEmail, recipien
       listRef.current.scrollTop = listRef.current.scrollHeight;
     }
   }, [messages, open]);
+
+  if (!open && compact) {
+    return (
+      <button onClick={() => setOpen(true)} aria-label={unread > 0 ? `Message, ${unread} new` : "Message"} style={{ background: "none", border: "none", minHeight: 44, padding: "0 4px", whiteSpace: "nowrap", marginLeft: "auto", color: "#0D2C64", fontWeight: 800, fontSize: 14, cursor: "pointer" }}>
+        💬 Message{unread > 0 && <span style={{ color: "#B42318" }}>{` · ${unread} New`}</span>}
+      </button>
+    );
+  }
 
   if (!open) {
     return (
