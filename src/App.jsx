@@ -523,7 +523,7 @@ export default function App() {
 
           <button
             onClick={() => setViewingLive(true)}
-            style={{ width: "100%", background: "#16A34A", color: "#FFFFFF", fontWeight: 800, border: "2px solid #4ADE80", padding: 12, minHeight: 50, borderRadius: 10, marginBottom: 8, fontSize: 16, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 10 }}
+            style={{ width: "100%", background: "#16A34A", color: "#FFFFFF", fontWeight: 800, border: "none", padding: 11, borderRadius: 10, marginBottom: 8, fontSize: 14, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}
           >
             <span style={{ width: 10, height: 10, borderRadius: 5, background: "#FFFFFF", display: "block" }} />
             Live Parking Spots
