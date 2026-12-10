@@ -82,10 +82,11 @@ export async function countUnreadFor(userId, spaceId, driverId) {
 export async function unreadSummary(userId) {
   const seen = getSeen(userId);
   const { data: msgs } = await supabase.from("messages").select("id, space_id, driver_id, sender_id" + (await readAtCol())).eq("recipient_id", userId);
+  const opened = getSeenNotifs(userId);
   let host = 0;
   let driver = 0;
   (msgs || []).forEach((m) => {
-    if (m.sender_id === userId || m.space_id == null || m.read_at) return;
+    if (m.sender_id === userId || m.space_id == null || m.read_at || opened.has("msg" + m.id)) return;
     if (m.id <= (seen[chatKey(m.space_id, m.driver_id)] || 0)) return;
     if (m.driver_id === userId) driver += 1;
     else host += 1;
@@ -147,7 +148,8 @@ export async function latestUnreadChat(userId, role) {
     .select("id, space_id, driver_id, driver_email, sender_id" + (await readAtCol()))
     .eq("recipient_id", userId)
     .order("id", { ascending: false });
-  const list = (data || []).filter((m) => m.space_id != null && (role === "any" || (role === "host" ? m.driver_id !== userId : m.driver_id === userId)) && !m.read_at && m.id > (seen[chatKey(m.space_id, m.driver_id)] || 0));
+  const opened = getSeenNotifs(userId);
+  const list = (data || []).filter((m) => m.space_id != null && !opened.has("msg" + m.id) && (role === "any" || (role === "host" ? m.driver_id !== userId : m.driver_id === userId)) && !m.read_at && m.id > (seen[chatKey(m.space_id, m.driver_id)] || 0));
   return { count: list.length, latest: list[0] || null };
 }
 
@@ -160,6 +162,18 @@ export function getSeenNotifs(userId) {
     return new Set();
   }
 }
+// Mark several notifications (for example every message in one chat) as opened at once.
+export function markNotifsSeen(userId, keys) {
+  try {
+    const s = getSeenNotifs(userId);
+    let changed = false;
+    (keys || []).forEach((k) => { if (!s.has(k)) { s.add(k); changed = true; } });
+    if (!changed) return;
+    localStorage.setItem(nkey(userId), JSON.stringify([...s].slice(-500)));
+    emitUnread();
+  } catch (e) {}
+}
+
 export function markNotifSeen(userId, key) {
   try {
     const s = getSeenNotifs(userId);

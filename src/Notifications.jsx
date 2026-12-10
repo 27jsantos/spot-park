@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { supabase } from "./supabaseClient";
 import MessageThread from "./MessageThread";
-import { getSeen, chatKey, onUnreadChange, markChatRead, readAtCol, getSeenNotifs, markNotifSeen } from "./unread";
+import { getSeen, chatKey, onUnreadChange, markChatRead, readAtCol, getSeenNotifs, markNotifSeen, markNotifsSeen } from "./unread";
 
 const TABS = [["all", "All"], ["messages", "Messages"], ["payments", "Payments"]];
 
@@ -67,15 +67,17 @@ export default function Notifications({ onBack, onOpenReservations, onOpenHost, 
       }
       const list = [];
       // One item per chat, only while it has messages you have not opened. Once opened it goes away.
+      const opened = await getSeenNotifs(me);
       const chats = {};
       (msgs || []).forEach((m) => {
-        if (m.read_at || m.id <= (seen[chatKey(m.space_id, m.driver_id)] || 0)) return;
+        if (m.read_at || opened.has("msg" + m.id) || m.id <= (seen[chatKey(m.space_id, m.driver_id)] || 0)) return;
         const k = chatKey(m.space_id, m.driver_id);
-        if (!chats[k]) chats[k] = { m, count: 0 };
+        if (!chats[k]) chats[k] = { m, count: 0, ids: [] };
         chats[k].count += 1;
+        chats[k].ids.push(m.id);
       });
-      Object.values(chats).forEach(({ m, count }) => {
-        list.push({ key: "m" + m.id, type: "messages", icon: "💬", title: count === 1 ? "New Message" : `${count} New Messages`, sub: nameBySpace[m.space_id] || ((reservations.find((x) => x.space_id === m.space_id) || {}).space_name) || "Your Listing", time: m.created_at, isNew: true, host: m.driver_id !== me, spaceId: m.space_id, driverId: m.driver_id, senderId: m.sender_id });
+      Object.values(chats).forEach(({ m, count, ids }) => {
+        list.push({ key: "m" + m.id, type: "messages", icon: "💬", title: count === 1 ? "New Message" : `${count} New Messages`, sub: nameBySpace[m.space_id] || ((reservations.find((x) => x.space_id === m.space_id) || {}).space_name) || "Your Listing", time: m.created_at, isNew: true, host: m.driver_id !== me, spaceId: m.space_id, driverId: m.driver_id, senderId: m.sender_id, ids });
       });
       reservations.forEach((r) => {
         const mine = r.user_id === me;
@@ -108,13 +110,18 @@ export default function Notifications({ onBack, onOpenReservations, onOpenHost, 
   async function openItem(n) {
     // Clear the "new" look right away, then remember it.
     setItems((prev) => prev.filter((x) => !(n.type === "messages" && x.type === "messages" && x.spaceId === n.spaceId && x.driverId === n.driverId)).map((x) => (x.key === n.key ? { ...x, isNew: false } : x)));
+    // Open the chat right away (no waiting on the network).
+    if (n.type === "messages" && n.spaceId != null) setChat(n);
     const { data: { user } } = await supabase.auth.getUser();
     if (user) {
-      if (n.type === "messages" && n.spaceId != null) await markChatRead(user.id, n.spaceId, n.driverId);
-      else await markNotifSeen(user.id, n.key);
+      if (n.type === "messages") {
+        // Remember these messages as opened on this device first, so the notification always goes away.
+        await markNotifsSeen(user.id, (n.ids || []).map((id) => "msg" + id));
+        if (n.spaceId != null) await markChatRead(user.id, n.spaceId, n.driverId);
+      } else await markNotifSeen(user.id, n.key);
     }
     // Messages open the chat itself, right here.
-    if (n.type === "messages" && n.spaceId != null) { setChat(n); return; }
+    if (n.type === "messages") { if (n.spaceId != null) setChat(n); return; }
     if (n.type === "messages" && !n.host && n.spaceId && onOpenSpace) {
       const { data: sp } = await supabase.from("spaces").select("*").eq("id", n.spaceId).maybeSingle();
       if (sp) { onOpenSpace(sp); return; }
