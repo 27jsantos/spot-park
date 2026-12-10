@@ -3,6 +3,8 @@ import { MapContainer, TileLayer, Marker, useMap } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import L from "leaflet";
 import { supabase } from "./supabaseClient";
+import LotMap from "./LotMap";
+import LotSetup from "./LotSetup";
 import AddressInput from "./AddressInput";
 
 function GrabMap({ onMap }) {
@@ -103,6 +105,8 @@ export default function LiveParking({ onBack, onListLot, isAdmin }) {
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState(null);
   const [mapView, setMapView] = useState("map");
+  const [mapLot, setMapLot] = useState(null);
+  const [editLot, setEditLot] = useState(null);
 
   async function load(pos) {
     let rows = [];
@@ -143,6 +147,13 @@ export default function LiveParking({ onBack, onListLot, isAdmin }) {
     setTarget({ center: [lot.latitude, lot.longitude], zoom: 16 });
     setPicked(lot);
     setOpen(false);
+  }
+
+  if (editLot) {
+    return <LotSetup lot={editLot} onClose={(saved) => { const l = editLot; setEditLot(null); if (saved) setMapLot(l); }} />;
+  }
+  if (mapLot) {
+    return <LotMap lot={mapLot} onBack={() => setMapLot(null)} canEdit={isAdmin} onEdit={() => { setEditLot(mapLot); setMapLot(null); }} />;
   }
 
   return (
@@ -216,6 +227,7 @@ export default function LiveParking({ onBack, onListLot, isAdmin }) {
                 </div>
                 <button onClick={() => setPicked(null)} aria-label="Close" style={{ minWidth: 44, minHeight: 44, border: "none", background: "#E5E7EB", borderRadius: 22, fontSize: 18, cursor: "pointer", color: "#000000" }}>✕</button>
               </div>
+              {isAdmin && <button type="button" onClick={() => setMapLot(picked)} style={{ display: "flex", alignItems: "center", justifyContent: "center", width: "100%", marginTop: 8, minHeight: 44, borderRadius: 10, border: "none", background: "#16A34A", color: "#FFFFFF", fontWeight: 800, fontSize: 14, cursor: "pointer" }}>See Live Lot Map</button>}
               <a href={directionsUrl(picked.latitude, picked.longitude)} target="_blank" rel="noreferrer" style={{ display: "flex", alignItems: "center", justifyContent: "center", marginTop: 8, minHeight: 44, borderRadius: 10, background: "#3B6FE0", color: "#FFFFFF", fontWeight: 800, fontSize: 14, textDecoration: "none" }}>Get Directions</a>
             </div>
           )}

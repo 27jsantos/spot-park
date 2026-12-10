@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { supabase } from "./supabaseClient";
+import LotMap from "./LotMap";
+import LotSetup from "./LotSetup";
 
 function ago(iso) {
   const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
@@ -12,6 +14,7 @@ function ago(iso) {
 // Host's live lots with a small counter to update open spots.
 export default function MyLiveLots() {
   const [lots, setLots] = useState([]);
+  const [lotView, setLotView] = useState(null); // { lot, mode: "map" | "setup" }
 
   async function load() {
     const { data: { user } } = await supabase.auth.getUser();
@@ -35,6 +38,16 @@ export default function MyLiveLots() {
   }
 
   if (lots.length === 0) return null;
+  if (lotView) {
+    const box = { position: "fixed", inset: 0, zIndex: 3000, overflowY: "auto", background: "#0d2c64" };
+    return (
+      <div style={box}>
+        {lotView.mode === "setup"
+          ? <LotSetup lot={lotView.lot} onClose={(saved) => { const l = lotView.lot; setLotView(saved ? { lot: l, mode: "map" } : null); if (saved) load(); }} />
+          : <LotMap lot={lotView.lot} canEdit onBack={() => setLotView(null)} onEdit={() => setLotView({ lot: lotView.lot, mode: "setup" })} />}
+      </div>
+    );
+  }
   const step = { width: 40, height: 40, borderRadius: 10, border: "none", background: "#0D2C64", color: "#FFFFFF", fontSize: 20, fontWeight: 800, cursor: "pointer", padding: 0, flexShrink: 0 };
   const small = { flex: 1, minHeight: 36, borderRadius: 8, border: "none", fontSize: 13, fontWeight: 800, cursor: "pointer" };
   return (
@@ -54,6 +67,10 @@ export default function MyLiveLots() {
                 <span style={{ color }}>{lot.open_spots}</span>&nbsp;<span style={{ fontWeight: 600 }}>Of {lot.total_spots} Open</span>
               </div>
               <button type="button" aria-label="One more open spot" style={step} onClick={() => setOpen(lot, lot.open_spots + 1)}>+</button>
+            </div>
+            <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+              <button type="button" style={{ ...small, minHeight: 44, background: "#0D2C64", color: "#FFFFFF" }} onClick={() => setLotView({ lot, mode: "setup" })}>Set Up Lot Map</button>
+              <button type="button" style={{ ...small, minHeight: 44, background: "#16A34A", color: "#FFFFFF" }} onClick={() => setLotView({ lot, mode: "map" })}>View Lot Map</button>
             </div>
             <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
               <button type="button" style={{ ...small, background: "#DC2626", color: "#FFFFFF" }} onClick={() => setOpen(lot, 0)}>Mark Full</button>
