@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { supabase } from "./supabaseClient";
+import MessageThread from "./MessageThread";
 import { getSeen, chatKey, onUnreadChange, markChatRead, readAtCol, getSeenNotifs, markNotifSeen } from "./unread";
 
 const TABS = [["all", "All"], ["messages", "Messages"], ["payments", "Payments"]];
@@ -28,6 +29,7 @@ export default function Notifications({ onBack, onOpenReservations, onOpenHost, 
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState("all");
+  const [chat, setChat] = useState(null);
 
   useEffect(() => {
     let alive = true;
@@ -64,8 +66,16 @@ export default function Notifications({ onBack, onOpenReservations, onOpenHost, 
         (sp || []).forEach((x) => { nameBySpace[x.id] = x.name; });
       }
       const list = [];
+      // One item per chat, only while it has messages you have not opened. Once opened it goes away.
+      const chats = {};
       (msgs || []).forEach((m) => {
-        list.push({ key: "m" + m.id, type: "messages", icon: "💬", title: "New Message", sub: nameBySpace[m.space_id] || "Your Listing", time: m.created_at, isNew: !m.read_at && m.id > (seen[chatKey(m.space_id, m.driver_id)] || 0), host: m.driver_id !== me, spaceId: m.space_id, driverId: m.driver_id });
+        if (m.read_at || m.id <= (seen[chatKey(m.space_id, m.driver_id)] || 0)) return;
+        const k = chatKey(m.space_id, m.driver_id);
+        if (!chats[k]) chats[k] = { m, count: 0 };
+        chats[k].count += 1;
+      });
+      Object.values(chats).forEach(({ m, count }) => {
+        list.push({ key: "m" + m.id, type: "messages", icon: "💬", title: count === 1 ? "New Message" : `${count} New Messages`, sub: nameBySpace[m.space_id] || ((reservations.find((x) => x.space_id === m.space_id) || {}).space_name) || "Your Listing", time: m.created_at, isNew: true, host: m.driver_id !== me, spaceId: m.space_id, driverId: m.driver_id, senderId: m.sender_id });
       });
       reservations.forEach((r) => {
         const mine = r.user_id === me;
@@ -97,12 +107,14 @@ export default function Notifications({ onBack, onOpenReservations, onOpenHost, 
 
   async function openItem(n) {
     // Clear the "new" look right away, then remember it.
-    setItems((prev) => prev.map((x) => (x.key === n.key || (n.type === "messages" && x.type === "messages" && x.spaceId === n.spaceId && x.driverId === n.driverId) ? { ...x, isNew: false } : x)));
+    setItems((prev) => prev.filter((x) => !(n.type === "messages" && x.type === "messages" && x.spaceId === n.spaceId && x.driverId === n.driverId)).map((x) => (x.key === n.key ? { ...x, isNew: false } : x)));
     const { data: { user } } = await supabase.auth.getUser();
     if (user) {
       if (n.type === "messages" && n.spaceId != null) await markChatRead(user.id, n.spaceId, n.driverId);
       else await markNotifSeen(user.id, n.key);
     }
+    // Messages open the chat itself, right here.
+    if (n.type === "messages" && n.spaceId != null) { setChat(n); return; }
     if (n.type === "messages" && !n.host && n.spaceId && onOpenSpace) {
       const { data: sp } = await supabase.from("spaces").select("*").eq("id", n.spaceId).maybeSingle();
       if (sp) { onOpenSpace(sp); return; }
@@ -158,7 +170,7 @@ export default function Notifications({ onBack, onOpenReservations, onOpenHost, 
                 >
                   {n.type === "messages" ? (
                     n.isNew ? (
-                      <div style={{ display: "inline-block", background: "#FFD60A", color: "#000000", borderRadius: 14, padding: "4px 12px", fontSize: 14, fontWeight: 800 }}>New Message</div>
+                      <div style={{ display: "inline-block", background: "#FFD60A", color: "#000000", borderRadius: 14, padding: "4px 12px", fontSize: 14, fontWeight: 800 }}>{n.title}</div>
                     ) : (
                       <div style={{ fontSize: 14, fontWeight: 700 }}>Message</div>
                     )
@@ -172,6 +184,9 @@ export default function Notifications({ onBack, onOpenReservations, onOpenHost, 
           );
         })}
       </div>
+      {chat && (
+        <MessageThread startOpen spaceId={chat.spaceId} driverId={chat.driverId} recipientId={chat.senderId} onClose={() => setChat(null)} />
+      )}
     </div>
   );
 }

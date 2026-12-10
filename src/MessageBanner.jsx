@@ -1,16 +1,18 @@
 import { useState, useEffect } from "react";
 import { supabase } from "./supabaseClient";
 import MessageThread from "./MessageThread";
-import { latestUnreadChat, onUnreadChange } from "./unread";
+import { latestUnreadChat, onUnreadChange, chatIsOpen } from "./unread";
 
 // Yellow bar across the top of every page when a new message comes in. Clicking it opens that chat.
 export default function MessageBanner() {
   const [info, setInfo] = useState({ count: 0, latest: null, me: null });
   const [chat, setChat] = useState(null);
+  const [hidden, setHidden] = useState(false);
 
   useEffect(() => {
     let alive = true;
     async function check() {
+      if (alive) setHidden(chatIsOpen());
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) { if (alive) setInfo({ count: 0, latest: null, me: null }); return; }
       const r = await latestUnreadChat(user.id, "any");
@@ -25,7 +27,7 @@ export default function MessageBanner() {
   const iAmHost = chat && chat.driver_id !== info.me;
   return (
     <>
-      {info.count > 0 && !chat && (
+      {info.count > 0 && !chat && !hidden && (
         <button
           type="button"
           onClick={() => setChat(info.latest)}

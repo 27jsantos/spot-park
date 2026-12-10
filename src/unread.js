@@ -11,6 +11,16 @@ export function emitUnread() {
   try { window.dispatchEvent(new Event("parkaura-unread")); } catch (e) {}
 }
 
+// How many chats are open full screen, so the yellow new-message bar can hide behind them.
+let openChats = 0;
+export function setChatOpen(isOpen) {
+  openChats = Math.max(0, openChats + (isOpen ? 1 : -1));
+  emitUnread();
+}
+export function chatIsOpen() {
+  return openChats > 0;
+}
+
 export function getSeen(userId) {
   try {
     return JSON.parse(localStorage.getItem(key(userId)) || "{}");

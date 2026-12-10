@@ -1,3 +1,4 @@
+import { Children } from "react";
 import PhotoCarousel from "./PhotoCarousel";
 // Shared booking card parts: status bar, START / END date boxes, price + length.
 const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
@@ -145,24 +146,21 @@ export function pastBubbles(r) {
 export function PastRow({ photo, title, sub, underline, r, price, info, children }) {
   const col = info ? info.color : "#6B7280";
   return (
-    <div style={{ background: "#FFFFFF", borderRadius: 12, marginBottom: 10, borderLeft: `8px solid ${col}`, padding: 10, color: "#000000" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-        {photo ? <img src={photo} alt={"Photo of " + title} style={{ width: 84, height: 84, borderRadius: 10, objectFit: "cover", flex: "none" }} /> : <div style={{ width: 84, height: 84, borderRadius: 10, background: "#C9D6EE", flex: "none" }} />}
-        <div style={{ flex: 1, minWidth: 0, textAlign: "center" }}>
-          <div style={{ fontSize: 15, fontWeight: 800, lineHeight: 1.25, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", textDecoration: underline === "title" ? "underline" : "none" }}>{title}</div>
-          {!!sub && <div style={{ fontSize: 13, fontWeight: 700, marginTop: 2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", textDecoration: underline === "sub" ? "underline" : "none" }}>{sub}</div>}
-        </div>
-        <div style={{ textAlign: "right", maxWidth: 100, flex: "none" }}>
-          <div style={{ fontSize: 16, fontWeight: 800 }}>${price}</div>
-          {!!info && <div style={{ fontSize: 12, fontWeight: 800, color: col, marginTop: 2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{info.text}</div>}
+    <div style={{ background: "#FFFFFF", borderRadius: 12, marginBottom: 10, borderLeft: `8px solid ${col}`, color: "#000000", overflow: "hidden" }}>
+      <div style={{ display: "flex", alignItems: "stretch" }}>
+        <div style={{ flex: "none", padding: 8, display: "flex", alignItems: "center" }}>{photo ? <img src={photo} alt={"Photo of " + title} style={{ width: 110, height: 116, borderRadius: 10, objectFit: "cover", display: "block" }} /> : <div style={{ width: 110, height: 116, borderRadius: 10, background: "#C9D6EE" }} />}</div>
+        <div style={{ flex: 1, minWidth: 0, textAlign: "center", padding: "10px 8px 10px 2px" }}>
+          <div style={{ fontSize: 15, fontWeight: 800, lineHeight: 1.25, textDecoration: underline === "title" ? "underline" : "none" }}>{title}</div>
+          {!!sub && <div style={{ fontSize: 13, fontWeight: 700, marginTop: 3, textDecoration: underline === "sub" ? "underline" : "none" }}>{sub}</div>}
+          <div style={{ marginTop: 8, fontSize: 16, fontWeight: 800 }}>${price}{!!info && <span style={{ fontSize: 13, color: col, marginLeft: 6 }}>{info.text}</span>}</div>
+          <div style={{ display: "flex", justifyContent: "center", flexWrap: "wrap", gap: 4, marginTop: 12 }}>
+            {pastBubbles(r).map((t, i) => (
+              <span key={i} style={{ background: "#EEF2F7", borderRadius: 8, padding: "5px 7px", fontSize: 12, fontWeight: 700, whiteSpace: "nowrap" }}>{t}</span>
+            ))}
+          </div>
         </div>
       </div>
-      <div style={{ display: "flex", justifyContent: "center", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
-        {pastBubbles(r).map((t, i) => (
-          <span key={i} style={{ background: "#EEF2F7", borderRadius: 10, padding: "6px 10px", fontSize: 13, fontWeight: 700, whiteSpace: "nowrap" }}>{t}</span>
-        ))}
-      </div>
-      {children}
+      {Children.toArray(children).length > 0 && <div style={{ padding: "0 10px 10px" }}>{children}</div>}
     </div>
   );
 }

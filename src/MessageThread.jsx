@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { supabase } from "./supabaseClient";
-import { countUnreadFor, markSeen, onUnreadChange } from "./unread";
+import { countUnreadFor, markSeen, onUnreadChange, setChatOpen } from "./unread";
 import { useNames } from "./names";
 
 const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
@@ -46,6 +46,11 @@ export default function MessageThread({ spaceId, driverId, driverEmail, recipien
   const [sending, setSending] = useState(false);
   const [myId, setMyId] = useState(null);
   const [open, setOpen] = useState(!!startOpen);
+  useEffect(() => {
+    if (!open) return;
+    setChatOpen(true);
+    return () => setChatOpen(false);
+  }, [open]);
   const chatKey = spaceId + ":" + driverId;
   const [title, setTitle] = useState("");
   const listRef = useRef(null);
