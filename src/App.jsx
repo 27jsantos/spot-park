@@ -174,6 +174,7 @@ export default function App() {
   const [checkingSession, setCheckingSession] = useState(true);
   const [vehicle, setVehicle] = useState(DEFAULT_VEHICLE);
   const [selectedSpace, setSelectedSpace] = useState(null);
+  const [bookAgain, setBookAgain] = useState(null);
   const [editingVehicle, setEditingVehicle] = useState(false);
   const [addingSpace, setAddingSpace] = useState(false);
   const [viewingDashboard, setViewingDashboard] = useState(false);
@@ -361,7 +362,7 @@ export default function App() {
 
   if (viewingNotifications) return <Notifications onBack={() => setViewingNotifications(false)} onOpenReservations={() => { setViewingNotifications(false); openDash("customer"); }} onOpenHost={() => { setViewingNotifications(false); openDash("host"); }} onOpenSpace={(sp) => { setViewingNotifications(false); setSelectedSpace(sp); }} />;
   if (viewingDashboard) return <HostDashboard onBack={() => setViewingDashboard(false)} onSwitch={() => openDash("customer")} />;
-  if (viewingReservations) return <MyReservations onBack={() => setViewingReservations(false)} onSwitch={() => openDash("host")} />;
+  if (viewingReservations) return <MyReservations onBack={() => setViewingReservations(false)} onSwitch={() => openDash("host")} onBookAgain={(sp, hrs) => { setBookAgain({ hours: hrs }); setViewingReservations(false); setSelectedSpace(sp); }} />;
   if (viewingPrivacy) return <PrivacyPolicy onBack={() => setViewingPrivacy(false)} />;
   if (viewingTerms) return <TermsOfService onBack={() => setViewingTerms(false)} />;
 
@@ -382,8 +383,10 @@ export default function App() {
       <SpaceDetail
         space={selectedSpace}
         vehicle={vehicle}
-        onBack={() => setSelectedSpace(null)}
+        onBack={() => { setSelectedSpace(null); setBookAgain(null); }}
         ratingInfo={ratings[selectedSpace.id]}
+        prefillHours={bookAgain && bookAgain.hours}
+        jumpToBook={!!bookAgain}
       />
     );
   }

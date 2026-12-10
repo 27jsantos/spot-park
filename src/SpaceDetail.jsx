@@ -245,7 +245,12 @@ function LongTermRequest({ space, onSubmitted }) {
   );
 }
 
-export default function SpaceDetail({ space, vehicle, onBack, ratingInfo }) {
+export default function SpaceDetail({ space, vehicle, onBack, ratingInfo, prefillHours, jumpToBook }) {
+  useEffect(() => {
+    if (!jumpToBook) return;
+    const t = setTimeout(() => { const el = document.getElementById("book-box"); if (el) el.scrollIntoView({ behavior: "smooth", block: "center" }); }, 400);
+    return () => clearTimeout(t);
+  }, [jumpToBook]);
   const hostNames = useNames([space.owner_id]);
   const hostName = hostNames[space.owner_id] || "";
   const [reserved, setReserved] = useState(false);
@@ -257,7 +262,7 @@ export default function SpaceDetail({ space, vehicle, onBack, ratingInfo }) {
   const [clientSecret, setClientSecret] = useState(null);
   const [loadingPayment, setLoadingPayment] = useState(false);
   const [startTime, setStartTime] = useState(null);
-  const [hours, setHours] = useState(1);
+  const [hours, setHours] = useState(prefillHours ? Math.min(24, Math.max(1, prefillHours)) : 1);
   const [timeError, setTimeError] = useState("");
   const [isOwn, setIsOwn] = useState(false);
   const [myUserId, setMyUserId] = useState(null);
@@ -423,11 +428,11 @@ export default function SpaceDetail({ space, vehicle, onBack, ratingInfo }) {
 
           {isOwn && (
             <div style={{ background: "#FFFFFF", borderRadius: 14, padding: 14, color: "#000000", fontWeight: 800, fontSize: 14, textAlign: "center" }}>
-              This is your own listing. You can't book it. Manage it from My Dashboard (Host side).
+              This is your own listing. You can't book it. Manage it from your Host Dashboard.
             </div>
           )}
           {!isOwn && (
-          <div style={{ background: "#FFFFFF", borderRadius: 14, padding: 14, textAlign: "center" }}>
+          <div id="book-box" style={{ background: "#FFFFFF", borderRadius: 14, padding: 14, textAlign: "center" }}>
             {!isOwn && mode === "hourly" && hourlyOn && !paying && !reserved && !requested && (
               <div>
                 <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>

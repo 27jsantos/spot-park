@@ -81,7 +81,7 @@ function hostOf(r, names) {
   return e ? e.replace(/\b\w/g, (c) => c.toUpperCase()) : "Park Aura Host";
 }
 
-export default function MyReservations({ onBack, onSwitch }) {
+export default function MyReservations({ onBack, onSwitch, onBookAgain }) {
   const [reservations, setReservations] = useState([]);
   const [myReviews, setMyReviews] = useState({});
   const [loading, setLoading] = useState(true);
@@ -131,6 +131,13 @@ export default function MyReservations({ onBack, onSwitch }) {
   useEffect(() => {
     load();
   }, []);
+
+  // Opens the same listing again so the driver can pick a new time. Keeps the same number of hours.
+  async function bookAgain(r) {
+    const { data: sp } = await supabase.from("spaces").select("*").eq("id", r.space_id).maybeSingle();
+    if (!sp) { alert("This listing is no longer available."); return; }
+    if (onBookAgain) onBookAgain(sp, r.hours ? Number(r.hours) : null);
+  }
 
   async function handleCancel(id) {
     const confirmed = window.confirm("Cancel this reservation?");
@@ -300,14 +307,17 @@ export default function MyReservations({ onBack, onSwitch }) {
                       </button>
                     </div>
                   </div>
-                ) : (
-                  <button
-                    onClick={() => startRating(r)}
-                    style={{ display: "block", width: "100%", marginTop: 10, background: "#D1D5DB", color: "#000000", border: "none", minHeight: 44, borderRadius: 10, fontSize: 14, fontWeight: 800, cursor: "pointer" }}
-                  >
-                    ⭐ Rate This Space
-                  </button>
-                )
+                ) : null
+              )}
+              {ratingId !== r.id && (
+                <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+                  {r.space_id && (r.status === "paid" || !r.status) && bookingEnded(r) && !myReview && (
+                    <button onClick={() => startRating(r)} style={{ flex: 1, background: "#D1D5DB", color: "#000000", border: "none", minHeight: 44, borderRadius: 10, fontSize: 14, fontWeight: 800, cursor: "pointer" }}>⭐ Rate</button>
+                  )}
+                  {!!r.space_id && (
+                    <button onClick={() => bookAgain(r)} style={{ flex: 1, background: "#16A34A", color: "#FFFFFF", border: "none", minHeight: 44, borderRadius: 10, fontSize: 14, fontWeight: 800, cursor: "pointer" }}>↻ Book Again</button>
+                  )}
+                </div>
               )}
               </PastRow>
             );
