@@ -361,7 +361,7 @@ export default function App() {
   }
 
   if (viewingNotifications) return <Notifications onBack={() => setViewingNotifications(false)} onOpenReservations={() => { setViewingNotifications(false); openDash("customer"); }} onOpenHost={() => { setViewingNotifications(false); openDash("host"); }} onOpenSpace={(sp) => { setViewingNotifications(false); setSelectedSpace(sp); }} />;
-  if (viewingDashboard) return <HostDashboard onBack={() => setViewingDashboard(false)} onSwitch={() => openDash("customer")} />;
+  if (viewingDashboard) return <HostDashboard onBack={() => setViewingDashboard(false)} onSwitch={() => openDash("customer")} onAddSpace={() => { setViewingDashboard(false); setAddingSpace(true); }} />;
   if (viewingReservations) return <MyReservations onBack={() => setViewingReservations(false)} onSwitch={() => openDash("host")} onBookAgain={(sp, hrs) => { setBookAgain({ hours: hrs }); setViewingReservations(false); setSelectedSpace(sp); }} />;
   if (viewingPrivacy) return <PrivacyPolicy onBack={() => setViewingPrivacy(false)} />;
   if (viewingTerms) return <TermsOfService onBack={() => setViewingTerms(false)} />;

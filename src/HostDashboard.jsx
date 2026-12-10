@@ -81,7 +81,9 @@ function driverName(email) {
   return n ? n.replace(/\b\w/g, (c) => c.toUpperCase()) : "Driver";
 }
 
-export default function HostDashboard({ onBack, onSwitch }) {
+export default function HostDashboard({ onBack, onSwitch, onAddSpace }) {
+  const [liveCount, setLiveCount] = useState(0);
+  const [welcomePhoto, setWelcomePhoto] = useState(null);
   const [mySpaces, setMySpaces] = useState([]);
   const [requests, setRequests] = useState([]);
   const [bookings, setBookings] = useState([]);
@@ -122,6 +124,12 @@ export default function HostDashboard({ onBack, onSwitch }) {
     setReviewSeen((prev) => Math.max(prev, rv.seen));
     if (rv.reviews.length) markReviewsSeen(user.id, Math.max(...rv.reviews.map((r) => r.id)));
 
+    // For the welcome screen: does this person host anything yet, and a real parking photo to show.
+    const { data: lotsData } = await supabase.from("parking_lots").select("id").eq("owner_id", user.id);
+    setLiveCount((lotsData || []).length);
+    const { data: sample } = await supabase.from("spaces").select("photo_url, photo_urls").limit(20);
+    const withPhoto = (sample || []).find((x) => (x.photo_urls && x.photo_urls[0]) || x.photo_url);
+    setWelcomePhoto(withPhoto ? (withPhoto.photo_urls && withPhoto.photo_urls[0]) || withPhoto.photo_url : null);
     setLoading(false);
   }
 
@@ -248,6 +256,8 @@ export default function HostDashboard({ onBack, onSwitch }) {
 
   const totalPossibleEarnings = mySpaces.reduce((sum, s) => sum + s.price, 0);
 
+  const newHost = !loading && mySpaces.length === 0 && bookings.length === 0 && requests.length === 0 && liveCount === 0;
+
   return (
     <div style={{ minHeight: "100vh", background: "#0d2c64", fontFamily: "-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif", display: "flex", justifyContent: "center", padding: 0 }}>
       <div style={{ width: "100%", maxWidth: 380, boxSizing: "border-box", background: "#0d2c64", borderRadius: 24, padding: 20, color: "#FFFFFF" }}>
@@ -255,6 +265,34 @@ export default function HostDashboard({ onBack, onSwitch }) {
           ← Back
         </button>
         <h1 style={{ textAlign: "center", textDecoration: "underline", fontSize: 28, marginBottom: 16, color: "#FFFFFF", fontWeight: 800, fontFamily: "'Playfair Display', serif", WebkitTextStroke: "0.5px currentColor" }}>Host Dashboard</h1>
+
+        {newHost ? (
+          <div style={{ background: "#FFFFFF", borderRadius: 16, overflow: "hidden", color: "#000000" }}>
+            {welcomePhoto ? (
+              <img src={welcomePhoto} alt="A parking space" style={{ width: "100%", height: 160, objectFit: "cover", display: "block" }} />
+            ) : (
+              <div style={{ height: 120, background: "#0D2C64", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 48 }}>🚗</div>
+            )}
+            <div style={{ padding: 18 }}>
+              <div style={{ fontSize: 21, fontWeight: 800, textAlign: "center" }}>Turn Your Empty Space Into Cash</div>
+              <div style={{ fontSize: 14, fontWeight: 600, textAlign: "center", margin: "6px 0 14px" }}>You keep 80% of every booking.</div>
+              <div style={{ display: "flex", gap: 12, marginBottom: 12, textAlign: "left" }}>
+                <div style={{ width: 32, height: 32, borderRadius: 16, background: "#FFD60A", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 900, flex: "none" }}>1</div>
+                <div><div style={{ fontSize: 15, fontWeight: 800 }}>List Your Space</div><div style={{ fontSize: 13, fontWeight: 600, marginTop: 2 }}>Add photos, size and your price.</div></div>
+              </div>
+              <div style={{ display: "flex", gap: 12, marginBottom: 12, textAlign: "left" }}>
+                <div style={{ width: 32, height: 32, borderRadius: 16, background: "#FFD60A", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 900, flex: "none" }}>2</div>
+                <div><div style={{ fontSize: 15, fontWeight: 800 }}>Drivers Book It</div><div style={{ fontSize: 13, fontWeight: 600, marginTop: 2 }}>You get a message when someone books.</div></div>
+              </div>
+              <div style={{ display: "flex", gap: 12, marginBottom: 12, textAlign: "left" }}>
+                <div style={{ width: 32, height: 32, borderRadius: 16, background: "#FFD60A", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 900, flex: "none" }}>3</div>
+                <div><div style={{ fontSize: 15, fontWeight: 800 }}>Get Paid</div><div style={{ fontSize: 13, fontWeight: 600, marginTop: 2 }}>Money goes straight to your bank.</div></div>
+              </div>
+              <button onClick={() => { if (onAddSpace) onAddSpace(); }} style={{ width: "100%", background: "#16A34A", color: "#FFFFFF", border: "none", borderRadius: 12, minHeight: 52, fontSize: 17, fontWeight: 800, cursor: "pointer", marginTop: 4 }}>+ List Your First Space</button>
+            </div>
+          </div>
+        ) : (
+        <>
 
         {requests.length > 0 && (
           <button
@@ -517,6 +555,8 @@ export default function HostDashboard({ onBack, onSwitch }) {
             )}
           </div>
         ))}
+        </>
+        )}
       </div>
     </div>
   );
