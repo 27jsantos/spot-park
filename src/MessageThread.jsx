@@ -64,7 +64,7 @@ export default function MessageThread({ spaceId, driverId, driverEmail, recipien
   const iAmDriver = myId && myId === driverId;
   const otherId = myId ? (iAmDriver ? recipientId : driverId) : null;
   const otherNames = useNames([otherId]);
-  const otherName = (otherId && otherNames[otherId]) || (iAmDriver ? "Host" : personName(driverEmail, "Driver"));
+  const otherName = (otherId && otherNames[otherId]) || (iAmDriver ? personName(recipientEmail, "Host") : personName(driverEmail, "Driver"));
   const otherRole = iAmDriver ? "Host" : "Driver";
   const [menuOpen, setMenuOpen] = useState(false);
 

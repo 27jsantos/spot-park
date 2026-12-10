@@ -383,7 +383,7 @@ export default function App() {
       <SpaceDetail
         space={selectedSpace}
         vehicle={vehicle}
-        onBack={() => { setSelectedSpace(null); setBookAgain(null); }}
+        onBack={() => { const back = !!bookAgain; setSelectedSpace(null); setBookAgain(null); if (back) setViewingReservations(true); }}
         ratingInfo={ratings[selectedSpace.id]}
         prefillHours={bookAgain && bookAgain.hours}
         jumpToBook={!!bookAgain}

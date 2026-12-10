@@ -136,7 +136,8 @@ export function pastBubbles(r) {
   const day = d.toLocaleDateString([], { month: "short", day: "numeric" });
   if (!isHourly(r)) {
     const e = resEnd(r);
-    return [day + (e ? " → " + e.toLocaleDateString([], { month: "short", day: "numeric" }) : ""), resLength(r)].filter(Boolean);
+    const eDay = e ? e.toLocaleDateString([], { month: "short", day: "numeric" }) : "";
+    return [day + (eDay && eDay !== day ? " → " + eDay : ""), resLength(r)].filter(Boolean);
   }
   return [day, d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }), resLength(r)].filter(Boolean);
 }

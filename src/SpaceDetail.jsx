@@ -254,7 +254,7 @@ export default function SpaceDetail({ space, vehicle, onBack, ratingInfo, prefil
     return () => clearTimeout(t);
   }, [jumpToBook]);
   const hostNames = useNames([space.owner_id]);
-  const hostName = hostNames[space.owner_id] || "";
+  const hostName = hostNames[space.owner_id] || ((e) => { const n = String(e || "").split("@")[0].replace(/[._-]+/g, " ").trim(); return n ? n.replace(/\b\w/g, (c) => c.toUpperCase()) : ""; })(space.owner_email) || "";
   const [reserved, setReserved] = useState(false);
   const [requested, setRequested] = useState(false);
   const [paying, setPaying] = useState(false);
@@ -374,12 +374,9 @@ export default function SpaceDetail({ space, vehicle, onBack, ratingInfo, prefil
           )}
           {!isOwn && !!space.owner_id && !!myUserId && (
             <div style={{ marginBottom: 12 }}>
-              <button onClick={() => setShowChat(!showChat)} style={{ display: "block", width: "100%", minHeight: 44, border: "none", borderRadius: 10, background: "#FFD60A", color: "#000000", fontWeight: 800, fontSize: 14, cursor: "pointer" }}>{showChat ? "Hide Chat" : `💬 Message ${hostName || "Host"}`}</button>
+              <button onClick={() => setShowChat(true)} style={{ display: "block", width: "100%", minHeight: 44, border: "none", borderRadius: 10, background: "#FFD60A", color: "#000000", fontWeight: 800, fontSize: 14, cursor: "pointer" }}>{`💬 Message ${hostName || "Host"}`}</button>
               {showChat && (
-                <div style={{ background: "#FFFFFF", borderRadius: 14, padding: 12, marginTop: 8 }}>
-                  <div style={{ textAlign: "center", fontSize: 14, fontWeight: 800, color: "#000000" }}>Chat With {hostName || "The Host"}</div>
-                  <MessageThread spaceId={space.id} driverId={myUserId} recipientId={space.owner_id} />
-                </div>
+                <MessageThread startOpen spaceId={space.id} driverId={myUserId} recipientId={space.owner_id} recipientEmail={space.owner_email} onClose={() => setShowChat(false)} />
               )}
             </div>
           )}
