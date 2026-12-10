@@ -4,12 +4,13 @@ import "react-datepicker/dist/react-datepicker.css";
 import { Elements, PaymentElement, useStripe, useElements } from "@stripe/react-stripe-js";
 import { supabase } from "./supabaseClient";
 import MessageThread from "./MessageThread";
+import { useNames } from "./names";
 import { stripePromise } from "./stripeClient";
 
 const FIT_COPY = {
-  good: { label: "Good fit for your", ring: "#639922", bg: "#EAF3DE", text: "#3B6D11" },
-  tight: { label: "Tight fit for your", ring: "#EF9F27", bg: "#FAEEDA", text: "#854F0B" },
-  bad: { label: "Not recommended for your", ring: "#E24B4A", bg: "#FCEBEB", text: "#791F1F" },
+  good: { label: "Good Fit For Your", ring: "#639922", bg: "#EAF3DE", text: "#3B6D11" },
+  tight: { label: "Tight Fit For Your", ring: "#EF9F27", bg: "#FAEEDA", text: "#854F0B" },
+  bad: { label: "Not Recommended For Your", ring: "#E24B4A", bg: "#FCEBEB", text: "#791F1F" },
 };
 
 // White input style used by every date/time box
@@ -23,7 +24,9 @@ const dateInputStyle = {
   borderRadius: 8,
   background: "#FFFFFF",
   color: "#1E2233",
-  fontSize: 13,
+  fontSize: 14,
+  textAlign: "center",
+  textAlignLast: "center",
 };
 
 function fitStatus(space, vehicle) {
@@ -51,8 +54,8 @@ function FitVisual({ space, vehicle, status }) {
   const wheelW = Math.max(vw * 0.12, 2);
   const wheelL = Math.max(vl * 0.16, 4);
   return (
-    <div style={{ display: "flex", justifyContent: "center", padding: "16px 0" }}>
-      <svg width="180" height="240" viewBox="0 0 180 240">
+    <div style={{ display: "flex", justifyContent: "center", padding: "8px 0" }}>
+      <svg width="120" height="160" viewBox="0 0 180 240">
         <rect x={sx} y={sy} width={spaceW} height={spaceL} rx="4" fill="none" stroke="#3B4F73" strokeWidth="2" strokeDasharray="6 5" />
         <rect x={vx - wheelW / 2} y={vy + vl * 0.14} width={wheelW} height={wheelL} rx="2" fill="#1E2233" />
         <rect x={vx + vw - wheelW / 2} y={vy + vl * 0.14} width={wheelW} height={wheelL} rx="2" fill="#1E2233" />
@@ -72,8 +75,8 @@ function PhotoGallery({ space }) {
 
   if (photos.length === 0) {
     return (
-      <div style={{ height: 190, background: "#3B4F73", display: "flex", alignItems: "center", justifyContent: "center", color: "#B7C4DC", fontSize: 13 }}>
-        Photo coming soon
+      <div style={{ height: 190, background: "#3B4F73", display: "flex", alignItems: "center", justifyContent: "center", color: "#FFFFFF", fontSize: 14 }}>
+        Photo Coming Soon
       </div>
     );
   }
@@ -126,7 +129,7 @@ function CheckoutForm({ total, onSuccess }) {
   return (
     <form onSubmit={handlePay} style={{ marginTop: 12 }}>
       <PaymentElement />
-      {error && <div style={{ color: "#a33030", fontSize: 12, marginTop: 8 }}>{error}</div>}
+      {error && <div style={{ color: "#a33030", fontSize: 14, marginTop: 8 }}>{error}</div>}
       <button
         type="submit"
         disabled={!stripe || saving}
@@ -196,7 +199,7 @@ function LongTermRequest({ space, onSubmitted }) {
     <div style={{ marginTop: 12 }}>
       <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
         <div style={{ flex: 1 }}>
-          <label style={{ fontSize: 12, fontWeight: 700, color: "#000000" }}>Start date</label>
+          <label style={{ fontSize: 14, fontWeight: 700, color: "#000000" }}>Start Date</label>
           <DatePicker
             selected={startDate}
             onChange={setStartDate}
@@ -209,7 +212,7 @@ function LongTermRequest({ space, onSubmitted }) {
           />
         </div>
         <div style={{ flex: 1 }}>
-          <label style={{ fontSize: 12, fontWeight: 700, color: "#000000" }}>End date</label>
+          <label style={{ fontSize: 14, fontWeight: 700, color: "#000000" }}>End Date</label>
           <DatePicker
             selected={endDate}
             onChange={setEndDate}
@@ -224,12 +227,12 @@ function LongTermRequest({ space, onSubmitted }) {
       </div>
 
       {days > 0 && (
-        <div style={{ fontSize: 13, color: "#1E2233", marginTop: 10, marginBottom: 14 }}>
+        <div style={{ fontSize: 14, color: "#1E2233", marginTop: 10, marginBottom: 14 }}>
           {days} day{days === 1 ? "" : "s"} × ${space.daily_price}/day = <strong>${total.toFixed(2)}</strong>
         </div>
       )}
 
-      {error && <div style={{ color: "#a33030", fontSize: 12, marginBottom: 8 }}>{error}</div>}
+      {error && <div style={{ color: "#a33030", fontSize: 14, marginBottom: 8 }}>{error}</div>}
 
       <button
         onClick={handleRequest}
@@ -243,6 +246,8 @@ function LongTermRequest({ space, onSubmitted }) {
 }
 
 export default function SpaceDetail({ space, vehicle, onBack, ratingInfo }) {
+  const hostNames = useNames([space.owner_id]);
+  const hostName = hostNames[space.owner_id] || "";
   const [reserved, setReserved] = useState(false);
   const [requested, setRequested] = useState(false);
   const [paying, setPaying] = useState(false);
@@ -324,12 +329,12 @@ export default function SpaceDetail({ space, vehicle, onBack, ratingInfo }) {
   }
 
   return (
-    <div style={{ minHeight: "100vh", background: "#385780", fontFamily: "-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif", display: "flex", justifyContent: "center", padding: 13 }}>
+    <div style={{ minHeight: "100vh", background: "#0d2c64", fontFamily: "-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif", display: "flex", justifyContent: "center", padding: 0 }}>
       <style>{".react-datepicker-wrapper{width:100%;display:block}"}</style>
-      <div style={{ width: "100%", maxWidth: 380, boxSizing: "border-box", background: "#0d2c64", borderRadius: 24, overflow: "hidden", border: "1px solid #3B4F73", height: "fit-content" }}>
+      <div style={{ width: "100%", maxWidth: 380, boxSizing: "border-box", background: "#0d2c64", borderRadius: 24, overflow: "hidden", height: "fit-content" }}>
 
         <div style={{ padding: "10px 16px 10px" }}>
-          <button onClick={onBack} aria-label="Go back" style={{ background: "#3B4F73", border: "none", borderRadius: 8, padding: "0 10px", height: 30, fontSize: 12, fontWeight: 700, color: "#FFFFFF", cursor: "pointer", position: "relative" }}>
+          <button onClick={onBack} aria-label="Go back" style={{ background: "#3B4F73", border: "none", borderRadius: 8, padding: "0 14px", height: 44, fontSize: 14, color: "#FFFFFF", cursor: "pointer", position: "relative" }}>
             <span style={{ position: "absolute", inset: "-7px -8px" }} aria-hidden="true" />
             ← Back
           </button>
@@ -339,8 +344,8 @@ export default function SpaceDetail({ space, vehicle, onBack, ratingInfo }) {
 
         <div style={{ padding: 16, color: "#FFFFFF" }}>
           <h1 style={{ fontSize: 28, margin: "0 0 4px", fontWeight: 800, color: "#FFFFFF", textAlign: "center", fontFamily: "'Playfair Display', serif", WebkitTextStroke: "0.5px currentColor", textDecoration: "underline" }}>{space.name}</h1>
-          <div style={{ fontSize: 13, color: "#B7C4DC", marginBottom: 12, textAlign: "center" }}>
-            {space.distance != null ? `${space.distance} mi away · ` : ""}⭐ {ratingInfo ? `${ratingInfo.avg} (${ratingInfo.count} review${ratingInfo.count === 1 ? "" : "s"})` : "No ratings yet"}
+          <div style={{ fontSize: 14, color: "#FFFFFF", marginBottom: 12, textAlign: "center" }}>
+            {space.distance != null ? `${space.distance} mi away · ` : ""}⭐ {ratingInfo ? `${ratingInfo.avg} (${ratingInfo.count} review${ratingInfo.count === 1 ? "" : "s"})` : "No Ratings Yet"}
           </div>
 
           {!isOwn && !!space.owner_id && (
@@ -349,36 +354,42 @@ export default function SpaceDetail({ space, vehicle, onBack, ratingInfo }) {
               ["⚑ Report", handleReport, !isOwn && !!space.owner_id],
               ["⊘ Block", handleBlock, !isOwn && !!space.owner_id],
             ].filter((b) => b[2]).map((b) => (
-              <button key={b[0]} onClick={b[1]} style={{ flex: 1, minHeight: 44, border: "none", borderRadius: 10, background: "#FFFFFF", color: "#1E2233", fontWeight: 800, fontSize: 13, cursor: "pointer" }}>{b[0]}</button>
+              <button key={b[0]} onClick={b[1]} style={{ flex: 1, minHeight: 44, border: "none", borderRadius: 10, background: "#FFFFFF", color: "#1E2233", fontWeight: 800, fontSize: 14, cursor: "pointer" }}>{b[0]}</button>
             ))}
           </div>
           )}
 
+          {!isOwn && !!space.owner_id && (
+            <div style={{ background: "#FFFFFF", borderRadius: 12, padding: 10, marginBottom: 10, color: "#000000", textAlign: "center" }}>
+              <div style={{ fontSize: 14, fontWeight: 700 }}>Hosted By</div>
+              <div style={{ fontSize: 16, fontWeight: 800 }}>{hostName || "Park Aura Host"}</div>
+            </div>
+          )}
           {!isOwn && !!space.owner_id && !!myUserId && (
             <div style={{ marginBottom: 12 }}>
-              <button onClick={() => setShowChat(!showChat)} style={{ display: "block", width: "100%", minHeight: 44, border: "none", borderRadius: 10, background: "#FFD60A", color: "#000000", fontWeight: 800, fontSize: 14, cursor: "pointer" }}>{showChat ? "Hide Chat" : "💬 Message Host"}</button>
+              <button onClick={() => setShowChat(!showChat)} style={{ display: "block", width: "100%", minHeight: 44, border: "none", borderRadius: 10, background: "#FFD60A", color: "#000000", fontWeight: 800, fontSize: 14, cursor: "pointer" }}>{showChat ? "Hide Chat" : `💬 Message ${hostName || "Host"}`}</button>
               {showChat && (
                 <div style={{ background: "#FFFFFF", borderRadius: 14, padding: 12, marginTop: 8 }}>
-                  <div style={{ textAlign: "center", fontSize: 13, fontWeight: 800, color: "#000000" }}>Chat With The Host</div>
+                  <div style={{ textAlign: "center", fontSize: 14, fontWeight: 800, color: "#000000" }}>Chat With {hostName || "The Host"}</div>
                   <MessageThread spaceId={space.id} driverId={myUserId} recipientId={space.owner_id} />
                 </div>
               )}
             </div>
           )}
 
-          <div style={{ background: "#FFFFFF", borderRadius: 16, padding: "6px 14px 16px", textAlign: "center" }}>
-            <div style={{ display: "inline-flex", alignItems: "center", background: c.bg, color: c.text, fontSize: 12, fontWeight: 700, padding: "4px 10px", borderRadius: 20, marginTop: 12 }}>
-              {c.label} {vehicle.label.toLowerCase()}
+          <div style={{ background: "#FFFFFF", borderRadius: 16, padding: "4px 14px 12px", textAlign: "center" }}>
+            <div style={{ display: "inline-flex", alignItems: "center", background: c.bg, color: c.text, fontSize: 14, fontWeight: 700, padding: "4px 10px", borderRadius: 20, marginTop: 12 }}>
+              {c.label} {vehicle.label}
             </div>
             <FitVisual space={space} vehicle={vehicle} status={status} />
-            <div style={{ display: "flex", justifyContent: "space-around", fontSize: 12, color: "#000000" }}>
-              <span style={{ background: "#D9DCE3", borderRadius: 16, padding: "6px 14px", fontSize: 13, fontWeight: 600 }}>{space.width}' wide</span>
-              <span style={{ background: "#D9DCE3", borderRadius: 16, padding: "6px 14px", fontSize: 13, fontWeight: 600 }}>{space.length}' deep</span>
+            <div style={{ display: "flex", justifyContent: "center", gap: 10, fontSize: 14, color: "#000000" }}>
+              <span style={{ background: "#D9DCE3", borderRadius: 16, padding: "6px 14px", fontSize: 14, fontWeight: 600 }}>{space.width}' Wide</span>
+              <span style={{ background: "#D9DCE3", borderRadius: 16, padding: "6px 14px", fontSize: 14, fontWeight: 600 }}>{space.length}' Deep</span>
             </div>
           </div>
 
           <div style={{ margin: "14px 0", textAlign: "center" }}>
-            <span style={{ background: "#D9DCE3", color: "#000000", borderRadius: 16, padding: "6px 14px", fontSize: 13, fontWeight: 600 }}>Available: {space.hours}</span>
+            <span style={{ background: "#D9DCE3", color: "#000000", borderRadius: 16, padding: "6px 14px", fontSize: 14, fontWeight: 600 }}>Available: {space.hours}</span>
           </div>
 
           <a
@@ -386,7 +397,7 @@ export default function SpaceDetail({ space, vehicle, onBack, ratingInfo }) {
             onClick={(e) => { if (!space.latitude || !space.longitude) { e.preventDefault(); alert("This listing doesn't have a map location yet. The host can relist it and pick the address from the suggestions."); } }}
             target="_blank"
             rel="noreferrer"
-            style={{ display: "block", background: "#B45309", color: "#FFFFFF", fontWeight: 800, fontSize: 15, borderRadius: 12, padding: "14px 0", textAlign: "center", textDecoration: "none", marginTop: 12, marginBottom: 12, minHeight: 44, boxSizing: "border-box" }}
+            style={{ display: "block", background: "#B45309", color: "#FFFFFF", fontWeight: 800, fontSize: 14, borderRadius: 12, padding: "14px 0", textAlign: "center", textDecoration: "none", marginTop: 12, marginBottom: 12, minHeight: 44, boxSizing: "border-box" }}
           >
             🧭 Directions
           </a>
@@ -421,7 +432,7 @@ export default function SpaceDetail({ space, vehicle, onBack, ratingInfo }) {
               <div>
                 <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
                   <div style={{ flex: 2 }}>
-                    <label style={{ fontSize: 12, fontWeight: 700, color: "#000000" }}>Start time</label>
+                    <label style={{ fontSize: 14, fontWeight: 700, color: "#000000" }}>Start Time</label>
                     <DatePicker
                       selected={startTime}
                       onChange={setStartTime}
@@ -434,7 +445,7 @@ export default function SpaceDetail({ space, vehicle, onBack, ratingInfo }) {
                     />
                   </div>
                   <div style={{ flex: 1 }}>
-                    <label style={{ fontSize: 12, fontWeight: 700, color: "#000000" }}>Hours</label>
+                    <label style={{ fontSize: 14, fontWeight: 700, color: "#000000" }}>Hours</label>
                     <select
                       value={hours}
                       onChange={(e) => setHours(Number(e.target.value))}
@@ -447,11 +458,11 @@ export default function SpaceDetail({ space, vehicle, onBack, ratingInfo }) {
                   </div>
                 </div>
 
-                <div style={{ fontSize: 13, color: "#1E2233", marginTop: 10, marginBottom: 14 }}>
+                <div style={{ fontSize: 14, color: "#1E2233", marginTop: 10, marginBottom: 14 }}>
                   {hours} hour{hours === 1 ? "" : "s"} × ${space.price}/hr = <strong>${total.toFixed(2)}</strong>
                 </div>
 
-                {timeError && <div style={{ color: "#a33030", fontSize: 12, marginBottom: 8 }}>{timeError}</div>}
+                {timeError && <div style={{ color: "#a33030", fontSize: 14, marginBottom: 8 }}>{timeError}</div>}
 
                 <button
                   onClick={startPayment}
@@ -487,8 +498,8 @@ export default function SpaceDetail({ space, vehicle, onBack, ratingInfo }) {
 
             {reserved && (
               <div style={{ textAlign: "center", color: "#3B6D11", fontWeight: 700 }}>
-                Payment successful — reserved ✓
-                <div style={{ fontSize: 11, fontWeight: 400, marginTop: 4 }}>
+                Payment Successful — Reserved ✓
+                <div style={{ fontSize: 14, fontWeight: 400, marginTop: 4 }}>
                   It may take a few seconds to show in My Reservations.
                 </div>
               </div>

@@ -1,13 +1,13 @@
 import React, { useState, useEffect } from "react";
 import { supabase } from "./supabaseClient";
-import { getSeen, chatKey } from "./unread";
+import { getSeen, chatKey, onUnreadChange, markChatRead, readAtCol, getSeenNotifs, markNotifSeen } from "./unread";
 
 const TABS = [["all", "All"], ["messages", "Messages"], ["payments", "Payments"]];
 
 function timeAgo(iso) {
   const ms = Date.now() - new Date(iso).getTime();
   const m = Math.round(ms / 60000);
-  if (m < 1) return "Just now";
+  if (m < 1) return "Just Now";
   if (m < 60) return `${m} min ago`;
   const h = Math.round(m / 60);
   if (h < 24) return `${h} hr ago`;
@@ -52,7 +52,7 @@ export default function Notifications({ onBack, onOpenReservations, onOpenHost, 
       const seen = getSeen(me);
       const { data: msgs } = await supabase
         .from("messages")
-        .select("id, space_id, driver_id, sender_id, created_at")
+        .select("id, space_id, driver_id, sender_id, created_at" + (await readAtCol()))
         .eq("recipient_id", me)
         .order("id", { ascending: false })
         .limit(30);
@@ -65,7 +65,7 @@ export default function Notifications({ onBack, onOpenReservations, onOpenHost, 
       }
       const list = [];
       (msgs || []).forEach((m) => {
-        list.push({ key: "m" + m.id, type: "messages", icon: "💬", title: "New Message", sub: nameBySpace[m.space_id] || "Your listing", time: m.created_at, isNew: m.id > (seen[chatKey(m.space_id, m.driver_id)] || 0), host: m.driver_id !== me });
+        list.push({ key: "m" + m.id, type: "messages", icon: "💬", title: "New Message", sub: nameBySpace[m.space_id] || "Your Listing", time: m.created_at, isNew: !m.read_at && m.id > (seen[chatKey(m.space_id, m.driver_id)] || 0), host: m.driver_id !== me, spaceId: m.space_id, driverId: m.driver_id });
       });
       reservations.forEach((r) => {
         const mine = r.user_id === me;
@@ -84,15 +84,25 @@ export default function Notifications({ onBack, onOpenReservations, onOpenHost, 
           list.push({ key: "r" + r.id, type: "payments", icon: "💰", title: `Payment Received · $${price}`, sub: r.space_name, time: r.created_at, isNew, host: true });
         }
       });
-      list.sort((a, b) => new Date(b.time) - new Date(a.time));
+      const seenN = await getSeenNotifs(me);
+      list.forEach((n) => { if (n.type !== "messages" && seenN.has(n.key)) n.isNew = false; });
+      list.sort((a, b) => (b.isNew ? 1 : 0) - (a.isNew ? 1 : 0) || new Date(b.time) - new Date(a.time));
       if (alive) { setItems(list); setLoading(false); }
       try { localStorage.setItem(skey, String(Date.now())); } catch (e) {}
     }
     load();
-    return () => { alive = false; };
+    const off = onUnreadChange(load);
+    return () => { alive = false; off(); };
   }, []);
 
   async function openItem(n) {
+    // Clear the "new" look right away, then remember it.
+    setItems((prev) => prev.map((x) => (x.key === n.key || (n.type === "messages" && x.type === "messages" && x.spaceId === n.spaceId && x.driverId === n.driverId) ? { ...x, isNew: false } : x)));
+    const { data: { user } } = await supabase.auth.getUser();
+    if (user) {
+      if (n.type === "messages" && n.spaceId != null) await markChatRead(user.id, n.spaceId, n.driverId);
+      else await markNotifSeen(user.id, n.key);
+    }
     if (n.type === "messages" && !n.host && n.spaceId && onOpenSpace) {
       const { data: sp } = await supabase.from("spaces").select("*").eq("id", n.spaceId).maybeSingle();
       if (sp) { onOpenSpace(sp); return; }
@@ -104,37 +114,35 @@ export default function Notifications({ onBack, onOpenReservations, onOpenHost, 
   const hasNew = (t) => items.some((n) => n.isNew && (t === "all" || n.type === t));
 
   return (
-    <div style={{ minHeight: "100vh", background: "#385780", fontFamily: "-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif", display: "flex", justifyContent: "center", padding: 13 }}>
+    <div style={{ minHeight: "100vh", background: "#0d2c64", fontFamily: "-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif", display: "flex", justifyContent: "center", padding: 0 }}>
       <div style={{ width: "100%", maxWidth: 380, boxSizing: "border-box", background: "#0d2c64", borderRadius: 24, padding: 20, color: "#FFFFFF" }}>
         <button onClick={onBack} style={{ marginBottom: 16, background: "#3B4F73", border: "none", borderRadius: 6, padding: "5px 10px", minHeight: 44, color: "#FFFFFF", cursor: "pointer" }}>
           ← Back
         </button>
         <h1 style={{ textAlign: "center", fontSize: 28, marginBottom: 16, color: "#FFFFFF", fontWeight: 800, fontFamily: "'Playfair Display', serif", WebkitTextStroke: "0.5px currentColor", textDecoration: "underline" }}>Notifications</h1>
 
-        <div style={{ display: "flex", background: "#FFFFFF", borderRadius: 14, padding: 4, gap: 4, marginBottom: 12 }}>
+        <div style={{ display: "flex", background: "#FFFFFF", borderRadius: 24, padding: 4, gap: 2, marginBottom: 12 }}>
           {TABS.map(([key, label]) => {
             const selected = tab === key;
-            const newCount = key === "all" ? 0 : items.filter((n) => n.isNew && n.type === key).length;
-            const bg = key === "all" ? "#1D6FD0" : key === "messages" ? "#FFD60A" : "#1E8E3E";
-            const fg = key === "messages" ? "#000000" : "#FFFFFF";
+            const newCount = items.filter((n) => n.isNew && (key === "all" || n.type === key)).length;
+            const total = items.filter((n) => key === "all" || n.type === key).length;
             return (
               <button
                 key={key}
                 aria-label={`${label}${newCount > 0 ? ", " + newCount + " new" : ""}`}
                 onClick={() => setTab(key)}
-                style={{ flex: 1, minHeight: 44, borderRadius: 11, cursor: "pointer", fontSize: 13, fontWeight: 700, border: "3px solid " + (selected ? "#0D2C64" : bg), background: bg, color: fg, display: "flex", alignItems: "center", justifyContent: "center" }}
+                aria-pressed={selected}
+                style={{ flex: 1, height: 44, padding: 0, borderRadius: 22, cursor: "pointer", fontSize: 13, lineHeight: "22px", fontWeight: 800, border: "none", background: selected ? "#0D2C64" : "#FFFFFF", color: selected ? "#FFFFFF" : "#000000", display: "flex", alignItems: "center", justifyContent: "center", gap: 5 }}
               >
-                {label}
-                {newCount > 0 && (
-                  <span style={{ marginLeft: 6, background: "#B42318", color: "#FFFFFF", fontSize: 12, fontWeight: 800, borderRadius: 10, minWidth: 20, height: 20, lineHeight: "20px", padding: "0 5px", boxSizing: "border-box" }}>{newCount}</span>
-                )}
+                <span>{label}</span>
+                <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", background: newCount > 0 ? "#DC2626" : selected ? "#FFFFFF" : "#E5E7EB", color: newCount > 0 ? "#FFFFFF" : "#000000", fontSize: 12, fontWeight: 800, borderRadius: 11, minWidth: 22, height: 22, padding: "0 5px", boxSizing: "border-box" }}>{newCount > 0 ? newCount : total}</span>
               </button>
             );
           })}
         </div>
 
-        {loading && <div style={{ fontSize: 13, color: "#B7C4DC", textAlign: "center" }}>Loading...</div>}
-        {!loading && shown.length === 0 && <div style={{ fontSize: 13, color: "#B7C4DC", textAlign: "center", marginTop: 8 }}>You're all caught up.</div>}
+        {loading && <div style={{ fontSize: 13, color: "#FFFFFF", textAlign: "center" }}>Loading...</div>}
+        {!loading && shown.length === 0 && <div style={{ fontSize: 13, color: "#FFFFFF", textAlign: "center", marginTop: 8 }}>You're all caught up.</div>}
 
         {GROUPS.map(([gtype, gtitle]) => {
           const list = shown.filter((n) => n.type === gtype);

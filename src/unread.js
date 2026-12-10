@@ -2,6 +2,15 @@ import { supabase } from "./supabaseClient";
 
 const key = (userId) => `park_aura_seen_${userId}`;
 
+// Lets every page refresh its red dots the moment something is opened.
+export function onUnreadChange(fn) {
+  window.addEventListener("parkaura-unread", fn);
+  return () => window.removeEventListener("parkaura-unread", fn);
+}
+export function emitUnread() {
+  try { window.dispatchEvent(new Event("parkaura-unread")); } catch (e) {}
+}
+
 export function getSeen(userId) {
   try {
     return JSON.parse(localStorage.getItem(key(userId)) || "{}");
@@ -16,32 +25,57 @@ export function markSeen(userId, reservationId, maxId) {
     if ((seen[reservationId] || 0) >= maxId) return;
     seen[reservationId] = maxId;
     localStorage.setItem(key(userId), JSON.stringify(seen));
+    emitUnread();
   } catch (e) {}
 }
 
 export const chatKey = (spaceId, driverId) => spaceId + ":" + driverId;
+
+// Some older databases may not have the read_at column yet; check once so nothing breaks.
+let hasReadAt = null;
+export async function readAtCol() {
+  if (hasReadAt === null) {
+    const { error } = await supabase.from("messages").select("read_at").limit(1);
+    hasReadAt = !error;
+  }
+  return hasReadAt ? ", read_at" : "";
+}
+
+// Marks every message in one chat as opened (on this device and in the database),
+// so its red dot goes away everywhere.
+export async function markChatRead(userId, spaceId, driverId) {
+  try {
+    const { data } = await supabase.from("messages").select("id").eq("space_id", spaceId).eq("driver_id", driverId).eq("recipient_id", userId);
+    const ids = (data || []).map((m) => m.id);
+    if (ids.length) {
+      await supabase.from("messages").update({ read_at: new Date().toISOString() }).in("id", ids).eq("recipient_id", userId).is("read_at", null);
+      markSeen(userId, chatKey(spaceId, driverId), Math.max(...ids));
+    }
+    emitUnread();
+  } catch (e) {}
+}
 
 // Number of new messages in one chat (messages sent to me that I have not opened).
 export async function countUnreadFor(userId, spaceId, driverId) {
   const seen = getSeen(userId);
   const { data } = await supabase
     .from("messages")
-    .select("id")
+    .select("id" + (await readAtCol()))
     .eq("space_id", spaceId)
     .eq("driver_id", driverId)
     .eq("recipient_id", userId)
     .gt("id", seen[chatKey(spaceId, driverId)] || 0);
-  return (data || []).length;
+  return (data || []).filter((m) => !m.read_at).length;
 }
 
 // Totals for the home screen: new messages as a host and as a driver.
 export async function unreadSummary(userId) {
   const seen = getSeen(userId);
-  const { data: msgs } = await supabase.from("messages").select("id, space_id, driver_id, sender_id").eq("recipient_id", userId);
+  const { data: msgs } = await supabase.from("messages").select("id, space_id, driver_id, sender_id" + (await readAtCol())).eq("recipient_id", userId);
   let host = 0;
   let driver = 0;
   (msgs || []).forEach((m) => {
-    if (m.sender_id === userId || m.space_id == null) return;
+    if (m.sender_id === userId || m.space_id == null || m.read_at) return;
     if (m.id <= (seen[chatKey(m.space_id, m.driver_id)] || 0)) return;
     if (m.driver_id === userId) driver += 1;
     else host += 1;
@@ -63,6 +97,7 @@ export function markReviewsSeen(userId, maxId) {
   try {
     if (getSeenReviews(userId) >= maxId) return;
     localStorage.setItem(rkey(userId), String(maxId));
+    emitUnread();
   } catch (e) {}
 }
 
@@ -87,8 +122,40 @@ export async function requestCounts(userId) {
     .eq("user_id", userId)
     .eq("status", "confirmed")
     .eq("booking_type", "long_term");
+  const seenN = await getSeenNotifs(userId);
   return {
-    requests: (pending || []).length,
-    toPay: (toPay || []).filter((r) => !r.payment_intent_id).length,
+    requests: (pending || []).filter((r) => !seenN.has("q" + r.id)).length,
+    toPay: (toPay || []).filter((r) => !r.payment_intent_id && !seenN.has("p" + r.id)).length,
   };
+}
+
+// Newest unread chat for one side of the dashboard (role "host" or "driver"), plus how many unread messages.
+export async function latestUnreadChat(userId, role) {
+  const seen = await getSeen(userId);
+  const { data } = await supabase
+    .from("messages")
+    .select("id, space_id, driver_id, driver_email, sender_id" + (await readAtCol()))
+    .eq("recipient_id", userId)
+    .order("id", { ascending: false });
+  const list = (data || []).filter((m) => m.space_id != null && (role === "any" || (role === "host" ? m.driver_id !== userId : m.driver_id === userId)) && !m.read_at && m.id > (seen[chatKey(m.space_id, m.driver_id)] || 0));
+  return { count: list.length, latest: list[0] || null };
+}
+
+// Notifications (payments, requests) the person already tapped, so their red dots go away.
+const nkey = (userId) => `park_aura_seen_notifs_${userId}`;
+export function getSeenNotifs(userId) {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(nkey(userId)) || "[]"));
+  } catch (e) {
+    return new Set();
+  }
+}
+export function markNotifSeen(userId, key) {
+  try {
+    const s = getSeenNotifs(userId);
+    if (s.has(key)) return;
+    s.add(key);
+    localStorage.setItem(nkey(userId), JSON.stringify([...s].slice(-500)));
+    emitUnread();
+  } catch (e) {}
 }

@@ -3,6 +3,14 @@ import { MapContainer, TileLayer, Marker, useMap } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import L from "leaflet";
 import { supabase } from "./supabaseClient";
+import AddressInput from "./AddressInput";
+
+function GrabMap({ onMap }) {
+  const map = useMap();
+  useEffect(() => { onMap(map); }, [map]); // eslint-disable-line react-hooks/exhaustive-deps
+  return null;
+}
+const searchPin = L.divIcon({ className: "", html: '<div style="width:18px;height:18px;border-radius:9px;background:#7C3AED;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)"></div>', iconSize: [18, 18], iconAnchor: [9, 9] });
 
 // Live Parking Spots: busy lots watched by cameras, with how many spots are open right now.
 // Real lots come from the "parking_lots" table once it exists.
@@ -83,7 +91,10 @@ function FlyTo({ target }) {
 
 const directionsUrl = (lat, lng) => (/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent) ? "https://maps.apple.com/?dirflg=d&daddr=" : "https://www.google.com/maps/dir/?api=1&destination=") + lat + "," + lng;
 
-export default function LiveParking({ onBack, isAdmin }) {
+export default function LiveParking({ onBack, onListLot, isAdmin }) {
+  const [mapObj, setMapObj] = useState(null);
+  const [searchText, setSearchText] = useState("");
+  const [searched, setSearched] = useState(null);
   const [lots, setLots] = useState([]);
   const [loading, setLoading] = useState(true);
   const [usingSamples, setUsingSamples] = useState(false);
@@ -135,8 +146,8 @@ export default function LiveParking({ onBack, isAdmin }) {
   }
 
   return (
-    <div style={{ minHeight: "100vh", background: "#385780", fontFamily: "-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif", display: "flex", justifyContent: "center", padding: 13, boxSizing: "border-box" }}>
-      <div style={{ width: "100%", maxWidth: 380, boxSizing: "border-box", background: "#0d2c64", borderRadius: 24, overflow: "hidden", border: "1px solid #3B4F73", padding: 14, display: "flex", flexDirection: "column", height: "calc(100vh - 26px)", minHeight: 620 }}>
+    <div style={{ minHeight: "100vh", background: "#0d2c64", fontFamily: "-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif", display: "flex", justifyContent: "center", padding: 0, boxSizing: "border-box" }}>
+      <div style={{ width: "100%", maxWidth: 380, boxSizing: "border-box", background: "#0d2c64", borderRadius: 24, overflow: "hidden", padding: 14, display: "flex", flexDirection: "column", height: "calc(100vh - 26px)", minHeight: 620 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
           <button onClick={onBack} style={{ background: "#3B4F73", border: "none", borderRadius: 6, padding: "5px 14px", minHeight: 44, color: "#FFFFFF", cursor: "pointer", fontSize: 13 }}>← Back</button>
           <span style={{ display: "inline-flex", alignItems: "center", gap: 6, background: "#DDF5E5", color: "#0E6B2E", fontWeight: 800, fontSize: 12, borderRadius: 20, padding: "5px 10px" }}>
@@ -144,28 +155,60 @@ export default function LiveParking({ onBack, isAdmin }) {
           </span>
         </div>
         <h1 style={{ margin: "0 0 10px", color: "#FFFFFF", fontSize: 28, fontWeight: 700, fontStyle: "italic", fontFamily: "'Playfair Display', serif", textDecoration: "underline", textAlign: "center" }}>Live Parking Spots</h1>
+        {onListLot && (
+          <button type="button" onClick={onListLot} style={{ background: "#16A34A", color: "#FFFFFF", border: "none", borderRadius: 10, minHeight: 44, fontSize: 15, fontWeight: 800, cursor: "pointer", marginBottom: 10 }}>+ List A Live Spot Or Lot</button>
+        )}
 
         <div style={{ flex: 1, position: "relative", borderRadius: 20, overflow: "hidden" }}>
-          <MapContainer center={DEFAULT_CENTER} zoom={14} style={{ height: "100%", width: "100%" }}>
+          <MapContainer center={DEFAULT_CENTER} zoom={14} zoomControl={false} style={{ height: "100%", width: "100%" }}>
+            <GrabMap onMap={setMapObj} />
             {mapView === "satellite" ? (
-              <TileLayer key="sat" url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}" attribution="Tiles &copy; Esri" maxZoom={19} />
+              <>
+                <TileLayer key="sat" url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}" attribution="Tiles &copy; Esri" maxZoom={19} />
+                <TileLayer key="sat-roads" url="https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}" />
+                <TileLayer key="sat-names" url="https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}" />
+              </>
             ) : (
               <TileLayer key="map" url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" attribution="&copy; OpenStreetMap contributors" />
             )}
             <FlyTo target={target} />
+            {searched && <Marker position={[searched.lat, searched.lng]} icon={searchPin} zIndexOffset={1000} />}
             {sorted.map((lot) => (
               <Marker key={lot.id} position={[lot.latitude, lot.longitude]} icon={pinIcon(lot)} eventHandlers={{ click: () => openLot(lot) }} />
             ))}
           </MapContainer>
 
+          {/* Same map controls as the home screen (no train button) */}
+          <div style={{ position: "absolute", top: 10, left: 10, right: 10, background: "#FFFFFF", borderRadius: 12, padding: "10px 12px", display: "flex", alignItems: "center", gap: 8, boxShadow: "0 2px 6px rgba(0,0,0,0.15)", zIndex: 1002 }}>
+            <span style={{ fontSize: 14 }}>🔍</span>
+            <AddressInput
+              value={searchText}
+              onChange={(t) => { setSearchText(t); if (!t.trim()) setSearched(null); }}
+              onPick={(r) => { setSearchText(r.label); setSearched({ lat: r.lat, lng: r.lng }); setTarget({ center: [r.lat, r.lng], zoom: 15 }); }}
+              bias={{ lat: DEFAULT_CENTER[0], lng: DEFAULT_CENTER[1] }}
+              limit={5}
+              placeholder="Search a place, stadium, beach..."
+              containerStyle={{ flex: 1 }}
+              inputStyle={{ border: "none", outline: "none", fontSize: 13, color: "#1E2233", width: "100%", background: "transparent" }}
+            />
+          </div>
           <button
-            onClick={() => setMapView(mapView === "map" ? "satellite" : "map")}
-            aria-label={mapView === "map" ? "Switch to satellite view" : "Switch to map view"}
-            style={{ position: "absolute", top: 10, right: 10, zIndex: 1001, width: 44, height: 44, borderRadius: 10, border: "none", background: "#FFFFFF", boxShadow: "0 2px 6px rgba(0,0,0,.25)", fontSize: 22, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}
-          >{mapView === "map" ? "🛰" : "🗺"}</button>
+            aria-label="Go to my location"
+            onClick={() => { if (navigator.geolocation) navigator.geolocation.getCurrentPosition((p) => setTarget({ center: [p.coords.latitude, p.coords.longitude], zoom: 14 })); }}
+            style={{ position: "absolute", top: 62, left: 10, zIndex: 1001, width: 40, height: 40, borderRadius: 8, border: "none", background: "#FFFFFF", boxShadow: "0 2px 6px rgba(0,0,0,0.2)", fontSize: 16, cursor: "pointer", padding: 0 }}
+          >📍</button>
+          <div style={{ position: "absolute", top: 62, right: 10, zIndex: 1001, display: "flex", flexDirection: "column", gap: 6 }}>
+            <button aria-label="Zoom in" onClick={() => mapObj && mapObj.zoomIn()} style={{ width: 40, height: 40, borderRadius: 8, border: "none", background: "#FFFFFF", boxShadow: "0 2px 6px rgba(0,0,0,0.2)", fontSize: 20, fontWeight: 700, color: "#1E2233", cursor: "pointer", padding: 0 }}>+</button>
+            <button aria-label="Zoom out" onClick={() => mapObj && mapObj.zoomOut()} style={{ width: 40, height: 40, borderRadius: 8, border: "none", background: "#FFFFFF", boxShadow: "0 2px 6px rgba(0,0,0,0.2)", fontSize: 20, fontWeight: 700, color: "#1E2233", cursor: "pointer", padding: 0 }}>−</button>
+            <button
+              onClick={() => setMapView(mapView === "map" ? "satellite" : "map")}
+              aria-label={mapView === "map" ? "Switch to satellite view" : "Switch to map view"}
+              style={{ width: 40, height: 40, borderRadius: 8, border: "none", background: "#FFFFFF", boxShadow: "0 2px 6px rgba(0,0,0,0.2)", fontSize: 18, cursor: "pointer", padding: 0 }}
+            >{mapView === "map" ? "🛰" : "🗺"}</button>
+          </div>
 
           {picked && (
-            <div style={{ position: "absolute", top: 10, left: 10, right: 64, zIndex: 1000, background: "#FFFFFF", borderRadius: 14, padding: 12, boxShadow: "0 4px 12px rgba(0,0,0,.2)", color: "#000000" }}>
+            <div style={{ position: "absolute", top: 62, left: 58, right: 58, zIndex: 1003, background: "#FFFFFF", borderRadius: 14, padding: 12, boxShadow: "0 4px 12px rgba(0,0,0,.2)", color: "#000000" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
                 <div>
                   <div style={{ fontWeight: 800, fontSize: 15 }}>{picked.name}</div>
@@ -178,15 +221,15 @@ export default function LiveParking({ onBack, isAdmin }) {
           )}
 
           <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, zIndex: 1000, height: open ? "62%" : 250, transition: "height .25s ease", background: "#FFFFFF", borderRadius: "22px 22px 0 0", boxShadow: "0 -6px 18px rgba(0,0,0,.2)", padding: "0 12px", display: "flex", flexDirection: "column", boxSizing: "border-box" }}>
-            <button onClick={() => setOpen(!open)} aria-label={open ? "Show less" : "Show more lots"} style={{ background: "none", border: "none", padding: "10px 0 8px", minHeight: 44, cursor: "pointer", textAlign: "left", color: "#000000" }}>
+            <button onClick={() => setOpen(!open)} aria-label={open ? "Show Less" : "Show more lots"} style={{ background: "none", border: "none", padding: "10px 0 8px", minHeight: 44, cursor: "pointer", textAlign: "left", color: "#000000" }}>
               <div style={{ width: 44, height: 5, borderRadius: 3, background: "#6B7280", margin: "0 auto 10px" }} />
               <div style={{ fontWeight: 800, fontSize: 16, textDecoration: "underline" }}>
-                {loading ? "Loading Lots..." : sorted.length + (sorted.length === 1 ? " Lot Near You" : " Lots Near You")}
+                {loading ? "Loading Lots..." : sorted.length + (sorted.length === 1 ? " Live Spot Near You" : " Live Spots Near You")}
               </div>
               {usingSamples && <div style={{ fontSize: 12, fontWeight: 700, color: "#A85A00", marginTop: 4 }}>Sample Lots — Only You (Admin) Can See These</div>}
             </button>
             <div style={{ flex: 1, overflowY: "auto", paddingBottom: 12 }}>
-              {!loading && sorted.length === 0 && <div style={{ color: "#000000", fontWeight: 700, fontSize: 14, textAlign: "center", marginTop: 16 }}>No Live Lots Near You Yet. Check Back Soon.</div>}
+              {!loading && sorted.length === 0 && <div style={{ color: "#000000", fontWeight: 700, fontSize: 14, textAlign: "center", marginTop: 16 }}>No Live Spots Or Lots Near You Yet. Check Back Soon.</div>}
               {sorted.map((lot) => (
                 <button key={lot.id} onClick={() => openLot(lot)} style={{ width: "100%", display: "flex", alignItems: "center", background: "#FFFFFF", border: "1.5px solid #D5DCE8", borderRadius: 14, padding: "10px 12px", marginBottom: 8, minHeight: 62, cursor: "pointer", textAlign: "left", color: "#000000" }}>
                   <div style={{ flex: 1, minWidth: 0 }}>

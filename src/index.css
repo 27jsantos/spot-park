@@ -30,6 +30,7 @@
 
 body {
   margin: 0;
+  background: #0d2c64;
 }
 
 .date-input {
@@ -49,3 +50,16 @@ label { min-width: 0; }
 #root *, .app * { overflow-wrap: anywhere; }
 img, video, canvas { max-width: 100%; }
 button { max-width: 100%; }
+
+/* Keep every page from scrolling past its edges or sideways */
+html, body { overscroll-behavior: none; overflow-x: hidden; max-width: 100%; }
+
+/* Raised buttons with a push effect (matches the phone app) */
+button:not([style*="transparent"]):not(:disabled) {
+  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.28);
+  transition: transform 0.06s ease, box-shadow 0.06s ease;
+}
+button:not([style*="transparent"]):not(:disabled):active {
+  transform: translateY(3px);
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.28);
+}

@@ -7,6 +7,7 @@ export default function Auth({ onLoggedIn }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [mode, setMode] = useState("login");
+  const [firstName, setFirstName] = useState("");
   const [message, setMessage] = useState("");
   const [viewingTerms, setViewingTerms] = useState(false);
   const [viewingPrivacy, setViewingPrivacy] = useState(false);
@@ -16,7 +17,8 @@ export default function Auth({ onLoggedIn }) {
     setMessage("");
 
     if (mode === "signup") {
-      const { data, error } = await supabase.auth.signUp({ email, password });
+      if (!firstName.trim()) { setMessage("Please add your first name. Hosts and drivers will see it so they know who they're talking to."); return; }
+      const { data, error } = await supabase.auth.signUp({ email, password, options: { data: { first_name: firstName.trim() } } });
       if (error) setMessage(error.message);
       else if (data.session) onLoggedIn(data.session.user);
       else setMessage("Check your email to confirm your account, then log in.");
@@ -37,13 +39,13 @@ export default function Auth({ onLoggedIn }) {
   if (viewingPrivacy) return <PrivacyPolicy onBack={() => setViewingPrivacy(false)} />;
 
   return (
-    <div style={{ minHeight: "100vh", background: "#385780", fontFamily: "-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif", display: "flex", justifyContent: "center", alignItems: "center", padding: 13 }}>
+    <div style={{ minHeight: "100vh", background: "#0d2c64", fontFamily: "-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif", display: "flex", justifyContent: "center", alignItems: "center", padding: 0 }}>
       <div style={{ width: "100%", maxWidth: 360, boxSizing: "border-box", background: "#0d2c64", borderRadius: 24, padding: 32, color: "#FFFFFF" }}>
         <h1 style={{ textAlign: "center", fontSize: 28, marginBottom: 20, fontWeight: 600, color: "#FFFFFF", fontFamily: "'Fraunces', serif" }}>Park Aura</h1>
 
         {mode === "reset" ? (
           <>
-            <p style={{ fontSize: 13, color: "#B7C4DC", marginBottom: 12 }}>
+            <p style={{ fontSize: 13, color: "#FFFFFF", marginBottom: 12 }}>
               Enter your email and we'll send you a link to reset your password.
             </p>
             <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -65,6 +67,19 @@ export default function Auth({ onLoggedIn }) {
           </>
         ) : (
           <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            {mode === "signup" && (
+              <>
+                <input aria-label="First Name"
+                  type="text"
+                  autoComplete="given-name"
+                  placeholder="First Name"
+                  value={firstName}
+                  onChange={(e) => setFirstName(e.target.value)}
+                  style={{ padding: 12, border: "1px solid #3B4F73", borderRadius: 8, background: "#FFFFFF", color: "#1E2233" }}
+                />
+                <div style={{ color: "#FFFFFF", fontSize: 12, marginTop: -4 }}>Only your first name is shown to hosts and drivers.</div>
+              </>
+            )}
             <input aria-label="Email"
               type="email"
               placeholder="Email"
@@ -92,7 +107,7 @@ export default function Auth({ onLoggedIn }) {
 
         {message && <div style={{ marginTop: 12, fontSize: 13, color: "#FCA5A5" }}>{message}</div>}
 
-        <div style={{ marginTop: 16, fontSize: 13, color: "#B7C4DC", display: "flex", flexDirection: "column", gap: 6 }}>
+        <div style={{ marginTop: 16, fontSize: 13, color: "#FFFFFF", display: "flex", flexDirection: "column", gap: 6 }}>
           {mode === "login" && (
             <>
               <span>Don't have an account? <a href="#" onClick={() => setMode("signup")} style={{ color: "#8FB4FF", fontWeight: 700 }}>Sign up</a></span>

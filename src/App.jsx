@@ -4,7 +4,7 @@ import { fetchPlaces } from "./places";
 import "leaflet/dist/leaflet.css";
 import L from "leaflet";
 import SpaceDetail from "./SpaceDetail";
-import { unreadSummary, loadHostReviews, requestCounts } from "./unread";
+import { unreadSummary, loadHostReviews, requestCounts, onUnreadChange } from "./unread";
 import AddressInput from "./AddressInput";
 import VehicleProfile from "./VehicleProfile";
 import Auth from "./Auth";
@@ -13,6 +13,7 @@ import HostDashboard from "./HostDashboard";
 import MyReservations from "./MyReservations";
 import Notifications from "./Notifications";
 import LiveParking from "./LiveParking";
+import { useNames, saveMyName, ensureMyProfile } from "./names";
 import AdminDashboard from "./AdminDashboard";
 import PhotoCarousel from "./PhotoCarousel";
 import PrivacyPolicy from "./PrivacyPolicy";
@@ -81,9 +82,9 @@ function fitStatus(space, vehicle) {
 }
 
 const FIT_COPY = {
-  good: { label: "Fits your", ring: "#639922", bg: "#EAF3DE", text: "#3B6D11" },
-  tight: { label: "Tight fit for your", ring: "#EF9F27", bg: "#FAEEDA", text: "#854F0B" },
-  bad: { label: "Not recommended for your", ring: "#C93432", bg: "#FCEBEB", text: "#791F1F" },
+  good: { label: "Fits Your", ring: "#639922", bg: "#EAF3DE", text: "#3B6D11" },
+  tight: { label: "Tight Fit For Your", ring: "#EF9F27", bg: "#FAEEDA", text: "#854F0B" },
+  bad: { label: "Not Recommended For Your", ring: "#C93432", bg: "#FCEBEB", text: "#791F1F" },
 };
 
 function FitDiagram({ status }) {
@@ -148,7 +149,7 @@ function PlacesLayer({ onStatus }) {
       ))}
       {zoomedOut && (
         <div style={{ position: "absolute", top: 70, left: 16, background: "rgba(255,255,255,0.92)", borderRadius: 8, padding: "4px 10px", fontSize: 11, fontWeight: 700, color: "#000000", zIndex: 1000 }}>
-          Zoom in to see train stations
+          Zoom In To See Train Stations
         </div>
       )}
     </>
@@ -165,6 +166,11 @@ function RecenterMap({ center }) {
 
 export default function App() {
   const [user, setUser] = useState(null);
+  const [editingName, setEditingName] = useState(false);
+  const [nameDraft, setNameDraft] = useState("");
+  const [myName, setMyName] = useState("");
+  const myNames = useNames([user && user.id]);
+  const shownName = myName || (user && myNames[user.id]) || (user && user.user_metadata && user.user_metadata.first_name) || "";
   const [checkingSession, setCheckingSession] = useState(true);
   const [vehicle, setVehicle] = useState(DEFAULT_VEHICLE);
   const [selectedSpace, setSelectedSpace] = useState(null);
@@ -200,7 +206,8 @@ export default function App() {
     }
     check();
     const t = setInterval(check, 8000);
-    return () => { alive = false; clearInterval(t); };
+    const off = onUnreadChange(check);
+    return () => { alive = false; clearInterval(t); off(); };
   }, [user, viewingDashboard, viewingReservations, viewingNotifications]);
   const [viewingAdmin, setViewingAdmin] = useState(false);
   const [viewingPrivacy, setViewingPrivacy] = useState(false);
@@ -248,6 +255,7 @@ export default function App() {
     supabase.auth.getSession().then(({ data }) => {
       const sessionUser = data.session ? data.session.user : null;
       setUser(sessionUser);
+      if (sessionUser) ensureMyProfile(sessionUser);
       if (sessionUser?.user_metadata?.vehicle) {
         setVehicle(sessionUser.user_metadata.vehicle);
       }
@@ -336,11 +344,12 @@ export default function App() {
   }
 
   if (checkingSession) return null;
-  if (!user) return <Auth onLoggedIn={(u) => setUser(u)} />;
+  if (!user) return <Auth onLoggedIn={(u) => { setUser(u); ensureMyProfile(u); }} />;
 
   if (addingSpace) {
     return (
       <AddSpace
+        initialKind={addingSpace === "lot" ? "lot" : "space"}
         onBack={() => setAddingSpace(false)}
         onSaved={() => {
           setAddingSpace(false);
@@ -379,7 +388,7 @@ export default function App() {
     );
   }
 
-  if (viewingLive) return <LiveParking onBack={() => setViewingLive(false)} isAdmin={user.id === ADMIN_USER_ID} />;
+  if (viewingLive) return <LiveParking onBack={() => setViewingLive(false)} onListLot={() => setAddingSpace("lot")} isAdmin={user.id === ADMIN_USER_ID} />;
   if (viewingAdmin) return <AdminDashboard onBack={() => setViewingAdmin(false)} onOpenSpace={setSelectedSpace} />;
 
   function goToMyLocation() {
@@ -401,8 +410,8 @@ export default function App() {
   const isAdmin = user.id === ADMIN_USER_ID;
 
   return (
-    <div style={{ minHeight: "100vh", background: "#385780", fontFamily: "-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif", display: "flex", justifyContent: "center", padding: 13 }}>
-      <div style={{ width: "100%", maxWidth: 380, boxSizing: "border-box", background: "#0d2c64", borderRadius: 24, overflow: "hidden", border: "1px solid #3B4F73", height: "fit-content" }}>
+    <div style={{ minHeight: "100vh", background: "#0d2c64", fontFamily: "-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif", display: "flex", justifyContent: "center", padding: 0 }}>
+      <div style={{ width: "100%", maxWidth: 380, boxSizing: "border-box", background: "#0d2c64", borderRadius: 24, overflow: "hidden", height: "fit-content" }}>
 
         <div style={{ height: 310, position: "relative", borderRadius: 20, overflow: "hidden", margin: 12 }}>
           <style>{".leaflet-bottom.leaflet-right{bottom:52px}"}</style>
@@ -492,7 +501,7 @@ export default function App() {
             📍
           </button>
 
-          {!loading && spacesWithLocation.length === 0 && (
+          {!loading && spacesWithLocation.length === 0 && myPins.length === 0 && (
             <div role="status" style={{ position: "absolute", bottom: 10, left: 130, right: 64, background: "#FFFFFF", borderRadius: 8, padding: "6px 10px", fontSize: 11, color: "#000000", boxShadow: "0 2px 6px rgba(0,0,0,0.15)", zIndex: 1000, opacity: showEmptyHint ? 1 : 0, transition: "opacity 0.6s ease", pointerEvents: "none", visibility: showEmptyHint ? "visible" : "hidden" }}>
               No spaces near you yet — be the first to list one!
             </div>
@@ -514,8 +523,22 @@ export default function App() {
             </button>
           </div>
 
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", margin: "22px 0 14px" }}>
-            <span style={{ fontSize: 16, color: "#B7C4DC", flex: 1, minWidth: 0, marginRight: 8 }}><span style={{ textDecoration: "underline" }}>Driving:</span> <strong style={{ color: "#FFFFFF" }}>{vehicle.label}</strong></span>
+          <div style={{ marginTop: 18 }}>
+            {editingName ? (
+              <div style={{ display: "flex", gap: 8 }}>
+                <input aria-label="Your First Name" autoFocus value={nameDraft} onChange={(e) => setNameDraft(e.target.value)} placeholder="Your First Name" style={{ flex: 1, minWidth: 0, padding: 10, minHeight: 44, boxSizing: "border-box", border: "none", borderRadius: 8, fontSize: 16 }} />
+                <button onClick={async () => { const err = await saveMyName(nameDraft); if (err) alert(err); else { setMyName(nameDraft.trim()); setEditingName(false); } }} style={{ background: "#3B6FE0", color: "#FFFFFF", border: "none", borderRadius: 8, minHeight: 44, padding: "0 14px", fontWeight: 800, cursor: "pointer" }}>Save</button>
+              </div>
+            ) : (
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                <span style={{ color: "#FFFFFF", fontSize: 20, fontWeight: 800, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{shownName ? `Hi, ${shownName} 👋` : "Hi 👋"}</span>
+                <button onClick={() => { setNameDraft(shownName || ""); setEditingName(true); }} style={{ background: "transparent", border: "none", color: "#FFFFFF", fontSize: 13, fontWeight: 700, textDecoration: "underline", cursor: "pointer", minHeight: 44, padding: 0, flexShrink: 0 }}>{shownName ? "Edit Name" : "Add Your Name"}</button>
+              </div>
+            )}
+          </div>
+
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", margin: "8px 0 14px" }}>
+            <span style={{ fontSize: 16, color: "#FFFFFF", flex: 1, minWidth: 0, marginRight: 8 }}><span style={{ textDecoration: "underline" }}>Driving:</span> <strong style={{ color: "#FFFFFF" }}>{vehicle.label}</strong></span>
             <button onClick={() => setEditingVehicle(true)} style={{ background: "#FFFFFF", border: "none", color: "#000000", fontWeight: 700, fontSize: 12, padding: "5px 10px", minHeight: 44, borderRadius: 6, cursor: "pointer" }}>
               Edit
             </button>
@@ -539,36 +562,35 @@ export default function App() {
           )}
 
           <button
-            onClick={() => openDash(dashSide)}
-            style={{ width: "100%", background: "#FFD60A", color: "#1E2233", fontWeight: 800, border: "none", padding: 11, borderRadius: 10, marginBottom: 8, fontSize: 14, cursor: "pointer" }}
+            onClick={() => openDash("host")}
+            aria-label={`Host Dashboard${newHost + newRequests + newReviews > 0 ? `, ${newHost} new messages, ${newRequests} requests, ${newReviews} reviews` : ""}`}
+            style={{ width: "100%", background: "#FFD60A", color: "#000000", fontWeight: 800, border: "none", padding: 11, borderRadius: 10, marginBottom: 8, fontSize: 14, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 44, boxSizing: "border-box", }}
           >
-            {dashSide === "host" ? "Host Dashboard" : "My Dashboard"}
-            {newHost > 0 && <div style={{ fontSize: 12, fontWeight: 700, color: "#1E2233", marginTop: 3 }}>{newHost} New {newHost === 1 ? "Message" : "Messages"}</div>}
-            {newReviews > 0 && <div style={{ fontSize: 12, fontWeight: 700, color: "#1E2233", marginTop: 3 }}>{newReviews} New {newReviews === 1 ? "Review" : "Reviews"}</div>}
-            {newRequests > 0 && <div style={{ fontSize: 12, fontWeight: 700, color: "#1E2233", marginTop: 3 }}>{newRequests} New {newRequests === 1 ? "Request" : "Requests"} To Answer</div>}
+            Host Dashboard
+            {newHost + newRequests + newReviews > 0 && <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", background: "#DC2626", color: "#FFFFFF", fontSize: 12, fontWeight: 800, borderRadius: 11, minWidth: 22, height: 22, padding: "0 6px", boxSizing: "border-box" }}>{newHost + newRequests + newReviews}</span>}
           </button>
           <button
             onClick={() => setAddingSpace(true)}
-            style={{ width: "100%", background: "#3B6FE0", color: "#FFFFFF", border: "none", padding: 11, borderRadius: 10, marginBottom: 8, fontWeight: 800, fontSize: 14, cursor: "pointer" }}
+            style={{ width: "100%", background: "#3B6FE0", color: "#FFFFFF", border: "none", padding: 11, borderRadius: 10, marginBottom: 8, fontWeight: 800, fontSize: 14, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 44, boxSizing: "border-box", }}
           >
-            + List a Space
+            + List A Space
           </button>
           <button
             onClick={() => openDash("customer")}
-            style={{ width: "100%", background: "#D1D5DB", color: "#000000", fontWeight: 800, border: "none", padding: 11, borderRadius: 10, marginBottom: 20, fontSize: 14, cursor: "pointer" }}
+            aria-label={`My Reservations${toPay + newDriver > 0 ? `, ${toPay} to pay, ${newDriver} new messages` : ""}`}
+            style={{ width: "100%", background: "#D1D5DB", color: "#000000", fontWeight: 800, border: "none", padding: 11, minHeight: 44, boxSizing: "border-box", borderRadius: 10, marginBottom: 20, fontSize: 14, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}
           >
             My Reservations
-            {newDriver > 0 && <div style={{ fontSize: 12, fontWeight: 700, color: "#000000", marginTop: 3 }}>{newDriver} New {newDriver === 1 ? "Message" : "Messages"}</div>}
-            {toPay > 0 && <div style={{ fontSize: 12, fontWeight: 700, color: "#000000", marginTop: 3 }}>{toPay} Approved — Ready To Pay</div>}
+            {toPay + newDriver > 0 && <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", background: "#DC2626", color: "#FFFFFF", fontSize: 12, fontWeight: 800, borderRadius: 11, minWidth: 22, height: 22, padding: "0 6px", boxSizing: "border-box" }}>{toPay + newDriver}</span>}
           </button>
           <div style={{ height: 14 }} />
-          {loading && <div style={{ color: "#B7C4DC", fontSize: 13 }}>Loading spaces...</div>}
+          {loading && <div style={{ color: "#FFFFFF", fontSize: 13 }}>Loading Spaces...</div>}
 
 
 
           {!loading && visibleSpaces.length === 0 && (
             <div style={{ color: "#FFFFFF", fontWeight: 800, fontSize: 14, textAlign: "center", padding: "20px 0" }}>
-              {loadError ? "Couldn't Load Spaces. Check Your Internet And Try Again." : "No Spaces Here Yet."}
+              {loadError ? "Couldn't Load Spaces. Check Your Internet And Try Again." : myPins.length > 0 ? "No Other Spaces Here Yet. Your Own Listings Don't Show Here — You Can't Book Your Own Space." : "No Spaces Here Yet."}
               {loadError && <div><button onClick={loadSpaces} style={{ marginTop: 10, padding: "10px 18px", borderRadius: 10, border: "none", fontWeight: 800, cursor: "pointer" }}>Try Again</button></div>}
             </div>
           )}
@@ -584,7 +606,7 @@ export default function App() {
                 style={{ background: "#FFFFFF", border: "none", borderRadius: 14, marginBottom: 10, cursor: "pointer", overflow: "hidden" }}
               >
                 <div style={{ position: "relative", aspectRatio: "4 / 3", margin: "12px 12px 0", borderRadius: 8, overflow: "hidden", background: "#C9D6EE", display: "flex", alignItems: "center", justifyContent: "center", color: "#1E2233", fontSize: 12, fontWeight: 700 }}>
-                  {(s.photo_urls && s.photo_urls.length > 0 ? s.photo_urls[0] : s.photo_url) ? <PhotoCarousel urls={s.photo_urls && s.photo_urls.length > 0 ? s.photo_urls : [s.photo_url]} label={"Photo of " + s.name} /> : "Photo coming soon"}
+                  {(s.photo_urls && s.photo_urls.length > 0 ? s.photo_urls[0] : s.photo_url) ? <PhotoCarousel urls={s.photo_urls && s.photo_urls.length > 0 ? s.photo_urls : [s.photo_url]} label={"Photo of " + s.name} /> : "Photo Coming Soon"}
                   {s.distance != null && <div style={{ position: "absolute", top: 8, left: 8, background: "#FFFFFF", color: "#1E2233", fontSize: 11, fontWeight: 800, padding: "3px 8px", borderRadius: 20 }}>{s.distance} mi away</div>}
                 </div>
                 <div style={{ padding: 12, textAlign: "center" }}>
@@ -608,7 +630,7 @@ export default function App() {
               onClick={handleDeleteAccount}
               style={{ background: "none", border: "none", color: "#FF8A8A", fontSize: 12, textDecoration: "underline", cursor: "pointer" }}
             >
-              Delete my account
+              Delete My Account
             </button>
           </div>
 

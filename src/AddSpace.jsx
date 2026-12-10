@@ -2,10 +2,11 @@ import React, { useState } from "react";
 import { supabase } from "./supabaseClient";
 import AddressInput from "./AddressInput";
 import PinPicker from "./PinPicker";
+import HoursPicker from "./HoursPicker";
 
 const inputStyle = { display: "block", width: "100%", padding: "14px 14px", fontSize: 16, boxSizing: "border-box", marginTop: 4, border: "1px solid #3B4F73", borderRadius: 10, background: "#FFFFFF", color: "#1E2233" };
 
-export default function AddSpace({ onBack, onSaved }) {
+export default function AddSpace({ onBack, onSaved, initialKind }) {
   const [pinOpen, setPinOpen] = useState(false);
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
@@ -21,6 +22,8 @@ export default function AddSpace({ onBack, onSaved }) {
   const [foundAddress, setFoundAddress] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [kind] = useState(initialKind || "space");
+  const [totalSpots, setTotalSpots] = useState("");
 
   function handlePhotoChange(e) {
     const files = Array.from(e.target.files).slice(0, 5);
@@ -58,7 +61,7 @@ export default function AddSpace({ onBack, onSaved }) {
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         setLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude });
-        setFoundAddress("Your current location");
+        setFoundAddress("Your Current Location");
         setLocating(false);
       },
       () => {
@@ -68,8 +71,38 @@ export default function AddSpace({ onBack, onSaved }) {
     );
   }
 
+  async function handleLotSubmit() {
+    const total = parseInt(totalSpots, 10);
+    if (!name.trim() || !price || !total || total < 1) { setError("Please add the spot or lot name, total spots and price per hour."); return; }
+    if (!location && !address.trim()) { setError("Add the address and pick it from the list, or drop a pin on the entrance."); return; }
+    setSaving(true);
+    setError("");
+    let spot = location;
+    if (!spot && address.trim()) {
+      spot = await findAddress();
+      if (!spot) { setSaving(false); return; }
+    }
+    const { data: { user } } = await supabase.auth.getUser();
+    const { error } = await supabase.from("parking_lots").insert({
+      owner_id: user.id,
+      name: name.trim(),
+      address: address.trim() || null,
+      latitude: spot.lat,
+      longitude: spot.lng,
+      total_spots: total,
+      open_spots: total,
+      price: Number(price),
+      hours: hours || null,
+      update_mode: "manual",
+    });
+    setSaving(false);
+    if (error) setError(error.message);
+    else onSaved();
+  }
+
   async function handleSubmit(e) {
     e.preventDefault();
+    if (kind === "lot") return handleLotSubmit();
     if (!location && !address.trim()) {
       setError("Add an address and pick it from the list, so drivers can find your space and get directions.");
       return;
@@ -128,16 +161,17 @@ export default function AddSpace({ onBack, onSaved }) {
   }
 
   return (
-    <div style={{ minHeight: "100vh", background: "#385780", fontFamily: "-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif", display: "flex", justifyContent: "center", padding: 13 }}>
+    <div style={{ minHeight: "100vh", background: "#0d2c64", fontFamily: "-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif", display: "flex", justifyContent: "center", padding: 0 }}>
       <div style={{ width: "100%", maxWidth: 380, boxSizing: "border-box", background: "#0d2c64", borderRadius: 24, padding: 20, color: "#FFFFFF" }}>
         <button onClick={onBack} style={{ marginBottom: 16, background: "#3B4F73", border: "none", borderRadius: 6, padding: "5px 10px", minHeight: 44, color: "#FFFFFF", cursor: "pointer" }}>
           ← Back
         </button>
-        <h1 style={{ fontSize: 28, textAlign: "center", marginBottom: 16, color: "#FFFFFF", fontWeight: 800, fontFamily: "'Playfair Display', serif", WebkitTextStroke: "0.5px currentColor", textDecoration: "underline" }}>List Your Space</h1>
+        <h1 style={{ fontSize: 28, textAlign: "center", marginBottom: 16, color: "#FFFFFF", fontWeight: 800, fontFamily: "'Playfair Display', serif", WebkitTextStroke: "0.5px currentColor", textDecoration: "underline" }}>{kind === "lot" ? "List A Live Spot Or Lot" : "List Your Space"}</h1>
 
         <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          <label style={{ fontSize: 13, fontWeight: 700, color: "#B7C4DC" }}>
-            Photos (up to 5)
+          {kind === "space" && (
+          <label style={{ fontSize: 13, fontWeight: 700, color: "#FFFFFF" }}>
+            Photos (Up To 5)
             {previews.length > 0 ? (
               <div style={{ display: "flex", gap: 6, marginTop: 6, flexWrap: "wrap", justifyContent: "center" }}>
                 {previews.map((p, i) => (
@@ -146,14 +180,15 @@ export default function AddSpace({ onBack, onSaved }) {
               </div>
             ) : (
               <div style={{ ...inputStyle, height: 110, display: "flex", alignItems: "center", justifyContent: "center", color: "#000000" }}>
-                No photos selected
+                No Photos Selected
               </div>
             )}
             <input type="file" accept="image/*" multiple onChange={handlePhotoChange} style={{ marginTop: 8 }} />
-            <div style={{ fontSize: 11, fontWeight: 700, color: "#B7C4DC", marginTop: 4 }}>On a phone you can tap here and take a picture with your camera.</div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: "#FFFFFF", marginTop: 4 }}>On a phone you can tap here and take a picture with your camera.</div>
           </label>
+          )}
 
-          <label style={{ fontSize: 13, fontWeight: 700, color: "#B7C4DC" }}>
+          <label style={{ fontSize: 13, fontWeight: 700, color: "#FFFFFF" }}>
             Address
             <div style={{ display: "flex", gap: 6, marginTop: 4 }}>
               <AddressInput
@@ -177,9 +212,9 @@ export default function AddSpace({ onBack, onSaved }) {
               type="button"
               onClick={handleUseLocation}
               disabled={locating}
-              style={{ background: "none", border: "none", color: "#B7C4DC", textDecoration: "underline", cursor: "pointer", padding: 0, marginTop: 8, fontSize: 13 }}
+              style={{ background: "none", border: "none", color: "#FFFFFF", textDecoration: "underline", cursor: "pointer", padding: 0, marginTop: 8, fontSize: 13 }}
             >
-              or use my current location
+              Or Use My Current Location
             </button>
             {location && (
               <div style={{ color: "#86EFAC", marginTop: 6, fontSize: 12 }}>📍 Location set: {foundAddress}</div>
@@ -192,47 +227,68 @@ export default function AddSpace({ onBack, onSaved }) {
               onClick={() => setPinOpen(true)}
               style={{ display: "block", width: "100%", minHeight: 44, border: "none", borderRadius: 10, background: "#1E8E3E", color: "#FFFFFF", fontWeight: 700, fontSize: 14, cursor: "pointer" }}
             >
-              {foundAddress === "Dropped pin" ? "Move The Pin" : "Drop A Pin On The Map"}
+              {foundAddress === "Dropped Pin" ? "Move The Pin" : "Drop A Pin On The Map"}
             </button>
-            <div style={{ color: "#FFFFFF", fontSize: 12, textAlign: "center", marginTop: 6 }}>Great for big parks, venues and shows</div>
+            <div style={{ color: "#FFFFFF", fontSize: 12, textAlign: "center", marginTop: 6 }}>{kind === "lot" ? "Put the pin on the entrance" : "Great for big parks, venues and shows"}</div>
           </div>
           {pinOpen && (
             <PinPicker
               start={location}
               onCancel={() => setPinOpen(false)}
-              onConfirm={(p) => { setLocation(p); setFoundAddress("Dropped pin"); setAddress(""); setPinOpen(false); }}
+              onConfirm={(p) => { setLocation(p); setFoundAddress("Dropped Pin"); setAddress(""); setPinOpen(false); }}
             />
           )}
 
-          <label style={{ fontSize: 13, fontWeight: 700, color: "#B7C4DC" }}>
-            Space name
-            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Driveway on Oak St" required style={inputStyle} />
+          <label style={{ fontSize: 13, fontWeight: 700, color: "#FFFFFF" }}>
+            {kind === "lot" ? "Spot Or Lot Name" : "Space Name"}
+            <input value={name} onChange={(e) => setName(e.target.value)} placeholder={kind === "lot" ? "Jones Beach Field 6" : "Driveway on Oak St"} required style={inputStyle} />
           </label>
 
-          <label style={{ fontSize: 13, fontWeight: 700, color: "#B7C4DC" }}>
-            Price per hour ($)
+          <label style={{ fontSize: 13, fontWeight: 700, color: "#FFFFFF" }}>
+            Price Per Hour ($)
             <input type="number" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="6" required style={inputStyle} />
           </label>
 
-          <label style={{ fontSize: 13, fontWeight: 700, color: "#B7C4DC" }}>
-            Price per day for long-term stays ($) — optional
+          {kind === "lot" && (
+            <label style={{ fontSize: 13, fontWeight: 700, color: "#FFFFFF" }}>
+              Total Spots
+              <input type="number" min="1" value={totalSpots} onChange={(e) => setTotalSpots(e.target.value)} placeholder="450" required style={inputStyle} />
+            </label>
+          )}
+
+          {kind === "space" && (
+          <label style={{ fontSize: 13, fontWeight: 700, color: "#FFFFFF" }}>
+            Price Per Day For Long-Term Stays ($) — Optional
             <input type="number" value={dailyPrice} onChange={(e) => setDailyPrice(e.target.value)} placeholder="20" style={inputStyle} />
           </label>
+          )}
 
-          <label style={{ fontSize: 13, fontWeight: 700, color: "#B7C4DC" }}>
-            Available hours
-            <input value={hours} onChange={(e) => setHours(e.target.value)} placeholder="5 PM – 11 PM" required style={inputStyle} />
-          </label>
+          <div style={{ fontSize: 13, fontWeight: 700, color: "#FFFFFF" }}>
+            Available Hours
+            <HoursPicker value={hours} onChange={setHours} />
+          </div>
 
-          <label style={{ fontSize: 13, fontWeight: 700, color: "#B7C4DC" }}>
-            Width (feet)
+          {kind === "space" && (
+          <>
+          <label style={{ fontSize: 13, fontWeight: 700, color: "#FFFFFF" }}>
+            Width (Feet)
             <input type="number" step="0.1" value={width} onChange={(e) => setWidth(e.target.value)} placeholder="9.0" required style={inputStyle} />
           </label>
 
-          <label style={{ fontSize: 13, fontWeight: 700, color: "#B7C4DC" }}>
-            Length (feet)
+          <label style={{ fontSize: 13, fontWeight: 700, color: "#FFFFFF" }}>
+            Length (Feet)
             <input type="number" step="0.1" value={length} onChange={(e) => setLength(e.target.value)} placeholder="20.0" required style={inputStyle} />
           </label>
+          </>
+          )}
+
+          {kind === "lot" && (
+            <div style={{ fontSize: 13, fontWeight: 700, color: "#FFFFFF" }}>
+              How Will Open Spots Update?
+              <div style={{ background: "#FFD60A", color: "#000000", borderRadius: 10, minHeight: 44, display: "flex", alignItems: "center", padding: "0 12px", fontSize: 14, fontWeight: 800, marginTop: 6 }}>✋ I'll Update It Myself</div>
+              <div style={{ background: "#FFFFFF", color: "#000000", borderRadius: 10, minHeight: 44, display: "flex", alignItems: "center", padding: "0 12px", fontSize: 14, fontWeight: 800, marginTop: 6, opacity: 0.75 }}>📷 Camera Counts For Me (Coming Soon)</div>
+            </div>
+          )}
 
           {error && <div style={{ color: "#FCA5A5", fontSize: 13 }}>{error}</div>}
 
@@ -241,7 +297,7 @@ export default function AddSpace({ onBack, onSaved }) {
             disabled={saving}
             style={{ background: "#3B6FE0", color: "#FFFFFF", border: "none", padding: 12, borderRadius: 8, fontWeight: 700, cursor: "pointer", marginTop: 8 }}
           >
-            {saving ? "Saving..." : "List This Space"}
+            {saving ? "Saving..." : kind === "lot" ? "List It Live" : "List This Space"}
           </button>
         </form>
       </div>

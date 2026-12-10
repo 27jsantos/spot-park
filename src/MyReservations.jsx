@@ -4,7 +4,10 @@ import { Elements, PaymentElement, useStripe, useElements } from "@stripe/react-
 import { supabase } from "./supabaseClient";
 import { stripePromise } from "./stripeClient";
 import MessageThread from "./MessageThread";
+import { PhotoHeader, DatesRow, spacePhotos, PastRow, pastLine } from "./ResCard";
 import ChatInbox from "./ChatInbox";
+import NewMessagesBar from "./NewMessagesBar";
+import { useNames } from "./names";
 import DashSwitch from "./DashSwitch";
 
 function PayForm({ reservation, onPaid }) {
@@ -51,10 +54,39 @@ function PayForm({ reservation, onPaid }) {
   );
 }
 
+const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+function localDate(ymd) {
+  const [y, m, d] = String(ymd || "").split("-").map(Number);
+  return y && m && d ? new Date(y, m - 1, d) : null;
+}
+function resDate(r) {
+  if (r.booking_type === "long_term" && r.start_date) return localDate(r.start_date);
+  if (r.start_time) return new Date(r.start_time);
+  return r.created_at ? new Date(r.created_at) : null;
+}
+const shortDay = (d) => (d ? d.toLocaleDateString([], { month: "short", day: "numeric" }) : "");
+function resWhen(r) {
+  if (r.booking_type === "long_term" && r.start_date) return `${shortDay(localDate(r.start_date))} → ${shortDay(localDate(r.end_date))}`;
+  if (r.start_time) {
+    const d = new Date(r.start_time);
+    return `${shortDay(d)}, ${d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}${r.hours ? ` · ${r.hours} hr${Number(r.hours) === 1 ? "" : "s"}` : ""}`;
+  }
+  return "";
+}
+
+// Host name for a booking: saved name, or the part of their email before the @, or a friendly fallback.
+function hostOf(r, names) {
+  if (r && names && names[r.owner_id]) return names[r.owner_id];
+  const e = r && r.owner_email ? String(r.owner_email).split("@")[0].replace(/[._-]+/g, " ").trim() : "";
+  return e ? e.replace(/\b\w/g, (c) => c.toUpperCase()) : "Park Aura Host";
+}
+
 export default function MyReservations({ onBack, onSwitch }) {
   const [reservations, setReservations] = useState([]);
   const [myReviews, setMyReviews] = useState({});
   const [loading, setLoading] = useState(true);
+  const [showPast, setShowPast] = useState(false);
+  const hostNames = useNames(reservations.map((x) => x.owner_id));
   const [ratingId, setRatingId] = useState(null);
   const [stars, setStars] = useState(5);
   const [comment, setComment] = useState("");
@@ -187,18 +219,16 @@ export default function MyReservations({ onBack, onSwitch }) {
     confirmed: { text: "Approved — Not Paid Yet", color: "#B45309" },
     declined: { text: "Declined By Host", color: "#D92D20" },
     paid: { text: "Paid", color: "#1E8E3E" },
-    cancelled: { text: "Cancelled", color: "#5B6475" },
+    cancelled: { text: "Cancelled", color: "#D92D20" },
   };
 
   return (
-    <div style={{ minHeight: "100vh", background: "#385780", fontFamily: "-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif", display: "flex", justifyContent: "center", padding: 13 }}>
+    <div style={{ minHeight: "100vh", background: "#0d2c64", fontFamily: "-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif", display: "flex", justifyContent: "center", padding: 0 }}>
       <div style={{ width: "100%", maxWidth: 380, boxSizing: "border-box", background: "#0d2c64", borderRadius: 24, padding: 20, color: "#FFFFFF" }}>
         <button onClick={onBack} style={{ marginBottom: 16, background: "#3B4F73", border: "none", borderRadius: 6, padding: "5px 10px", minHeight: 44, color: "#FFFFFF", cursor: "pointer" }}>
           ← Back
         </button>
-        <h1 style={{ textAlign: "center", fontSize: 28, marginBottom: 16, color: "#FFFFFF", fontWeight: 800, fontFamily: "'Playfair Display', serif", WebkitTextStroke: "0.5px currentColor", textDecoration: "underline" }}>My Dashboard</h1>
-        <DashSwitch active="customer" onSwitch={onSwitch} />
-        <h2 style={{ textAlign: "center", color: "#FFFFFF", fontSize: 22, fontFamily: "'Playfair Display', serif", WebkitTextStroke: "0.5px currentColor", fontWeight: 700, textDecoration: "underline", margin: "0 0 10px" }}>My Reservations</h2>
+        <h1 style={{ textAlign: "center", fontSize: 28, marginBottom: 16, color: "#FFFFFF", fontWeight: 800, fontFamily: "'Playfair Display', serif", WebkitTextStroke: "0.5px currentColor", textDecoration: "underline" }}>My Reservations</h1>
 
         {!loading && reservations.length === 0 && (
           <div style={{ color: "#FFFFFF", fontSize: 14, textAlign: "center", margin: "14px 0 24px" }}>
@@ -206,53 +236,104 @@ export default function MyReservations({ onBack, onSwitch }) {
           </div>
         )}
 
-        <ChatInbox role="driver" />
+        {!loading && (() => {
+          const owe = reservations.filter((x) => x.status === "confirmed" && !x.payment_intent_id).length;
+          const upCount = reservations.filter((x) => !(x.status === "cancelled" || x.status === "declined" || bookingEnded(x))).length;
+          return (
+            <>
+              {owe > 0 && <div style={{ background: "#FFD60A", color: "#000000", borderRadius: 20, minHeight: 44, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 15, fontWeight: 800, marginBottom: 12 }}>{owe} {owe === 1 ? "Booking Needs" : "Bookings Need"} Payment</div>}
+              {upCount > 0 && <div style={{ color: "#FFD60A", fontWeight: 800, fontSize: 13, letterSpacing: 1, marginBottom: 8 }}>UPCOMING</div>}
+            </>
+          );
+        })()}
 
-        {loading && <div style={{ color: "#B7C4DC", textAlign: "center" }}>Loading...</div>}
+        {loading && <div style={{ color: "#FFFFFF", textAlign: "center" }}>Loading...</div>}
 
-        {!loading && reservations.map((r) => {
+        {!loading && (() => {
+          const isPast = (x) => x.status === "cancelled" || x.status === "declined" || bookingEnded(x);
+          const up = reservations.filter((x) => !isPast(x));
+          return showPast ? [...up, ...reservations.filter(isPast)] : up;
+        })().map((r) => {
           const myReview = r.space_id ? myReviews[r.space_id] : null;
           const statusInfo = r.status ? STATUS_LABEL[r.status] : null;
-
-          return (
-            <div key={r.id} style={{ background: "#FFFFFF", borderRadius: 12, padding: 14, marginBottom: 10 }}>
-              <div style={{ textAlign: "center" }}>
-                {(() => {
-                  const sp = spaceMap[r.space_id];
-                  const src = sp && ((sp.photo_urls && sp.photo_urls[0]) || sp.photo_url);
-                  return (
-                    <div style={{ width: "100%", aspectRatio: "4 / 3", borderRadius: 8, background: "#C9D6EE", overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 8, fontSize: 12, fontWeight: 700, color: "#1E2233" }}>
-                      {src ? <img src={src} alt={"Photo of " + r.space_name} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} /> : "No photo"}
-                    </div>
-                  );
-                })()}
-                <div style={{ fontSize: 18, fontWeight: 700, color: "#1E2233", textDecoration: "underline" }}>{r.space_name}</div>
-                {statusInfo && (
-                  <div style={{ display: "block", width: "fit-content", margin: "6px auto 0", fontSize: 13, color: "#FFFFFF", background: statusInfo.color, fontWeight: 700, padding: "4px 12px", borderRadius: 12 }}>
-                    {statusInfo.text}
+          if (r.status === "cancelled" || r.status === "declined" || bookingEnded(r)) {
+            return (
+              <PastRow key={r.id} photo={spacePhotos(spaceMap[r.space_id])[0]} title={r.space_name} sub={"Host: " + hostOf(r, hostNames)} underline="title" r={r} price={r.price} info={r.status === "paid" || !r.status ? { text: "Paid", color: "#1E8E3E" } : statusInfo}>
+              {r.space_id && (r.status === "paid" || !r.status) && bookingEnded(r) && (
+                myReview ? (
+                  <div style={{ marginTop: 10, paddingTop: 10, borderTop: "1px solid #EEE", fontSize: 12, color: "#000000" }}>
+                    You rated this {"⭐".repeat(myReview.rating)}
+                    {myReview.comment && <div style={{ marginTop: 2 }}>"{myReview.comment}"</div>}
                   </div>
-                )}
-                {(() => {
-                  const ls = bookingLines(r, spaceMap[r.space_id]);
-                  return (
-                    <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 8, margin: "8px 0" }}>
-                      {ls.map((l, li) => (
-                        <span key={li} style={{ background: "#D9DCE3", borderRadius: 16, padding: "6px 14px", fontSize: 13, color: "#000000", fontWeight: 600 }}>{l.value}</span>
+                ) : ratingId === r.id ? (
+                  <div style={{ marginTop: 10, paddingTop: 10, borderTop: "1px solid #EEE" }}>
+                    <div style={{ display: "flex", justifyContent: "center", gap: 4, marginBottom: 8 }}>
+                      {[1, 2, 3, 4, 5].map((n) => (
+                        <span
+                          key={n}
+                          onClick={() => setStars(n)}
+                          style={{ cursor: "pointer", fontSize: 20, color: n <= stars ? "#F5B301" : "#DDD" }}
+                        >
+                          ★
+                        </span>
                       ))}
                     </div>
-                  );
-                })()}
-              </div>
-
-              {r.status === "confirmed" && payingId !== r.id && (
-                <button
-                  onClick={() => startPayment(r)}
-                  disabled={loadingPayment}
-                  style={{ width: "100%", marginTop: 10, background: "#3B6FE0", color: "#FFFFFF", border: "none", padding: 10, borderRadius: 8, fontWeight: 700, fontSize: 13, cursor: "pointer" }}
-                >
-                  {loadingPayment ? "Loading..." : `Pay $${r.price} Now`}
-                </button>
+                    <textarea
+                      value={comment}
+                      onChange={(e) => setComment(e.target.value)}
+                      placeholder="Optional comment..."
+                      style={{ textAlign: "center", width: "100%", padding: 8, border: "1px solid #DDD", borderRadius: 6, fontSize: 12, resize: "none", minHeight: 50 }}
+                    />
+                    <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+                      <button
+                        onClick={() => submitRating(r)}
+                        disabled={saving}
+                        style={{ flex: 1, background: "#3B6FE0", color: "#FFFFFF", border: "none", padding: 8, minHeight: 44, borderRadius: 20, fontSize: 13, fontWeight: 700, cursor: "pointer" }}
+                      >
+                        {saving ? "Saving..." : "Submit Rating"}
+                      </button>
+                      <button
+                        onClick={() => setRatingId(null)}
+                        style={{ flex: 1, background: "#FFFFFF", color: "#B3261E", border: "2px solid #D92D20", padding: 8, minHeight: 44, borderRadius: 20, fontSize: 13, fontWeight: 700, cursor: "pointer" }}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    onClick={() => startRating(r)}
+                    style={{ display: "block", width: "100%", marginTop: 10, background: "#D1D5DB", color: "#000000", border: "none", minHeight: 44, borderRadius: 10, fontSize: 14, fontWeight: 800, cursor: "pointer" }}
+                  >
+                    ⭐ Rate This Space
+                  </button>
+                )
               )}
+              </PastRow>
+            );
+          }
+
+          return (
+            <div key={r.id} style={{ background: "#FFFFFF", borderRadius: 12, marginBottom: 12, color: "#000000", overflow: "hidden" }}>
+              <PhotoHeader urls={spacePhotos(spaceMap[r.space_id])} info={statusInfo} label={r.space_name} />
+              <div style={{ padding: 14 }}>
+              <div style={{ textAlign: "center", fontSize: 16, fontWeight: 800, textDecoration: "underline" }}>{r.space_name}</div>
+              <div style={{ textAlign: "center", fontSize: 13, fontWeight: 700, marginTop: 4 }}>Host: {hostOf(r, hostNames)}</div>
+              <DatesRow r={r} />
+              <div style={{ display: "flex", gap: 8 }}>
+                {r.status === "confirmed" && payingId !== r.id && (
+                  <button
+                    onClick={() => startPayment(r)}
+                    disabled={loadingPayment}
+                    style={{ flex: 1, background: "#3B6FE0", color: "#FFFFFF", border: "none", padding: 10, minHeight: 44, borderRadius: 10, fontWeight: 800, fontSize: 15, cursor: "pointer" }}
+                  >
+                    {loadingPayment ? "Loading..." : "Pay Now"}
+                  </button>
+                )}
+                {r.owner_id && r.space_id && (
+                  <MessageThread button spaceId={r.space_id} driverId={r.user_id} recipientId={r.owner_id} recipientEmail={r.owner_email} />
+                )}
+              </div>
 
               {payingId === r.id && clientSecret && (
                 <Elements stripe={stripePromise} options={{ clientSecret }}>
@@ -260,25 +341,21 @@ export default function MyReservations({ onBack, onSwitch }) {
                 </Elements>
               )}
 
-              {r.owner_id && r.space_id && (
-                <MessageThread spaceId={r.space_id} driverId={r.user_id} recipientId={r.owner_id} recipientEmail={r.owner_email} />
-              )}
-
-              <div style={{ textAlign: "center", marginTop: 8 }}>
+              <div style={{ textAlign: "center" }}>
               {r.status === "paid" && (
                 <button
                   onClick={() => handleRefund(r)}
-                  style={{ background: "#FFFFFF", color: "#B3261E", border: "2px solid #D92D20", padding: "8px 16px", borderRadius: 20, fontSize: 13, fontWeight: 700, cursor: "pointer", minHeight: 44 }}
+                  style={{ background: "transparent", color: "#B91C1C", border: "none", padding: "0 2px", minHeight: 44, fontSize: 13, fontWeight: 800, textDecoration: "underline", cursor: "pointer" }}
                 >
-                  Cancel and Refund
+                  Cancel And Refund
                 </button>
               )}
-              {r.status !== "paid" && r.status !== "cancelled" && (
+              {r.status !== "paid" && r.status !== "cancelled" && r.status !== "declined" && (
                 <button
                   onClick={() => handleCancel(r.id)}
-                  style={{ background: "#FFFFFF", color: "#B3261E", border: "2px solid #D92D20", fontWeight: 700, padding: "6px 16px", minHeight: 44, borderRadius: 20, fontSize: 13, cursor: "pointer" }}
+                  style={{ background: "transparent", color: "#B91C1C", border: "none", padding: "0 2px", minHeight: 44, fontSize: 13, fontWeight: 800, textDecoration: "underline", cursor: "pointer" }}
                 >
-                  Cancel
+                  Cancel Booking
                 </button>
               )}
               </div>
@@ -316,13 +393,13 @@ export default function MyReservations({ onBack, onSwitch }) {
                       <button
                         onClick={() => submitRating(r)}
                         disabled={saving}
-                        style={{ flex: 1, background: "#3B6FE0", color: "#FFFFFF", border: "none", padding: 8, borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: "pointer" }}
+                        style={{ flex: 1, background: "#3B6FE0", color: "#FFFFFF", border: "none", padding: 8, minHeight: 44, borderRadius: 20, fontSize: 13, fontWeight: 700, cursor: "pointer" }}
                       >
                         {saving ? "Saving..." : "Submit Rating"}
                       </button>
                       <button
                         onClick={() => setRatingId(null)}
-                        style={{ flex: 1, background: "#E5E7EB", color: "#1E2233", border: "none", padding: 8, borderRadius: 6, fontSize: 12, cursor: "pointer" }}
+                        style={{ flex: 1, background: "#FFFFFF", color: "#B3261E", border: "2px solid #D92D20", padding: 8, minHeight: 44, borderRadius: 20, fontSize: 13, fontWeight: 700, cursor: "pointer" }}
                       >
                         Cancel
                       </button>
@@ -333,13 +410,25 @@ export default function MyReservations({ onBack, onSwitch }) {
                     onClick={() => startRating(r)}
                     style={{ marginTop: 10, background: "#E8ECFB", color: "#2A4FA0", border: "none", padding: "6px 12px", minHeight: 44, borderRadius: 6, fontSize: 12, cursor: "pointer" }}
                   >
-                    Rate this space
+                    Rate This Space
                   </button>
                 )
               )}
+              </div>
             </div>
           );
         })}
+
+        {!loading && (() => {
+          const pastCount = reservations.filter((x) => x.status === "cancelled" || x.status === "declined" || bookingEnded(x)).length;
+          return pastCount > 0 && (
+            <button type="button" onClick={() => setShowPast(!showPast)} style={{ display: "block", width: "100%", background: "#FFFFFF", border: "none", borderRadius: 22, minHeight: 44, fontSize: 15, fontWeight: 800, color: "#000000", cursor: "pointer", margin: "4px 0 12px" }}>
+              {showPast ? "Hide Past Bookings ▴" : `Show Past Bookings (${pastCount}) ▾`}
+            </button>
+          );
+        })()}
+
+        <ChatInbox role="driver" questionsOnly />
       </div>
     </div>
   );

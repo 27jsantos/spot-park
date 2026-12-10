@@ -49,7 +49,7 @@ export default function PayoutsCard() {
             onClick={startSetup}
             style={{ background: "#3B6FE0", color: "#FFFFFF", border: "none", padding: "10px 14px", borderRadius: 8, fontWeight: 700, cursor: "pointer", width: "100%" }}
           >
-            {status === "pending" ? "Finish payout setup" : "Set up payouts"}
+            {status === "pending" ? "Finish Payout Setup" : "Set Up Payouts"}
           </button>
           {error && <div style={{ color: "#a33030", fontSize: 12, marginTop: 6 }}>{error}</div>}
         </div>
