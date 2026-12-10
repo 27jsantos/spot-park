@@ -201,6 +201,7 @@ function LongTermRequest({ space, onSubmitted }) {
         <div style={{ flex: 1 }}>
           <label style={{ fontSize: 14, fontWeight: 700, color: "#000000" }}>Start Date</label>
           <DatePicker
+            withPortal
             selected={startDate}
             onChange={setStartDate}
             selectsStart
@@ -214,6 +215,7 @@ function LongTermRequest({ space, onSubmitted }) {
         <div style={{ flex: 1 }}>
           <label style={{ fontSize: 14, fontWeight: 700, color: "#000000" }}>End Date</label>
           <DatePicker
+            withPortal
             selected={endDate}
             onChange={setEndDate}
             selectsEnd
@@ -439,6 +441,7 @@ export default function SpaceDetail({ space, vehicle, onBack, ratingInfo, prefil
                   <div style={{ flex: 2 }}>
                     <label style={{ fontSize: 14, fontWeight: 700, color: "#000000" }}>Start Time</label>
                     <DatePicker
+                      withPortal
                       selected={startTime}
                       onChange={setStartTime}
                       showTimeSelect

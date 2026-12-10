@@ -24,6 +24,13 @@ export default function MessageBanner() {
     return () => { alive = false; clearInterval(t); off(); };
   }, []);
 
+  const showing = info.count > 0 && !chat && !hidden;
+  useEffect(() => {
+    // Push the page down while the bar is showing so it never covers a button.
+    document.body.style.paddingTop = showing ? "56px" : "0px";
+    return () => { document.body.style.paddingTop = "0px"; };
+  }, [showing]);
+
   const iAmHost = chat && chat.driver_id !== info.me;
   return (
     <>
