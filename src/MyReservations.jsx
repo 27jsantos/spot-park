@@ -235,7 +235,7 @@ export default function MyReservations({ onBack, onSwitch, onBookAgain }) {
         <button onClick={onBack} style={{ marginBottom: 16, background: "#3B4F73", border: "none", borderRadius: 6, padding: "5px 10px", minHeight: 44, color: "#FFFFFF", cursor: "pointer" }}>
           ← Back
         </button>
-        <h1 style={{ textAlign: "center", fontSize: 28, marginBottom: 16, color: "#FFFFFF", fontWeight: 800, fontFamily: "'Playfair Display', serif", WebkitTextStroke: "0.5px currentColor", textDecoration: "underline" }}>My Reservations</h1>
+        <h1 style={{ margin: "14px 0 14px", textAlign: "center", fontSize: 28, color: "#FFFFFF", fontWeight: 800, fontFamily: "'Playfair Display', serif", WebkitTextStroke: "0.5px currentColor", textDecoration: "underline" }}>My Reservations</h1>
 
         {!loading && reservations.length === 0 && (
           <div style={{ color: "#FFFFFF", fontSize: 14, textAlign: "center", margin: "14px 0 24px" }}>

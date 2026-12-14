@@ -43,7 +43,7 @@ export default function LotSetup({ lot, onClose }) {
   return (
     <div style={page}>
       <div style={col}>
-        <div style={{ marginBottom: 6 }}>
+        <div style={{ marginBottom: 14 }}>
           <button type="button" style={backBtn} onClick={() => (step === 1 ? onClose(null) : setStep(step - 1))}>← Back</button>
         </div>
         <h1 style={titleSt}>Lot Setup</h1>

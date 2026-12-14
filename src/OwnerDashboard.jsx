@@ -93,10 +93,10 @@ export default function OwnerDashboard({ lots, onBack }) {
     <div style={{ minHeight: "100vh", background: NAVY, fontFamily: "-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif", color: "#FFFFFF", boxSizing: "border-box", padding: "16px 20px 40px" }}>
       <div style={{ maxWidth: 1100, margin: "0 auto" }}>
         <button type="button" onClick={onBack} style={{ background: "#3B4F73", border: "none", borderRadius: 6, padding: "5px 14px", minHeight: 44, color: "#FFFFFF", cursor: "pointer", fontSize: 13 }}>← Back</button>
-        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12, margin: "10px 0 16px" }}>
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 14, margin: "14px 0 14px" }}>
           <div>
             <h1 style={{ margin: 0, fontSize: 30, fontWeight: 700, fontStyle: "italic", fontFamily: "'Playfair Display', serif", textDecoration: "underline" }}>Owner Dashboard</h1>
-            <div style={{ color: GOLD, fontSize: 15, fontWeight: 700, marginTop: 4 }}>
+            <div style={{ color: GOLD, fontSize: 15, fontWeight: 700, marginTop: 6 }}>
               {sel === "all" ? "All My Lots • Today" : "Today • " + (cur ? updatedText(cur.updated) : "Loading...")}
             </div>
           </div>
@@ -113,14 +113,14 @@ export default function OwnerDashboard({ lots, onBack }) {
           <div style={{ fontSize: 16, fontWeight: 800, textAlign: "center", marginTop: 30 }}>Loading...</div>
         ) : (
           <>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginBottom: 12 }}>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 14, marginBottom: 14 }}>
               <Stat label={sel === "all" ? "Total Cars In" : "Cars In Today"} value={cur.carsIn.toLocaleString()} color={GREEN} />
               <Stat label="Busiest Time" value={hourText(cur.busiest)} />
               <Stat label="Avg Stay" value={stayText(cur.stay)} />
               <Stat label="Open Spots Now" value={String(cur.open)} color={GREEN} />
               <Stat label="Full Right Now" value={cur.full == null ? "—" : cur.full + "%"} color={GOLD} />
             </div>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 14 }}>
               <HourChart hours={cur.hours} />
               {many && <LotsTable lots={lots} data={data} sel={sel} onPick={setSel} compact={sel !== "all"} />}
             </div>

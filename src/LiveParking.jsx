@@ -159,13 +159,13 @@ export default function LiveParking({ onBack, onListLot, isAdmin }) {
   return (
     <div style={{ minHeight: "100vh", background: "#0d2c64", fontFamily: "-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif", display: "flex", justifyContent: "center", padding: 0, boxSizing: "border-box" }}>
       <div style={{ width: "100%", maxWidth: 380, boxSizing: "border-box", background: "#0d2c64", borderRadius: 24, overflow: "hidden", padding: 14, display: "flex", flexDirection: "column", height: "calc(100vh - 26px)", minHeight: 620 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
           <button onClick={onBack} style={{ background: "#3B4F73", border: "none", borderRadius: 6, padding: "5px 14px", minHeight: 44, color: "#FFFFFF", cursor: "pointer", fontSize: 13 }}>← Back</button>
           <span style={{ display: "inline-flex", alignItems: "center", gap: 6, background: "#DDF5E5", color: "#0E6B2E", fontWeight: 800, fontSize: 12, borderRadius: 20, padding: "5px 10px" }}>
             <span style={{ width: 8, height: 8, borderRadius: 4, background: GREEN, display: "block" }} />Live
           </span>
         </div>
-        <h1 style={{ margin: "0 0 10px", color: "#FFFFFF", fontSize: 28, fontWeight: 700, fontStyle: "italic", fontFamily: "'Playfair Display', serif", textDecoration: "underline", textAlign: "center" }}>Live Parking Spots</h1>
+        <h1 style={{ margin: "0 0 14px", color: "#FFFFFF", fontSize: 28, fontWeight: 700, fontStyle: "italic", fontFamily: "'Playfair Display', serif", textDecoration: "underline", textAlign: "center" }}>Live Parking Spots</h1>
         {onListLot && (
           <button type="button" onClick={onListLot} style={{ background: "#16A34A", color: "#FFFFFF", border: "none", borderRadius: 10, minHeight: 44, fontSize: 15, fontWeight: 800, cursor: "pointer", marginBottom: 10 }}>+ List A Live Spot Or Lot</button>
         )}

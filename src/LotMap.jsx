@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { defaultLayout, fixLayout, blocks, spotId, rowName, allSpots, cameraForRow, demoTaken, tickTaken, closestOpen } from "./lotLayout";
-import { fetchLive, agoText } from "./liveLot";
+import { fetchLiveCams, agoText, diagramRows, placeRow, nearestOpen } from "./liveLot";
 
 // Live Lot View (option 7): the lot drawn from above. Cars show where spots are taken,
 // green "P" boxes show open spots. When a Lot Box camera is sending, it shows the real camera view instead.
@@ -23,8 +23,8 @@ export function saveLayout(lot, layout) {
 export const page = { minHeight: "100vh", background: NAVY, fontFamily: "-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif", display: "flex", justifyContent: "center", boxSizing: "border-box" };
 export const col = { width: "100%", maxWidth: 380, boxSizing: "border-box", padding: 14, color: "#FFFFFF" };
 export const backBtn = { background: "#3B4F73", border: "none", borderRadius: 6, padding: "5px 14px", minHeight: 44, color: "#FFFFFF", cursor: "pointer", fontSize: 13 };
-export const titleSt = { margin: "4px 0 2px", color: "#FFFFFF", fontSize: 28, fontWeight: 700, fontStyle: "italic", fontFamily: "'Playfair Display', serif", textDecoration: "underline", textAlign: "center" };
-export const subSt = { color: GOLD, fontSize: 15, fontWeight: 700, textAlign: "center", marginBottom: 10 };
+export const titleSt = { margin: 0, color: "#FFFFFF", fontSize: 28, fontWeight: 700, fontStyle: "italic", fontFamily: "'Playfair Display', serif", textDecoration: "underline", textAlign: "center" };
+export const subSt = { color: GOLD, fontSize: 15, fontWeight: 700, textAlign: "center", marginTop: 6, marginBottom: 14 };
 export const bigBtn = (bg) => ({ display: "flex", alignItems: "center", justifyContent: "center", width: "100%", minHeight: 50, borderRadius: 12, border: "none", background: bg, color: "#FFFFFF", fontSize: 17, fontWeight: 800, cursor: "pointer", marginBottom: 10, textDecoration: "none" });
 export const card = { background: "#FFFFFF", borderRadius: 14, padding: 12, textAlign: "center", marginBottom: 10, color: "#000000" };
 
@@ -75,62 +75,94 @@ export function LotGrid({ layout, mode, taken, target, selected, onTapSpot }) {
   );
 }
 
-// Option A: the real camera photo. Open spots glow green, cars get a red box,
+// The real camera photo. Open spots glow green, cars get a red box,
 // the picked spot glows gold. Click a green spot to pick it.
-function CameraView({ scan, pick, onPick }) {
+function CameraView({ cam, pick, onPick, small }) {
   const pct = (v, total) => (v / total) * 100 + "%";
   return (
-    <div style={{ position: "relative", width: "100%", borderRadius: 12, overflow: "hidden", lineHeight: 0, marginBottom: 6 }}>
-      <img src={scan.uri} alt="Pole camera photo" style={{ width: "100%", display: "block" }} />
-      {scan.preds.map((p, i) => {
-        const box = { position: "absolute", left: pct(p.x - p.w / 2, scan.width), top: pct(p.y - p.h / 2, scan.height), width: pct(p.w, scan.width), height: pct(p.h, scan.height), boxSizing: "border-box" };
-        if (!p.empty) return <div key={i} style={{ ...box, border: "2px solid #DC2626", pointerEvents: "none" }} />;
+    <div style={{ position: "relative", width: "100%", borderRadius: small ? 8 : 12, overflow: "hidden", lineHeight: 0, marginBottom: small ? 0 : 6 }}>
+      <img src={cam.uri} alt={cam.name + " camera photo"} style={{ width: "100%", display: "block" }} />
+      {cam.preds.map((p, i) => {
+        const box = { position: "absolute", left: pct(p.x - p.w / 2, cam.width), top: pct(p.y - p.h / 2, cam.height), width: pct(p.w, cam.width), height: pct(p.h, cam.height), boxSizing: "border-box" };
         const picked = i === pick;
+        if (!p.empty) return <div key={i} style={{ ...box, border: (small ? 1 : 2) + "px solid #DC2626", pointerEvents: "none" }} />;
+        const look = { border: (small ? 1 : 3) + "px solid " + (picked ? GOLD : "#22C55E"), background: picked ? "rgba(245,184,0,0.55)" : "rgba(34,197,94,0.45)" };
+        if (small || !onPick) return <div key={i} style={{ ...box, ...look, pointerEvents: "none" }} />;
         return (
           <div key={i} role="button" tabIndex={0} aria-label={"Open Spot " + (i + 1)} onClick={() => onPick(i)} onKeyDown={(e) => { if (e.key === "Enter") onPick(i); }}
-            style={{ ...box, minWidth: 24, minHeight: 24, cursor: "pointer", border: "3px solid " + (picked ? GOLD : "#22C55E"), background: picked ? "rgba(245,184,0,0.55)" : "rgba(34,197,94,0.45)" }} />
+            style={{ ...box, ...look, minWidth: 24, minHeight: 24, cursor: "pointer" }} />
         );
       })}
     </div>
   );
 }
-// The open spot closest to the bottom of the photo (closest to the camera / entrance).
-function nearestOpen(scan) {
-  let best = null;
-  scan.preds.forEach((p, i) => { if (p.empty && (best === null || p.y + p.h / 2 > scan.preds[best].y + scan.preds[best].h / 2)) best = i; });
-  return best;
+
+// Diagram built from the camera: same spots, back rows on top, front rows on the bottom.
+function CamDiagram({ cam, pick, onPick, small }) {
+  const rows = diagramRows(cam);
+  const rowH = small ? 14 : 36;
+  return (
+    <div style={{ background: "#4B5563", borderRadius: small ? 8 : 14, padding: small ? 6 : 10, boxSizing: "border-box", width: "100%" }}>
+      {rows.length === 0 && <div style={{ color: "#FFFFFF", textAlign: "center", fontWeight: 700, padding: 10 }}>No Spots Found Yet</div>}
+      {rows.map((items, r) => (
+        <div key={r} style={{ position: "relative", height: rowH, borderBottom: "1px solid rgba(255,255,255,0.3)", marginBottom: small ? 2 : 4 }}>
+          {placeRow(items, cam.width, 1000, 10).map((it) => {
+            const picked = it.i === pick;
+            const style = { position: "absolute", left: it.x / 10 + "%", top: small ? 1 : 3, width: it.w / 10 + "%", height: rowH - (small ? 4 : 9), borderRadius: small ? 2 : 4, border: "none", padding: 0,
+              background: picked ? GOLD : it.empty ? "#22C55E" : "#DC2626" };
+            if (!it.empty || small || !onPick) return <div key={it.i} style={{ ...style, pointerEvents: "none" }} />;
+            return <button key={it.i} type="button" aria-label={"Open Spot " + (it.i + 1)} onClick={() => onPick(it.i)} style={{ ...style, cursor: "pointer" }} />;
+          })}
+        </div>
+      ))}
+      {!small && <div style={{ color: "#E5E7EB", fontSize: 12, fontWeight: 700, textAlign: "center", marginTop: 4 }}>Back Of Lot ↑   Front Of Lot ↓</div>}
+    </div>
+  );
 }
 
 export default function LotMap({ lot, onBack, canEdit, onEdit }) {
   const [layout] = useState(() => loadLayout(lot));
   const [taken, setTaken] = useState(() => demoTaken(layout));
   const [target, setTarget] = useState(null);
-  const [scan, setScan] = useState(null); // live camera data from the Lot Box
+  const [cams, setCams] = useState([]); // live cameras from the Lot Box
+  const [tab, setTab] = useState(null); // "all" | camera key | "diagram"
   const [, setTick] = useState(0);
-  const [pick, setPick] = useState(null);
+  const [pick, setPick] = useState(null); // { cam: key, i: spot number }
+  const live = cams.length > 0;
 
   useEffect(() => {
-    if (scan) return; // demo cars stop moving once a real AI scan is showing
+    if (live) return; // demo cars stop moving once a real camera is showing
     const t = setInterval(() => setTaken((prev) => tickTaken(prev, layout, target)), 4000);
     return () => clearInterval(t);
-  }, [layout, target, scan]);
+  }, [layout, target, live]);
   useEffect(() => { window.scrollTo(0, 0); }, []);
   useEffect(() => {
     let alive = true;
-    const pull = async () => { const live = await fetchLive(lot.id); if (alive) { setScan(live); setTick((n) => n + 1); } };
+    const pull = async () => { const c = await fetchLiveCams(lot.id); if (alive) { setCams(c); setTick((n) => n + 1); } };
     pull();
     const t = setInterval(pull, 15000);
     return () => { alive = false; clearInterval(t); };
   }, [lot.id]);
 
+  const many = cams.length > 1;
+  const keys = cams.map((c) => c.key);
+  const curTab = tab === "diagram" || (tab === "all" && many) || keys.includes(tab) ? tab : many ? "all" : keys[0];
+  const curCam = cams.find((c) => c.key === curTab);
   const spots = allSpots(layout);
-  const open = scan ? scan.preds.filter((p) => p.empty).length : spots.filter((id) => !taken.has(id)).length;
-  const total = scan ? scan.preds.length : spots.length;
+  const open = live ? cams.reduce((s, c) => s + c.preds.filter((p) => p.empty).length, 0) : spots.filter((id) => !taken.has(id)).length;
+  const total = live ? cams.reduce((s, c) => s + c.preds.length, 0) : spots.length;
+  const pickIn = (cam) => (pick && pick.cam === cam.key ? pick.i : null);
+  const choose = (cam) => (i) => setPick({ cam: cam.key, i });
+  const pickedCam = pick && cams.find((c) => c.key === pick.cam);
+
   function takeMe() {
-    if (scan) {
-      const i = nearestOpen(scan);
-      if (i === null) { alert("No open spots right now. Try again in a minute."); return; }
-      setPick(i); return;
+    if (live) {
+      const order = curCam ? [curCam, ...cams.filter((c) => c !== curCam)] : cams;
+      for (const c of order) {
+        const i = nearestOpen(c);
+        if (i !== null) { setPick({ cam: c.key, i }); if (curTab === "all") setTab(c.key); return; }
+      }
+      alert("No open spots right now. Try again in a minute."); return;
     }
     const id = closestOpen(layout, taken);
     if (!id) { alert("No open spots right now. Try again in a minute."); return; }
@@ -138,28 +170,65 @@ export default function LotMap({ lot, onBack, canEdit, onEdit }) {
   }
   const dirUrl = lot.latitude && lot.longitude ? "https://www.google.com/maps/dir/?api=1&destination=" + lot.latitude + "," + lot.longitude : null;
   const leg = (c, t) => <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontWeight: 700, fontSize: 13 }}><span style={{ width: 16, height: 16, borderRadius: 4, background: c, display: "block" }} />{t}</span>;
-  const scanTime = scan ? agoText(scan.time) : "";
+  const newest = live ? new Date(Math.max(...cams.map((c) => c.time.getTime()))) : null;
+  const tabs = live ? [...(many ? [{ key: "all", name: "All" }] : []), ...cams.map((c) => ({ key: c.key, name: c.name })), { key: "diagram", name: "Diagram" }] : [];
+  const pill = (on) => ({ minHeight: 44, padding: "0 16px", borderRadius: 22, border: "none", background: on ? GOLD : "#33528C", color: on ? NAVY : "#FFFFFF", fontSize: 14, fontWeight: 800, cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0 });
 
   return (
     <div style={page}>
       <div style={col}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
           <button type="button" onClick={onBack} style={backBtn}>← Back</button>
           <span style={{ display: "inline-flex", alignItems: "center", gap: 6, background: "#DDF5E5", color: "#0E6B2E", fontWeight: 800, fontSize: 12, borderRadius: 20, padding: "5px 10px" }}>
-            <span style={{ width: 8, height: 8, borderRadius: 4, background: GREEN, display: "block" }} />{scan ? "Live Camera" : "Demo"}
+            <span style={{ width: 8, height: 8, borderRadius: 4, background: GREEN, display: "block" }} />{live ? "Live Camera" : "Demo"}
           </span>
         </div>
         <h1 style={titleSt}>Live Lot View</h1>
         <div style={subSt}>{lot.name}</div>
-        <div style={{ ...card, padding: "10px 0", marginBottom: 8 }}>
+        <div style={{ ...card, padding: "10px 0", marginBottom: 14 }}>
           <div style={{ color: GREEN, fontSize: 24, fontWeight: 900 }}>{open} Spots Open</div>
           <div style={{ fontSize: 13, fontWeight: 700 }}>Out Of {total}</div>
         </div>
-        {scan ? (
+        {live ? (
           <>
-            <div style={{ color: "#86EFAC", fontSize: 15, fontWeight: 800, textAlign: "center", marginBottom: 6 }}>Live Camera View</div>
-            <CameraView scan={scan} pick={pick} onPick={setPick} />
-            <div style={{ color: "#86EFAC", fontSize: 12, fontWeight: 700, textAlign: "center", marginBottom: 10 }}>Updated {scanTime}  •  Tap A Green Spot To Pick It</div>
+            <div style={{ display: "flex", gap: 6, overflowX: "auto", paddingBottom: 14 }}>
+              {tabs.map((t) => <button key={t.key} type="button" aria-pressed={t.key === curTab} onClick={() => setTab(t.key)} style={pill(t.key === curTab)}>{t.name}</button>)}
+            </div>
+            {curTab === "all" && (
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
+                {[...cams, { key: "diagram" }].map((c) => (
+                  <button key={c.key} type="button" aria-label={"Open " + (c.name || "Diagram")} onClick={() => setTab(c.key)}
+                    style={{ background: "none", border: "none", padding: 0, cursor: "pointer", textAlign: "left", color: "#FFFFFF" }}>
+                    {c.key === "diagram" ? (
+                      <div style={{ display: "grid", gap: 4 }}>{cams.slice(0, 2).map((x) => <CamDiagram key={x.key} cam={x} pick={pickIn(x)} small />)}</div>
+                    ) : (
+                      <div style={{ position: "relative" }}>
+                        <CameraView cam={c} pick={pickIn(c)} small />
+                        <span style={{ position: "absolute", top: 6, right: 6, background: "#FFFFFF", borderRadius: 11, padding: "3px 8px", color: GREEN, fontSize: 11, fontWeight: 900 }}>
+                          {c.preds.filter((p) => p.empty).length} Open
+                        </span>
+                      </div>
+                    )}
+                    <div style={{ fontSize: 13, fontWeight: 800, marginTop: 4 }}>{c.name || "Diagram"}</div>
+                  </button>
+                ))}
+              </div>
+            )}
+            {curCam && <CameraView cam={curCam} pick={pickIn(curCam)} onPick={choose(curCam)} />}
+            {curTab === "diagram" && (
+              <div style={{ display: "grid", gap: 14 }}>
+                <div style={{ color: "#86EFAC", fontSize: 12, fontWeight: 700, textAlign: "center" }}>Built From The Camera — Same Spots</div>
+                {cams.map((c) => (
+                  <div key={c.key}>
+                    {many && <div style={{ fontSize: 14, fontWeight: 800, marginBottom: 4 }}>{c.name}</div>}
+                    <CamDiagram cam={c} pick={pickIn(c)} onPick={choose(c)} />
+                  </div>
+                ))}
+              </div>
+            )}
+            <div style={{ color: "#86EFAC", fontSize: 12, fontWeight: 700, textAlign: "center", margin: "8px 0 14px" }}>
+              Updated {agoText(newest)}  •  {curTab === "all" ? "Tap A Camera To Open It Big" : "Tap A Green Spot To Pick It"}
+            </div>
           </>
         ) : (
           <>
@@ -168,15 +237,15 @@ export default function LotMap({ lot, onBack, canEdit, onEdit }) {
           </>
         )}
         <div style={{ display: "flex", justifyContent: "center", gap: 18, margin: "12px 0 10px" }}>
-          {leg("#22C55E", "Open")}{leg(scan ? "#DC2626" : "#CBD5E1", "Taken")}{leg(GOLD, "Your Spot")}
+          {leg("#22C55E", "Open")}{leg(live ? "#DC2626" : "#CBD5E1", "Taken")}{leg(GOLD, "Your Spot")}
         </div>
-        {scan && pick !== null && (
+        {live && pickedCam && (
           <div style={card}>
             <div style={{ color: NAVY, fontSize: 22, fontWeight: 900 }}>Your Spot Is Glowing Gold</div>
-            <div style={{ fontSize: 13, fontWeight: 700, marginTop: 2 }}>Tap Another Green Spot To Change It</div>
+            <div style={{ fontSize: 13, fontWeight: 700, marginTop: 2 }}>{many ? pickedCam.name + " Camera • " : ""}Same Spot On The Camera And The Diagram</div>
           </div>
         )}
-        {!scan && target && (
+        {!live && target && (
           <div style={card}>
             <div style={{ color: NAVY, fontSize: 22, fontWeight: 900 }}>Spot {target}</div>
             <div style={{ fontSize: 13, fontWeight: 700, marginTop: 2 }}>Row {target.split("-")[0]} • Tap Another Green Spot To Change It</div>

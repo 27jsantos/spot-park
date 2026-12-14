@@ -17,6 +17,10 @@ create table if not exists public.lot_live (
   updated_at timestamptz default now()
 );
 
+-- Several cameras per lot: camera 1 of lot 5 is "5", camera 2 is "5:2", and so on.
+alter table public.lot_live add column if not exists cam_name text;
+alter table public.lot_live add column if not exists cam_order int default 1;
+
 create table if not exists public.lot_stats (
   id bigserial primary key,
   lot_id text not null,

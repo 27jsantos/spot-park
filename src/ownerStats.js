@@ -44,7 +44,7 @@ export async function loadOwnerStats(lots) {
   start.setHours(0, 0, 0, 0);
   const [statsRes, liveRes] = await Promise.all([
     supabase.from("lot_stats").select("lot_id,at,cars_in,avg_stay_min").in("lot_id", ids).gte("at", start.toISOString()).order("at", { ascending: true }).limit(10000),
-    supabase.from("lot_live").select("lot_id,open_spots,taken_spots,cars_in,avg_stay_min,updated_at").in("lot_id", ids),
+    supabase.from("lot_live").select("lot_id,open_spots,taken_spots,cars_in,avg_stay_min,updated_at").or(ids.map((i) => `lot_id.eq.${i},lot_id.like.${i}:*`).join(",")),
   ]);
   const stats = statsRes.data || [];
   const live = liveRes.data || [];
@@ -55,8 +55,17 @@ export async function loadOwnerStats(lots) {
   lots.forEach((lot) => {
     const id = String(lot.id);
     const rows = stats.filter((r) => r.lot_id === id);
-    const lv = live.find((r) => r.lot_id === id);
-    const fresh = lv && lv.updated_at && Date.now() - Date.parse(lv.updated_at) < FRESH_MS;
+    // all cameras of this lot that sent something in the last 10 minutes, added up
+    const camRows = live.filter((r) => (r.lot_id === id || r.lot_id.startsWith(id + ":")) && r.updated_at && Date.now() - Date.parse(r.updated_at) < FRESH_MS);
+    const fresh = camRows.length > 0;
+    const stays = camRows.map((r) => r.avg_stay_min).filter((v) => v != null);
+    const lv = fresh ? {
+      open_spots: camRows.reduce((s, r) => s + (r.open_spots || 0), 0),
+      taken_spots: camRows.reduce((s, r) => s + (r.taken_spots || 0), 0),
+      cars_in: camRows.reduce((s, r) => s + (r.cars_in || 0), 0),
+      avg_stay_min: stays.length ? stays.reduce((s, v) => s + Number(v), 0) / stays.length : null,
+      updated_at: camRows.map((r) => r.updated_at).sort().pop(),
+    } : null;
     const { hours, total } = addUp(rows, fresh && Date.parse(lv.updated_at) >= start.getTime() ? { value: lv.cars_in, at: lv.updated_at } : null);
     let open, spots;
     if (fresh) { open = lv.open_spots || 0; spots = (lv.open_spots || 0) + (lv.taken_spots || 0); }
