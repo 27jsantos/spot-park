@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { defaultLayout, fixLayout, blocks, spotId, rowName, allSpots, cameraForRow, demoTaken, tickTaken, closestOpen } from "./lotLayout";
-import { fetchLiveCams, agoText, lastSeenText, diagramRows, placeRow, nearestOpen } from "./liveLot";
+import { fetchLiveCams, agoText, lastSeenText, diagramRows, placeRow, nearestOpen, spotNames, ROW_LETTERS } from "./liveLot";
 
 // Live Lot View (option 7): the lot drawn from above. Cars show where spots are taken,
 // green "P" boxes show open spots. When a Lot Box camera is sending, it shows the real camera view instead.
@@ -81,6 +81,11 @@ function CameraView({ cam, pick, onPick, small }) {
   const pct = (v, total) => (v / total) * 100 + "%";
   return (
     <div style={{ position: "relative", width: "100%", aspectRatio: small ? "3 / 2" : undefined, borderRadius: small ? 8 : 12, overflow: "hidden", lineHeight: 0, marginBottom: small ? 0 : 6 }}>
+      {!small && pick !== null && pick !== undefined && cam.preds[pick] && (
+        <span style={{ position: "absolute", zIndex: 5, left: "calc(" + (cam.preds[pick].x / cam.width) * 100 + "% - 20px)", top: "calc(" + ((cam.preds[pick].y - cam.preds[pick].h / 2) / cam.height) * 100 + "% - 24px)", width: 40, height: 20, borderRadius: 6, background: GOLD, color: NAVY, fontWeight: 900, fontSize: 12, lineHeight: "20px", textAlign: "center", pointerEvents: "none" }}>
+          {spotNames(cam)[pick]}
+        </span>
+      )}
       <img src={cam.uri} alt={cam.name + " camera photo"} style={small ? { width: "100%", height: "100%", display: "block" } : { width: "100%", display: "block" }} />
       {cam.preds.map((p, i) => {
         const box = { position: "absolute", left: pct(p.x - p.w / 2, cam.width), top: pct(p.y - p.h / 2, cam.height), width: pct(p.w, cam.width), height: pct(p.h, cam.height), boxSizing: "border-box" };
@@ -97,25 +102,44 @@ function CameraView({ cam, pick, onPick, small }) {
   );
 }
 
-// Diagram built from the camera: same spots, back rows on top, front rows on the bottom.
+// Diagram built from the camera: red cars = taken, green "P" = open (with its name, like "F4"),
+// gold = your spot. Back row (A) on top, front row at the bottom by the Entrance.
 function CamDiagram({ cam, pick, onPick, small }) {
   const rows = diagramRows(cam);
-  const rowH = small ? Math.max(6, Math.floor(100 / Math.max(1, rows.length)) - 2) : 36;
+  const rowH = small ? Math.max(6, Math.floor(100 / Math.max(1, rows.length)) - 2) : 52;
   return (
     <div style={{ background: "#4B5563", borderRadius: small ? 8 : 14, padding: small ? 6 : 10, boxSizing: "border-box", width: "100%", aspectRatio: small ? "3 / 2" : undefined, overflow: "hidden" }}>
       {rows.length === 0 && <div style={{ color: "#FFFFFF", textAlign: "center", fontWeight: 700, padding: 10 }}>No Spots Found Yet</div>}
       {rows.map((items, r) => (
-        <div key={r} style={{ position: "relative", height: rowH, borderBottom: "1px solid rgba(255,255,255,0.3)", marginBottom: small ? 2 : 4 }}>
-          {placeRow(items, cam.width, 1000, 10).map((it) => {
-            const picked = it.i === pick;
-            const style = { position: "absolute", left: it.x / 10 + "%", top: small ? 1 : 3, width: it.w / 10 + "%", height: rowH - (small ? 4 : 9), borderRadius: small ? 2 : 4, border: "none", padding: 0,
-              background: picked ? GOLD : it.empty ? "#22C55E" : "#DC2626" };
-            if (!it.empty || small || !onPick) return <div key={it.i} style={{ ...style, pointerEvents: "none" }} />;
-            return <button key={it.i} type="button" aria-label={"Open Spot " + (it.i + 1)} onClick={() => onPick(it.i)} style={{ ...style, cursor: "pointer" }} />;
-          })}
+        <div key={r} style={{ display: "flex", alignItems: "center", height: rowH, marginBottom: small ? 2 : 6 }}>
+          <div style={{ position: "relative", flex: 1, height: rowH }}>
+            {placeRow(items, cam.width, 1000, small ? 10 : 14, 90).map((it, k) => {
+              const picked = it.i === pick;
+              const name = (ROW_LETTERS[r] || "Z") + (k + 1);
+              const pos = { position: "absolute", left: it.x / 10 + "%", top: small ? 1 : 4, width: it.w / 10 + "%", height: rowH - (small ? 3 : 8), boxSizing: "border-box" };
+              const lane = !small && <div key={"l" + it.i} style={{ position: "absolute", left: "calc(" + it.x / 10 + "% - 3px)", top: 0, width: 1.5, height: rowH, background: "rgba(255,255,255,0.85)", pointerEvents: "none" }} />;
+              if (!it.empty && !picked) {
+                return [lane, (
+                  <div key={it.i} style={{ ...pos, borderRadius: small ? 2 : 6, background: "#DC2626", padding: small ? 0 : "5px 3px 0", pointerEvents: "none" }}>
+                    {!small && <div style={{ height: 6, borderRadius: 3, background: "#93C5FD" }} />}
+                  </div>
+                )];
+              }
+              const txt = picked ? NAVY : "#FFFFFF";
+              const look = { ...pos, borderRadius: small ? 2 : 5, background: picked ? GOLD : "#22C55E", border: "none", padding: 0, color: txt, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", lineHeight: 1.1, overflow: "hidden" };
+              const label = !small && (<><span style={{ fontWeight: 900, fontSize: 13 }}>P</span><span style={{ fontWeight: 800, fontSize: 9 }}>{name}</span></>);
+              if (small || !onPick) return [lane, <div key={it.i} style={{ ...look, pointerEvents: "none" }}>{label}</div>];
+              return [lane, <button key={it.i} type="button" aria-label={"Open Spot " + name} onClick={() => onPick(it.i)} style={{ ...look, cursor: "pointer" }}>{label}</button>];
+            })}
+          </div>
+          {!small && <div style={{ width: 22, textAlign: "center", color: GOLD, fontWeight: 900, fontSize: 14 }}>{ROW_LETTERS[r] || "Z"}</div>}
         </div>
       ))}
-      {!small && <div style={{ color: "#E5E7EB", fontSize: 12, fontWeight: 700, textAlign: "center", marginTop: 4 }}>Back Of Lot ↑   Front Of Lot ↓</div>}
+      {!small && rows.length > 0 && (
+        <div style={{ display: "flex", justifyContent: "center", marginTop: 4 }}>
+          <span style={{ background: GOLD, color: NAVY, borderRadius: 8, padding: "5px 18px", fontWeight: 900, fontSize: 13 }}>Entrance</span>
+        </div>
+      )}
     </div>
   );
 }
@@ -242,8 +266,8 @@ export default function LotMap({ lot, onBack, canEdit, onEdit }) {
         </div>
         {live && pickedCam && (
           <div style={card}>
-            <div style={{ color: NAVY, fontSize: 22, fontWeight: 900 }}>Your Spot Is Glowing Gold</div>
-            <div style={{ fontSize: 13, fontWeight: 700, marginTop: 2 }}>{many ? pickedCam.name + " Camera • " : ""}Same Spot On The Camera And The Diagram</div>
+            <div style={{ color: NAVY, fontSize: 22, fontWeight: 900 }}>Your Spot: {spotNames(pickedCam)[pick.i]}</div>
+            <div style={{ fontSize: 13, fontWeight: 700, marginTop: 2 }}>{(many ? pickedCam.name + " Camera • " : "") + "Row " + String(spotNames(pickedCam)[pick.i] || "").replace(/[0-9]/g, "")} • Same Spot On The Camera And The Diagram</div>
           </div>
         )}
         {!live && target && (

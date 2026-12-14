@@ -83,9 +83,9 @@ export function diagramRows(cam) {
 }
 
 // Where each box goes in a diagram row of width `inner` (keeps left/right position, no overlaps).
-export function placeRow(items, camWidth, inner, gap = 3) {
+export function placeRow(items, camWidth, inner, gap = 3, maxW = 30) {
   const n = items.length;
-  const w = Math.max(8, Math.min(30, (inner - (n - 1) * gap) / n));
+  const w = Math.max(8, Math.min(maxW, (inner - (n - 1) * gap) / n));
   let prev = -gap;
   let xs = items.map((it) => {
     const want = (it.cx / camWidth) * inner - w / 2;
@@ -98,6 +98,16 @@ export function placeRow(items, camWidth, inner, gap = 3) {
   let lo = 0;
   xs = xs.map((x) => { const v = Math.max(x, lo); lo = v + w + gap; return v; });
   return items.map((it, k) => ({ ...it, x: xs[k], w }));
+}
+
+export const ROW_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+
+// Spot names like "A1", "F4": row letter (back row = A) + place in the row, left to right.
+// The same name is used on the camera photo and on the diagram.
+export function spotNames(cam) {
+  const names = {};
+  diagramRows(cam).forEach((items, r) => items.forEach((it, k) => { names[it.i] = (ROW_LETTERS[r] || "Z") + (k + 1); }));
+  return names;
 }
 
 // The open spot closest to the bottom of the photo (closest to the camera / entrance).
