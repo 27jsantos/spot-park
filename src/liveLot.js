@@ -6,11 +6,13 @@ import { supabase } from "./supabaseClient";
 const STORAGE = "https://ppywqlxnjiiufxjhxjah.supabase.co/storage/v1/object/public/lot-cams/";
 const FRESH_MS = 10 * 60 * 1000; // older than 10 minutes = camera is offline
 
+// A camera that hasn't sent anything for 10 minutes is "offline": we still show its last picture.
 function toCam(data) {
   if (!data || !data.updated_at) return null;
   const t = Date.parse(data.updated_at);
-  if (!t || Date.now() - t > FRESH_MS) return null;
+  if (!t) return null;
   return {
+    offline: Date.now() - t > FRESH_MS,
     key: data.lot_id,
     name: data.cam_name || "Camera " + (data.cam_order || 1),
     order: data.cam_order || 1,
@@ -38,6 +40,13 @@ export async function fetchLiveCams(lotId) {
 export async function fetchLive(lotId) {
   const cams = await fetchLiveCams(lotId);
   return cams[0] || null;
+}
+
+// "9:57 PM" today, or "Dec 12, 9:57 PM" for an older day.
+export function lastSeenText(date) {
+  const time = date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  if (new Date().toDateString() === date.toDateString()) return time;
+  return date.toLocaleDateString([], { month: "short", day: "numeric" }) + ", " + time;
 }
 
 export function agoText(date) {

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { defaultLayout, fixLayout, blocks, spotId, rowName, allSpots, cameraForRow, demoTaken, tickTaken, closestOpen } from "./lotLayout";
-import { fetchLiveCams, agoText, diagramRows, placeRow, nearestOpen } from "./liveLot";
+import { fetchLiveCams, agoText, lastSeenText, diagramRows, placeRow, nearestOpen } from "./liveLot";
 
 // Live Lot View (option 7): the lot drawn from above. Cars show where spots are taken,
 // green "P" boxes show open spots. When a Lot Box camera is sending, it shows the real camera view instead.
@@ -170,6 +170,7 @@ export default function LotMap({ lot, onBack, canEdit, onEdit }) {
   }
   const dirUrl = lot.latitude && lot.longitude ? "https://www.google.com/maps/dir/?api=1&destination=" + lot.latitude + "," + lot.longitude : null;
   const leg = (c, t) => <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontWeight: 700, fontSize: 13 }}><span style={{ width: 16, height: 16, borderRadius: 4, background: c, display: "block" }} />{t}</span>;
+  const offline = live && cams.every((c) => c.offline);
   const newest = live ? new Date(Math.max(...cams.map((c) => c.time.getTime()))) : null;
   const tabs = live ? [...(many ? [{ key: "all", name: "All" }] : []), ...cams.map((c) => ({ key: c.key, name: c.name })), { key: "diagram", name: "Diagram" }] : [];
   const pill = (on) => ({ minHeight: 44, padding: "0 16px", borderRadius: 22, border: "none", background: on ? GOLD : "#33528C", color: on ? NAVY : "#FFFFFF", fontSize: 14, fontWeight: 800, cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0 });
@@ -179,8 +180,8 @@ export default function LotMap({ lot, onBack, canEdit, onEdit }) {
       <div style={col}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
           <button type="button" onClick={onBack} style={backBtn}>← Back</button>
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 6, background: "#DDF5E5", color: "#0E6B2E", fontWeight: 800, fontSize: 12, borderRadius: 20, padding: "5px 10px" }}>
-            <span style={{ width: 8, height: 8, borderRadius: 4, background: GREEN, display: "block" }} />{live ? "Live Camera" : "Demo"}
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 6, background: offline ? "#E5E7EB" : "#DDF5E5", color: offline ? "#374151" : "#0E6B2E", fontWeight: 800, fontSize: 12, borderRadius: 20, padding: "5px 10px" }}>
+            <span style={{ width: 8, height: 8, borderRadius: 4, background: offline ? "#6B7280" : GREEN, display: "block" }} />{offline ? "Camera Offline" : live ? "Live Camera" : "Demo"}
           </span>
         </div>
         <h1 style={titleSt}>Live Lot View</h1>
@@ -227,7 +228,7 @@ export default function LotMap({ lot, onBack, canEdit, onEdit }) {
               </div>
             )}
             <div style={{ color: "#86EFAC", fontSize: 12, fontWeight: 700, textAlign: "center", margin: "8px 0 14px" }}>
-              Updated {agoText(newest)}  •  {curTab === "all" ? "Tap A Camera To Open It Big" : "Tap A Green Spot To Pick It"}
+              {offline ? "Camera Offline • Last Update " + lastSeenText(newest) : "Updated " + agoText(newest)}  •  {curTab === "all" ? "Tap A Camera To Open It Big" : "Tap A Green Spot To Pick It"}
             </div>
           </>
         ) : (
