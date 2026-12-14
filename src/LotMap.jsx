@@ -80,8 +80,8 @@ export function LotGrid({ layout, mode, taken, target, selected, onTapSpot }) {
 function CameraView({ cam, pick, onPick, small }) {
   const pct = (v, total) => (v / total) * 100 + "%";
   return (
-    <div style={{ position: "relative", width: "100%", borderRadius: small ? 8 : 12, overflow: "hidden", lineHeight: 0, marginBottom: small ? 0 : 6 }}>
-      <img src={cam.uri} alt={cam.name + " camera photo"} style={{ width: "100%", display: "block" }} />
+    <div style={{ position: "relative", width: "100%", aspectRatio: small ? "3 / 2" : undefined, borderRadius: small ? 8 : 12, overflow: "hidden", lineHeight: 0, marginBottom: small ? 0 : 6 }}>
+      <img src={cam.uri} alt={cam.name + " camera photo"} style={small ? { width: "100%", height: "100%", display: "block" } : { width: "100%", display: "block" }} />
       {cam.preds.map((p, i) => {
         const box = { position: "absolute", left: pct(p.x - p.w / 2, cam.width), top: pct(p.y - p.h / 2, cam.height), width: pct(p.w, cam.width), height: pct(p.h, cam.height), boxSizing: "border-box" };
         const picked = i === pick;
@@ -100,9 +100,9 @@ function CameraView({ cam, pick, onPick, small }) {
 // Diagram built from the camera: same spots, back rows on top, front rows on the bottom.
 function CamDiagram({ cam, pick, onPick, small }) {
   const rows = diagramRows(cam);
-  const rowH = small ? 14 : 36;
+  const rowH = small ? Math.max(6, Math.floor(100 / Math.max(1, rows.length)) - 2) : 36;
   return (
-    <div style={{ background: "#4B5563", borderRadius: small ? 8 : 14, padding: small ? 6 : 10, boxSizing: "border-box", width: "100%" }}>
+    <div style={{ background: "#4B5563", borderRadius: small ? 8 : 14, padding: small ? 6 : 10, boxSizing: "border-box", width: "100%", aspectRatio: small ? "3 / 2" : undefined, overflow: "hidden" }}>
       {rows.length === 0 && <div style={{ color: "#FFFFFF", textAlign: "center", fontWeight: 700, padding: 10 }}>No Spots Found Yet</div>}
       {rows.map((items, r) => (
         <div key={r} style={{ position: "relative", height: rowH, borderBottom: "1px solid rgba(255,255,255,0.3)", marginBottom: small ? 2 : 4 }}>
@@ -200,7 +200,7 @@ export default function LotMap({ lot, onBack, canEdit, onEdit }) {
                   <button key={c.key} type="button" aria-label={"Open " + (c.name || "Diagram")} onClick={() => setTab(c.key)}
                     style={{ background: "none", border: "none", padding: 0, cursor: "pointer", textAlign: "left", color: "#FFFFFF" }}>
                     {c.key === "diagram" ? (
-                      <div style={{ display: "grid", gap: 4 }}>{cams.slice(0, 2).map((x) => <CamDiagram key={x.key} cam={x} pick={pickIn(x)} small />)}</div>
+                      <CamDiagram cam={pickedCam || cams[0]} pick={pickIn(pickedCam || cams[0])} small />
                     ) : (
                       <div style={{ position: "relative" }}>
                         <CameraView cam={c} pick={pickIn(c)} small />
