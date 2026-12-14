@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from "react";
 import { defaultLayout, fixLayout, blocks, spotId, rowName, allSpots, cameraForRow, demoTaken, tickTaken, closestOpen } from "./lotLayout";
+import { fetchLive, agoText } from "./liveLot";
 
 // Live Lot View (option 7): the lot drawn from above. Cars show where spots are taken,
-// green "P" boxes show open spots. Until pole cameras are connected this runs on demo data.
+// green "P" boxes show open spots. When a Lot Box camera is sending, it shows the real camera view instead.
 
 export const NAVY = "#0d2c64";
 const GREEN = "#16A34A";
@@ -74,26 +75,70 @@ export function LotGrid({ layout, mode, taken, target, selected, onTapSpot }) {
   );
 }
 
+// Option A: the real camera photo. Open spots glow green, cars get a red box,
+// the picked spot glows gold. Click a green spot to pick it.
+function CameraView({ scan, pick, onPick }) {
+  const pct = (v, total) => (v / total) * 100 + "%";
+  return (
+    <div style={{ position: "relative", width: "100%", borderRadius: 12, overflow: "hidden", lineHeight: 0, marginBottom: 6 }}>
+      <img src={scan.uri} alt="Pole camera photo" style={{ width: "100%", display: "block" }} />
+      {scan.preds.map((p, i) => {
+        const box = { position: "absolute", left: pct(p.x - p.w / 2, scan.width), top: pct(p.y - p.h / 2, scan.height), width: pct(p.w, scan.width), height: pct(p.h, scan.height), boxSizing: "border-box" };
+        if (!p.empty) return <div key={i} style={{ ...box, border: "2px solid #DC2626", pointerEvents: "none" }} />;
+        const picked = i === pick;
+        return (
+          <div key={i} role="button" tabIndex={0} aria-label={"Open Spot " + (i + 1)} onClick={() => onPick(i)} onKeyDown={(e) => { if (e.key === "Enter") onPick(i); }}
+            style={{ ...box, minWidth: 24, minHeight: 24, cursor: "pointer", border: "3px solid " + (picked ? GOLD : "#22C55E"), background: picked ? "rgba(245,184,0,0.55)" : "rgba(34,197,94,0.45)" }} />
+        );
+      })}
+    </div>
+  );
+}
+// The open spot closest to the bottom of the photo (closest to the camera / entrance).
+function nearestOpen(scan) {
+  let best = null;
+  scan.preds.forEach((p, i) => { if (p.empty && (best === null || p.y + p.h / 2 > scan.preds[best].y + scan.preds[best].h / 2)) best = i; });
+  return best;
+}
+
 export default function LotMap({ lot, onBack, canEdit, onEdit }) {
   const [layout] = useState(() => loadLayout(lot));
   const [taken, setTaken] = useState(() => demoTaken(layout));
   const [target, setTarget] = useState(null);
+  const [scan, setScan] = useState(null); // live camera data from the Lot Box
+  const [, setTick] = useState(0);
+  const [pick, setPick] = useState(null);
 
   useEffect(() => {
+    if (scan) return; // demo cars stop moving once a real AI scan is showing
     const t = setInterval(() => setTaken((prev) => tickTaken(prev, layout, target)), 4000);
     return () => clearInterval(t);
-  }, [layout, target]);
+  }, [layout, target, scan]);
   useEffect(() => { window.scrollTo(0, 0); }, []);
+  useEffect(() => {
+    let alive = true;
+    const pull = async () => { const live = await fetchLive(lot.id); if (alive) { setScan(live); setTick((n) => n + 1); } };
+    pull();
+    const t = setInterval(pull, 15000);
+    return () => { alive = false; clearInterval(t); };
+  }, [lot.id]);
 
   const spots = allSpots(layout);
-  const open = spots.filter((id) => !taken.has(id)).length;
+  const open = scan ? scan.preds.filter((p) => p.empty).length : spots.filter((id) => !taken.has(id)).length;
+  const total = scan ? scan.preds.length : spots.length;
   function takeMe() {
+    if (scan) {
+      const i = nearestOpen(scan);
+      if (i === null) { alert("No open spots right now. Try again in a minute."); return; }
+      setPick(i); return;
+    }
     const id = closestOpen(layout, taken);
     if (!id) { alert("No open spots right now. Try again in a minute."); return; }
     setTarget(id);
   }
   const dirUrl = lot.latitude && lot.longitude ? "https://www.google.com/maps/dir/?api=1&destination=" + lot.latitude + "," + lot.longitude : null;
   const leg = (c, t) => <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontWeight: 700, fontSize: 13 }}><span style={{ width: 16, height: 16, borderRadius: 4, background: c, display: "block" }} />{t}</span>;
+  const scanTime = scan ? agoText(scan.time) : "";
 
   return (
     <div style={page}>
@@ -101,21 +146,37 @@ export default function LotMap({ lot, onBack, canEdit, onEdit }) {
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
           <button type="button" onClick={onBack} style={backBtn}>← Back</button>
           <span style={{ display: "inline-flex", alignItems: "center", gap: 6, background: "#DDF5E5", color: "#0E6B2E", fontWeight: 800, fontSize: 12, borderRadius: 20, padding: "5px 10px" }}>
-            <span style={{ width: 8, height: 8, borderRadius: 4, background: GREEN, display: "block" }} />Live
+            <span style={{ width: 8, height: 8, borderRadius: 4, background: GREEN, display: "block" }} />{scan ? "Live Camera" : "Demo"}
           </span>
         </div>
         <h1 style={titleSt}>Live Lot View</h1>
         <div style={subSt}>{lot.name}</div>
         <div style={{ ...card, padding: "10px 0", marginBottom: 8 }}>
           <div style={{ color: GREEN, fontSize: 24, fontWeight: 900 }}>{open} Spots Open</div>
-          <div style={{ fontSize: 13, fontWeight: 700 }}>Out Of {spots.length}</div>
+          <div style={{ fontSize: 13, fontWeight: 700 }}>Out Of {total}</div>
         </div>
-        <div style={{ color: "#FBBF24", fontSize: 12, fontWeight: 700, textAlign: "center", marginBottom: 10 }}>Demo Mode — Cars Move On Their Own Until Cameras Are Connected. Only You Can See This.</div>
-        <LotGrid layout={layout} mode="live" taken={taken} target={target} onTapSpot={setTarget} />
+        {scan ? (
+          <>
+            <div style={{ color: "#86EFAC", fontSize: 15, fontWeight: 800, textAlign: "center", marginBottom: 6 }}>Live Camera View</div>
+            <CameraView scan={scan} pick={pick} onPick={setPick} />
+            <div style={{ color: "#86EFAC", fontSize: 12, fontWeight: 700, textAlign: "center", marginBottom: 10 }}>Updated {scanTime}  •  Tap A Green Spot To Pick It</div>
+          </>
+        ) : (
+          <>
+            <div style={{ color: "#FBBF24", fontSize: 12, fontWeight: 700, textAlign: "center", marginBottom: 10 }}>Demo Mode — Cars Move On Their Own Until Cameras Are Connected. Only You Can See This.</div>
+            <LotGrid layout={layout} mode="live" taken={taken} target={target} onTapSpot={setTarget} />
+          </>
+        )}
         <div style={{ display: "flex", justifyContent: "center", gap: 18, margin: "12px 0 10px" }}>
-          {leg("#22C55E", "Open")}{leg("#CBD5E1", "Taken")}{leg(GOLD, "Your Spot")}
+          {leg("#22C55E", "Open")}{leg(scan ? "#DC2626" : "#CBD5E1", "Taken")}{leg(GOLD, "Your Spot")}
         </div>
-        {target && (
+        {scan && pick !== null && (
+          <div style={card}>
+            <div style={{ color: NAVY, fontSize: 22, fontWeight: 900 }}>Your Spot Is Glowing Gold</div>
+            <div style={{ fontSize: 13, fontWeight: 700, marginTop: 2 }}>Tap Another Green Spot To Change It</div>
+          </div>
+        )}
+        {!scan && target && (
           <div style={card}>
             <div style={{ color: NAVY, fontSize: 22, fontWeight: 900 }}>Spot {target}</div>
             <div style={{ fontSize: 13, fontWeight: 700, marginTop: 2 }}>Row {target.split("-")[0]} • Tap Another Green Spot To Change It</div>
@@ -123,7 +184,11 @@ export default function LotMap({ lot, onBack, canEdit, onEdit }) {
         )}
         <button type="button" style={bigBtn(GREEN)} onClick={takeMe}>Take Me To A Spot</button>
         {dirUrl && <a href={dirUrl} target="_blank" rel="noreferrer" style={bigBtn("#3B6FE0")}>Get Directions To Lot</a>}
-        {canEdit && <button type="button" style={bigBtn("#3B4F73")} onClick={onEdit}>Edit Lot Setup</button>}
+        {canEdit && (
+          <>
+            <button type="button" style={bigBtn("#3B4F73")} onClick={onEdit}>Edit Lot Setup</button>
+          </>
+        )}
       </div>
     </div>
   );
