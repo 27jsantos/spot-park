@@ -227,7 +227,7 @@ export default function LiveParking({ onBack, onListLot, isAdmin }) {
                 </div>
                 <button onClick={() => setPicked(null)} aria-label="Close" style={{ minWidth: 44, minHeight: 44, border: "none", background: "#E5E7EB", borderRadius: 22, fontSize: 18, cursor: "pointer", color: "#000000" }}>✕</button>
               </div>
-              {isAdmin && <button type="button" onClick={() => setMapLot(picked)} style={{ display: "flex", alignItems: "center", justifyContent: "center", width: "100%", marginTop: 8, minHeight: 44, borderRadius: 10, border: "none", background: "#16A34A", color: "#FFFFFF", fontWeight: 800, fontSize: 14, cursor: "pointer" }}>See Live Lot Map</button>}
+              {<button type="button" onClick={() => setMapLot(picked)} style={{ display: "flex", alignItems: "center", justifyContent: "center", width: "100%", marginTop: 8, minHeight: 44, borderRadius: 10, border: "none", background: "#16A34A", color: "#FFFFFF", fontWeight: 800, fontSize: 14, cursor: "pointer" }}>See Live Lot Map</button>}
               <a href={directionsUrl(picked.latitude, picked.longitude)} target="_blank" rel="noreferrer" style={{ display: "flex", alignItems: "center", justifyContent: "center", marginTop: 8, minHeight: 44, borderRadius: 10, background: "#3B6FE0", color: "#FFFFFF", fontWeight: 800, fontSize: 14, textDecoration: "none" }}>Get Directions</a>
             </div>
           )}
