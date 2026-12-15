@@ -119,6 +119,7 @@ export default function OwnerDashboard({ lots, onBack }) {
               <Stat label="Avg Stay" value={stayText(cur.stay)} />
               <Stat label="Open Spots Now" value={String(cur.open)} color={GREEN} />
               <Stat label="Full Right Now" value={cur.full == null ? "—" : cur.full + "%"} color={GOLD} />
+              <Stat label="Passing Cars" value={(cur.passing || 0).toLocaleString()} color={BLUE} />
             </div>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 14 }}>
               <HourChart hours={cur.hours} />

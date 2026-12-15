@@ -19,7 +19,7 @@ export function stayText(min) {
 }
 
 // Running totals reset when the Lot Box restarts, so count only the increases.
-function addUp(rows, liveIn) {
+function addUp(rows, liveIn, field = "cars_in") {
   const hours = Array(24).fill(0);
   let total = 0;
   let prev = null;
@@ -32,7 +32,7 @@ function addUp(rows, liveIn) {
     }
     prev = val;
   };
-  rows.forEach((r) => step(r.cars_in, r.at));
+  rows.forEach((r) => step(r[field], r.at));
   if (liveIn) step(liveIn.value, liveIn.at);
   return { hours, total };
 }
@@ -43,14 +43,14 @@ export async function loadOwnerStats(lots) {
   const start = new Date();
   start.setHours(0, 0, 0, 0);
   const [statsRes, liveRes] = await Promise.all([
-    supabase.from("lot_stats").select("lot_id,at,cars_in,avg_stay_min").in("lot_id", ids).gte("at", start.toISOString()).order("at", { ascending: true }).limit(10000),
-    supabase.from("lot_live").select("lot_id,open_spots,taken_spots,cars_in,avg_stay_min,updated_at").or(ids.map((i) => `lot_id.eq.${i},lot_id.like.${i}:*`).join(",")),
+    supabase.from("lot_stats").select("lot_id,at,cars_in,avg_stay_min,passing_cars").in("lot_id", ids).gte("at", start.toISOString()).order("at", { ascending: true }).limit(10000),
+    supabase.from("lot_live").select("lot_id,open_spots,taken_spots,cars_in,avg_stay_min,passing_cars,updated_at").or(ids.map((i) => `lot_id.eq.${i},lot_id.like.${i}:*`).join(",")),
   ]);
   const stats = statsRes.data || [];
   const live = liveRes.data || [];
   const byLot = {};
   const allHours = Array(24).fill(0);
-  let allIn = 0, allOpen = 0, allTotal = 0, staySum = 0, stayW = 0, lastUpdate = null;
+  let allIn = 0, allPass = 0, allOpen = 0, allTotal = 0, staySum = 0, stayW = 0, lastUpdate = null;
 
   lots.forEach((lot) => {
     const id = String(lot.id);
@@ -63,10 +63,13 @@ export async function loadOwnerStats(lots) {
       open_spots: camRows.reduce((s, r) => s + (r.open_spots || 0), 0),
       taken_spots: camRows.reduce((s, r) => s + (r.taken_spots || 0), 0),
       cars_in: camRows.reduce((s, r) => s + (r.cars_in || 0), 0),
+      passing_cars: camRows.reduce((s, r) => s + (r.passing_cars || 0), 0),
       avg_stay_min: stays.length ? stays.reduce((s, v) => s + Number(v), 0) / stays.length : null,
       updated_at: camRows.map((r) => r.updated_at).sort().pop(),
     } : null;
     const { hours, total } = addUp(rows, fresh && Date.parse(lv.updated_at) >= start.getTime() ? { value: lv.cars_in, at: lv.updated_at } : null);
+    const today = fresh && Date.parse(lv.updated_at) >= start.getTime();
+    const passing = addUp(rows, today ? { value: lv.passing_cars, at: lv.updated_at } : null, "passing_cars").total;
     let open, spots;
     if (fresh) { open = lv.open_spots || 0; spots = (lv.open_spots || 0) + (lv.taken_spots || 0); }
     else { open = lot.open_spots || 0; spots = lot.total_spots || 0; }
@@ -75,15 +78,15 @@ export async function loadOwnerStats(lots) {
     if (stay == null) for (let i = rows.length - 1; i >= 0; i--) if (rows[i].avg_stay_min != null) { stay = rows[i].avg_stay_min; break; }
     const best = total > 0 ? hours.indexOf(Math.max(...hours)) : null;
     const upd = fresh ? new Date(lv.updated_at) : lot.updated_at ? new Date(lot.updated_at) : null;
-    byLot[id] = { lot, carsIn: total, hours, busiest: best, stay, open, spots, full, live: !!fresh, updated: upd };
+    byLot[id] = { lot, carsIn: total, passing, hours, busiest: best, stay, open, spots, full, live: !!fresh, updated: upd };
     hours.forEach((v, i) => (allHours[i] += v));
-    allIn += total; allOpen += open; allTotal += spots;
+    allIn += total; allPass += passing; allOpen += open; allTotal += spots;
     if (stay != null) { stayW += Math.max(1, total); staySum += stay * Math.max(1, total); }
     if (upd && (!lastUpdate || upd > lastUpdate)) lastUpdate = upd;
   });
 
   const all = {
-    carsIn: allIn, hours: allHours,
+    carsIn: allIn, passing: allPass, hours: allHours,
     busiest: allIn > 0 ? allHours.indexOf(Math.max(...allHours)) : null,
     stay: stayW ? staySum / stayW : null,
     open: allOpen, spots: allTotal,
