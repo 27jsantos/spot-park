@@ -172,7 +172,7 @@ export default function LiveParking({ onBack, onListLot, isAdmin }) {
             <span style={{ width: 8, height: 8, borderRadius: 4, background: GREEN, display: "block" }} />Live
           </span>
         </div>
-        <h1 style={{ margin: "0 0 14px", color: "#FFFFFF", fontSize: 28, fontWeight: 700, fontStyle: "italic", fontFamily: "'Playfair Display', serif", textDecoration: "underline", textAlign: "center" }}>Live Parking Spots</h1>
+        <h1 style={{ margin: "0 0 22px", color: "#FFFFFF", fontSize: 28, fontWeight: 700, fontStyle: "italic", fontFamily: "'Playfair Display', serif", textDecoration: "underline", textAlign: "center" }}>Live Parking Spots</h1>
         {onListLot && (
           <button type="button" onClick={onListLot} style={{ background: "#16A34A", color: "#FFFFFF", border: "none", borderRadius: 10, minHeight: 44, fontSize: 15, fontWeight: 800, cursor: "pointer", marginBottom: 10 }}>+ List A Live Spot Or Lot</button>
         )}

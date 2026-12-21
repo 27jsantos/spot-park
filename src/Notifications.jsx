@@ -138,7 +138,7 @@ export default function Notifications({ onBack, onOpenReservations, onOpenHost, 
         <button onClick={onBack} style={{ marginBottom: 16, background: "#3B4F73", border: "none", borderRadius: 6, padding: "5px 10px", minHeight: 44, color: "#FFFFFF", cursor: "pointer" }}>
           ← Back
         </button>
-        <h1 style={{ margin: "14px 0 14px", textAlign: "center", fontSize: 28, color: "#FFFFFF", fontWeight: 800, fontFamily: "'Playfair Display', serif", WebkitTextStroke: "0.5px currentColor", textDecoration: "underline" }}>Notifications</h1>
+        <h1 style={{ margin: "14px 0 24px", textAlign: "center", fontSize: 28, color: "#FFFFFF", fontWeight: 800, fontFamily: "'Playfair Display', serif", WebkitTextStroke: "0.5px currentColor", textDecoration: "underline" }}>Notifications</h1>
 
         <div style={{ display: "flex", background: "#FFFFFF", borderRadius: 24, padding: 4, gap: 2, marginBottom: 12 }}>
           {TABS.map(([key, label]) => {

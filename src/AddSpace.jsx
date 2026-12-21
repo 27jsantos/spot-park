@@ -166,7 +166,7 @@ export default function AddSpace({ onBack, onSaved, initialKind }) {
         <button onClick={onBack} style={{ marginBottom: 16, background: "#3B4F73", border: "none", borderRadius: 6, padding: "5px 10px", minHeight: 44, color: "#FFFFFF", cursor: "pointer" }}>
           ← Back
         </button>
-        <h1 style={{ margin: "14px 0 14px", fontSize: 28, textAlign: "center", color: "#FFFFFF", fontWeight: 800, fontFamily: "'Playfair Display', serif", WebkitTextStroke: "0.5px currentColor", textDecoration: "underline" }}>{kind === "lot" ? "List A Live Spot Or Lot" : "List Your Space"}</h1>
+        <h1 style={{ margin: "14px 0 24px", fontSize: 28, textAlign: "center", color: "#FFFFFF", fontWeight: 800, fontFamily: "'Playfair Display', serif", WebkitTextStroke: "0.5px currentColor", textDecoration: "underline" }}>{kind === "lot" ? "List A Live Spot Or Lot" : "List Your Space"}</h1>
 
         <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
           {kind === "space" && (

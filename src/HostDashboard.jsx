@@ -264,7 +264,7 @@ export default function HostDashboard({ onBack, onSwitch, onAddSpace }) {
         <button onClick={onBack} style={{ marginBottom: 16, background: "#3B4F73", border: "none", borderRadius: 6, padding: "5px 10px", minHeight: 44, color: "#FFFFFF", cursor: "pointer" }}>
           ← Back
         </button>
-        <h1 style={{ margin: "14px 0 14px", textAlign: "center", textDecoration: "underline", fontSize: 28, color: "#FFFFFF", fontWeight: 800, fontFamily: "'Playfair Display', serif", WebkitTextStroke: "0.5px currentColor" }}>Host Dashboard</h1>
+        <h1 style={{ margin: "14px 0 24px", textAlign: "center", textDecoration: "underline", fontSize: 28, color: "#FFFFFF", fontWeight: 800, fontFamily: "'Playfair Display', serif", WebkitTextStroke: "0.5px currentColor" }}>Host Dashboard</h1>
 
         {newHost ? (
           <div style={{ background: "#FFFFFF", borderRadius: 16, overflow: "hidden", color: "#000000" }}>
