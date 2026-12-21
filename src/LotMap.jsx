@@ -88,7 +88,7 @@ function CameraView({ cam, pick, onPick, small, dim }) {
       )}
       <img src={cam.uri} alt={cam.name + " camera photo"} style={{ ...(small ? { width: "100%", height: "100%", display: "block" } : { width: "100%", display: "block" }), }} />
       {dim && <span style={{ position: "absolute", top: 6, right: 6, background: "#E5E7EB", color: "#374151", borderRadius: 10, padding: "3px 8px", fontSize: 11, fontWeight: 900, lineHeight: 1.2 }}>Offline</span>}
-      {!dim && cam.preds.map((p, i) => {
+      {cam.preds.map((p, i) => {
         const box = { position: "absolute", left: pct(p.x - p.w / 2, cam.width), top: pct(p.y - p.h / 2, cam.height), width: pct(p.w, cam.width), height: pct(p.h, cam.height), boxSizing: "border-box" };
         const picked = i === pick;
         if (!p.empty) return <div key={i} style={{ ...box, border: (small ? 1 : 2) + "px solid #DC2626", pointerEvents: "none" }} />;
@@ -119,7 +119,6 @@ function CamDiagram({ cam, pick, onPick, small, dim }) {
               const name = (ROW_LETTERS[r] || "Z") + (k + 1);
               const pos = { position: "absolute", left: it.x / 10 + "%", top: small ? 1 : 4, width: it.w / 10 + "%", height: rowH - (small ? 3 : 8), boxSizing: "border-box" };
               const lane = !small && <div key={"l" + it.i} style={{ position: "absolute", left: "calc(" + it.x / 10 + "% - 3px)", top: 0, width: 1.5, height: rowH, background: "rgba(255,255,255,0.85)", pointerEvents: "none" }} />;
-              if (dim) return [lane, <div key={it.i} style={{ ...pos, borderRadius: small ? 2 : 5, background: "#94A3B8", pointerEvents: "none" }} />];
               if (!it.empty && !picked) {
                 return [lane, (
                   <div key={it.i} style={{ ...pos, borderRadius: small ? 2 : 6, background: "#DC2626", padding: small ? 0 : "5px 3px 0", pointerEvents: "none" }}>
@@ -255,7 +254,7 @@ export default function LotMap({ lot, onBack, canEdit, onEdit }) {
             {curCam && <CameraView cam={curCam} pick={pickIn(curCam)} onPick={noCount ? undefined : choose(curCam)} dim={noCount} />}
             {curTab === "diagram" && (
               <div style={{ display: "grid", gap: 14 }}>
-                <div style={{ color: noCount ? "#CBD5E1" : "#86EFAC", fontSize: 12, fontWeight: 700, textAlign: "center" }}>{noCount ? "Spots Grayed Out Until The Camera Can See Again" : "Built From The Camera — Same Spots"}</div>
+                <div style={{ color: noCount ? "#CBD5E1" : "#86EFAC", fontSize: 12, fontWeight: 700, textAlign: "center" }}>{noCount ? "From The Last Photo — Not Live Right Now" : "Built From The Camera — Same Spots"}</div>
                 {cams.map((c) => (
                   <div key={c.key}>
                     {many && <div style={{ fontSize: 14, fontWeight: 800, marginBottom: 4 }}>{c.name}</div>}
