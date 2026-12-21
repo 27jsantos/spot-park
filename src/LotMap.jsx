@@ -86,7 +86,8 @@ function CameraView({ cam, pick, onPick, small, dim }) {
           {spotNames(cam)[pick]}
         </span>
       )}
-      <img src={cam.uri} alt={cam.name + " camera photo"} style={{ ...(small ? { width: "100%", height: "100%", display: "block" } : { width: "100%", display: "block" }), ...(dim ? { filter: "grayscale(1) brightness(0.75)" } : {}) }} />
+      <img src={cam.uri} alt={cam.name + " camera photo"} style={{ ...(small ? { width: "100%", height: "100%", display: "block" } : { width: "100%", display: "block" }), }} />
+      {dim && <span style={{ position: "absolute", top: 6, right: 6, background: "#E5E7EB", color: "#374151", borderRadius: 10, padding: "3px 8px", fontSize: 11, fontWeight: 900, lineHeight: 1.2 }}>Offline</span>}
       {!dim && cam.preds.map((p, i) => {
         const box = { position: "absolute", left: pct(p.x - p.w / 2, cam.width), top: pct(p.y - p.h / 2, cam.height), width: pct(p.w, cam.width), height: pct(p.h, cam.height), boxSizing: "border-box" };
         const picked = i === pick;
@@ -228,14 +229,14 @@ export default function LotMap({ lot, onBack, canEdit, onEdit }) {
         </div>
         {live ? (
           <>
-            <div style={{ display: "flex", gap: 6, overflowX: "auto", paddingBottom: 14 }}>
+            <div className="no-scrollbar" style={{ display: "flex", gap: 6, overflowX: "auto", paddingBottom: 14, scrollbarWidth: "none" }}>
               {tabs.map((t) => <button key={t.key} type="button" aria-pressed={t.key === curTab} onClick={() => setTab(t.key)} style={pill(t.key === curTab)}>{t.name}</button>)}
             </div>
             {curTab === "all" && (
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
                 {[...cams, { key: "diagram" }].map((c) => (
                   <button key={c.key} type="button" aria-label={"Open " + (c.name || "Diagram")} onClick={() => setTab(c.key)}
-                    style={{ background: "none", border: "none", padding: 0, cursor: "pointer", textAlign: "left", color: "#FFFFFF" }}>
+                    style={{ background: "transparent", border: "none", boxShadow: "none", padding: 0, cursor: "pointer", textAlign: "left", color: "#FFFFFF" }}>
                     {c.key === "diagram" ? (
                       <CamDiagram cam={pickedCam || cams[0]} pick={pickIn(pickedCam || cams[0])} small dim={noCount} />
                     ) : (
@@ -288,7 +289,7 @@ export default function LotMap({ lot, onBack, canEdit, onEdit }) {
             <div style={{ fontSize: 13, fontWeight: 700, marginTop: 2 }}>Row {target.split("-")[0]} • Tap Another Green Spot To Change It</div>
           </div>
         )}
-        <button type="button" disabled={noCount} style={{ ...bigBtn(noCount ? "#64748B" : GREEN), ...(noCount ? { cursor: "default" } : {}) }} onClick={takeMe}>{offline ? "Take Me To A Spot (Off Until Camera Is Back)" : dark ? "Take Me To A Spot (Off Until It's Light)" : "Take Me To A Spot"}</button>
+        <button type="button" disabled={noCount} style={{ ...bigBtn(noCount ? "#64748B" : GREEN), ...(noCount ? { cursor: "default" } : {}) }} onClick={takeMe}>Take Me To A Spot</button>
         {dirUrl && <a href={dirUrl} target="_blank" rel="noreferrer" style={bigBtn("#3B6FE0")}>Get Directions To Lot</a>}
         {canEdit && (
           <>

@@ -230,7 +230,7 @@ export default function LiveParking({ onBack, onListLot, isAdmin }) {
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
                 <div>
                   <div style={{ fontWeight: 800, fontSize: 15 }}>{picked.name}</div>
-                  <div style={{ fontWeight: 700, fontSize: 13, color: lotTextColor(picked) }}>{noCount(picked) ? noCountText(picked) : picked.open_spots ? picked.open_spots + " Of " + picked.total_spots + " Spots Open" : "Full Right Now"}{picked.price ? <span style={{ color: "#000000" }}>{" · $" + picked.price + "/Hour"}</span> : null}</div>
+                  <div style={{ fontWeight: 700, fontSize: 13, color: lotTextColor(picked) }}>{noCount(picked) ? <span style={{ whiteSpace: "pre-line", color: "#334155" }}>{noCountText(picked).replace("Offline Since ", "Offline\nSince ")}</span> : picked.open_spots ? picked.open_spots + " Of " + picked.total_spots + " Spots Open" : "Full Right Now"}{picked.price ? <span style={{ color: "#000000" }}>{" · $" + picked.price + "/Hour"}</span> : null}</div>
                 </div>
                 <button onClick={() => setPicked(null)} aria-label="Close" style={{ minWidth: 44, minHeight: 44, border: "none", background: "#E5E7EB", borderRadius: 22, fontSize: 18, cursor: "pointer", color: "#000000" }}>✕</button>
               </div>
