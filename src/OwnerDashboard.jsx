@@ -57,7 +57,7 @@ function LotsTable({ lots, data, sel, onPick, compact }) {
             return (
               <tr key={l.id} onClick={() => onPick(String(l.id))} style={{ cursor: "pointer", background: on ? "#FFF7D6" : "transparent" }}>
                 <td style={{ ...td, color: "#000000" }}>{l.name}</td>
-                {!compact && <td style={{ ...td, color: GREEN }}>{r.open}</td>}
+                {!compact && <td style={{ ...td, color: GREEN }}>{r.open == null ? "—" : r.open}</td>}
                 <td style={{ ...td, color: fullColor(r.full) }}>{r.full == null ? "—" : r.full + "%"}</td>
                 <td style={td}>{r.carsIn.toLocaleString()}</td>
                 {!compact && <td style={{ ...td, fontWeight: 600, fontSize: 13 }}>{stayText(r.stay)}</td>}
@@ -117,7 +117,7 @@ export default function OwnerDashboard({ lots, onBack }) {
               <Stat label={sel === "all" ? "Total Cars In" : "Cars In Today"} value={cur.carsIn.toLocaleString()} color={GREEN} />
               <Stat label="Busiest Time" value={hourText(cur.busiest)} />
               <Stat label="Avg Stay" value={stayText(cur.stay)} />
-              <Stat label="Open Spots Now" value={String(cur.open)} color={GREEN} />
+              <Stat label="Open Spots Now" value={cur.open == null ? "—" : String(cur.open)} color={GREEN} />
               <Stat label="Full Right Now" value={cur.full == null ? "—" : cur.full + "%"} color={GOLD} />
               <Stat label="Passing Cars" value={(cur.passing || 0).toLocaleString()} color={BLUE} />
             </div>

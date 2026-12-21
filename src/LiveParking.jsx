@@ -6,6 +6,7 @@ import { supabase } from "./supabaseClient";
 import LotMap from "./LotMap";
 import LotSetup from "./LotSetup";
 import AddressInput from "./AddressInput";
+import { withBestCounts, noCount, noCountText } from "./liveLot";
 
 function GrabMap({ onMap }) {
   const map = useMap();
@@ -23,16 +24,21 @@ const ORANGE = "#E08A00";
 const RED = "#DC2626";
 const DEFAULT_CENTER = [40.6546, -73.5594];
 
+const GRAY = "#64748B";
+
 function lotColor(lot) {
+  if (noCount(lot)) return GRAY;
   if (!lot.open_spots) return RED;
   if (lot.open_spots / Math.max(lot.total_spots, 1) < 0.15) return ORANGE;
   return GREEN;
 }
 function lotTextColor(lot) {
   const c = lotColor(lot);
+  if (c === GRAY) return "#334155";
   return c === GREEN ? "#0E7A35" : c === ORANGE ? "#A85A00" : "#B91C1C";
 }
 function lotLabel(lot) {
+  if (noCount(lot)) return lot.count_source === "dark" ? "Too Dark" : "Offline";
   return lot.open_spots ? lot.open_spots + " Open" : "Full";
 }
 
@@ -120,6 +126,7 @@ export default function LiveParking({ onBack, onListLot, isAdmin }) {
     } else {
       setUsingSamples(false);
     }
+    if (rows.length && !String(rows[0].id).startsWith("sample-")) rows = await withBestCounts(rows);
     setLots(rows);
     setLoading(false);
   }
@@ -223,7 +230,7 @@ export default function LiveParking({ onBack, onListLot, isAdmin }) {
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
                 <div>
                   <div style={{ fontWeight: 800, fontSize: 15 }}>{picked.name}</div>
-                  <div style={{ fontWeight: 700, fontSize: 13, color: lotTextColor(picked) }}>{picked.open_spots ? picked.open_spots + " Of " + picked.total_spots + " Spots Open" : "Full Right Now"}{picked.price ? <span style={{ color: "#000000" }}>{" · $" + picked.price + "/Hour"}</span> : null}</div>
+                  <div style={{ fontWeight: 700, fontSize: 13, color: lotTextColor(picked) }}>{noCount(picked) ? noCountText(picked) : picked.open_spots ? picked.open_spots + " Of " + picked.total_spots + " Spots Open" : "Full Right Now"}{picked.price ? <span style={{ color: "#000000" }}>{" · $" + picked.price + "/Hour"}</span> : null}</div>
                 </div>
                 <button onClick={() => setPicked(null)} aria-label="Close" style={{ minWidth: 44, minHeight: 44, border: "none", background: "#E5E7EB", borderRadius: 22, fontSize: 18, cursor: "pointer", color: "#000000" }}>✕</button>
               </div>
@@ -243,17 +250,17 @@ export default function LiveParking({ onBack, onListLot, isAdmin }) {
             <div style={{ flex: 1, overflowY: "auto", paddingBottom: 12 }}>
               {!loading && sorted.length === 0 && <div style={{ color: "#000000", fontWeight: 700, fontSize: 14, textAlign: "center", marginTop: 16 }}>No Live Spots Or Lots Near You Yet. Check Back Soon.</div>}
               {sorted.map((lot) => (
-                <button key={lot.id} onClick={() => openLot(lot)} style={{ width: "100%", display: "flex", alignItems: "center", background: "#FFFFFF", border: "1.5px solid #D5DCE8", borderRadius: 14, padding: "10px 12px", marginBottom: 8, minHeight: 62, cursor: "pointer", textAlign: "left", color: "#000000" }}>
+                <button key={lot.id} onClick={() => openLot(lot)} style={{ width: "100%", display: "flex", alignItems: "center", background: noCount(lot) ? "#CBD5E1" : "#FFFFFF", border: "1.5px solid #D5DCE8", borderRadius: 14, padding: "10px 12px", marginBottom: 8, minHeight: 62, cursor: "pointer", textAlign: "left", color: "#000000" }}>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontWeight: 800, fontSize: 15, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{lot.name}</div>
                     <div style={{ fontWeight: 600, fontSize: 12.5, marginTop: 1 }}>
                       {lot.distance != null ? lot.distance + " Mi" : ""}{lot.distance != null && lot.price ? " · " : ""}{lot.price ? "$" + lot.price + "/Hour" : ""}
                     </div>
-                    <div style={{ fontWeight: 600, fontSize: 11, marginTop: 2 }}>{agoText(lot.updated_at)}</div>
+                    <div style={{ fontWeight: 600, fontSize: 11, marginTop: 2 }}>{noCount(lot) ? noCountText(lot) : (lot.count_source === "camera" ? "Live Camera · " : "") + agoText(lot.updated_at)}</div>
                   </div>
                   <div style={{ textAlign: "right" }}>
-                    <div style={{ fontSize: 20, fontWeight: 900, color: lotTextColor(lot), lineHeight: 1 }}>{lot.open_spots ? lot.open_spots : "Full"}</div>
-                    <div style={{ fontSize: 11, fontWeight: 800 }}>{lot.open_spots ? "Open" : ""}</div>
+                    <div style={{ fontSize: noCount(lot) ? 17 : 20, fontWeight: 900, color: lotTextColor(lot), lineHeight: 1 }}>{noCount(lot) ? (lot.count_source === "dark" ? "Dark" : "Offline") : lot.open_spots ? lot.open_spots : "Full"}</div>
+                    <div style={{ fontSize: 11, fontWeight: 800 }}>{!noCount(lot) && lot.open_spots ? "Open" : ""}</div>
                   </div>
                 </button>
               ))}

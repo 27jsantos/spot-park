@@ -13,6 +13,7 @@ function toCam(data) {
   if (!t) return null;
   return {
     offline: Date.now() - t > FRESH_MS,
+    dark: data.open_spots === -1, // the Lot Box sends -1 when it is too dark to see
     key: data.lot_id,
     name: data.cam_name || "Camera " + (data.cam_order || 1),
     order: data.cam_order || 1,
@@ -34,6 +35,62 @@ export async function fetchLiveCams(lotId) {
   } catch (e) {
     return [];
   }
+}
+
+// One rule for "how many spots are open", used by the map pins, the Live list, the Lot View and the Diagram:
+// only cameras that sent a scan in the last 10 minutes AND could see (not too dark) are counted.
+export function camCounts(cams) {
+  const seeing = (cams || []).filter((c) => !c.offline && !c.dark);
+  if (seeing.length === 0) return null;
+  return {
+    open: seeing.reduce((s, c) => s + c.preds.filter((p) => p.empty).length, 0),
+    total: seeing.reduce((s, c) => s + c.preds.length, 0),
+    updated_at: new Date(Math.max(...seeing.map((c) => c.time.getTime()))).toISOString(),
+  };
+}
+
+// "live" = a camera is counting, "dark" = cameras are on but it's too dark to see,
+// "offline" = no camera sent anything for 10 minutes, null = this lot has no cameras.
+export function camStatus(cams) {
+  if (!cams || cams.length === 0) return null;
+  if (cams.some((c) => !c.offline && !c.dark && c.preds.length > 0)) return "live";
+  if (cams.some((c) => !c.offline && c.dark)) return "dark";
+  return "offline";
+}
+
+// Adds the best count to each lot. Lots with cameras only ever show the camera's number:
+// if the camera is offline or it's too dark, open_spots is null and count_source says why.
+// Lots without cameras keep the owner's own numbers (count_source "owner").
+export async function withBestCounts(lots) {
+  if (!lots.length) return lots;
+  let rows = [];
+  try {
+    const ids = lots.map((l) => String(l.id));
+    const { data } = await supabase.from("lot_live").select("*").or(ids.map((i) => `lot_id.eq.${i},lot_id.like.${i}:*`).join(","));
+    rows = data || [];
+  } catch (e) {}
+  const cams = rows.map(toCam).filter(Boolean);
+  return lots.map((lot) => {
+    const id = String(lot.id);
+    const mine = cams.filter((c) => c.key === id || c.key.startsWith(id + ":"));
+    const owner = { owner_open_spots: lot.open_spots, owner_total_spots: lot.total_spots, owner_updated_at: lot.updated_at };
+    const status = camStatus(mine);
+    if (!status) return { ...lot, ...owner, count_source: "owner" };
+    const cc = camCounts(mine);
+    if (status === "live" && cc) return { ...lot, ...owner, open_spots: cc.open, total_spots: cc.total, updated_at: cc.updated_at, count_source: "camera" };
+    const newest = new Date(Math.max(...mine.map((c) => c.time.getTime()))).toISOString();
+    return { ...lot, ...owner, open_spots: null, updated_at: newest, count_source: status };
+  });
+}
+
+// Words for a lot whose camera can't count right now (list, map pin, popup).
+export function noCountText(lot) {
+  if (lot.count_source === "dark") return "Too Dark For The Camera Right Now";
+  if (lot.count_source === "offline") return "Camera Offline Since " + lastSeenText(new Date(lot.updated_at));
+  return "";
+}
+export function noCount(lot) {
+  return lot.count_source === "dark" || lot.count_source === "offline";
 }
 
 // Just the first camera (older screens use this).

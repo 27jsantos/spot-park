@@ -50,13 +50,15 @@ export async function loadOwnerStats(lots) {
   const live = liveRes.data || [];
   const byLot = {};
   const allHours = Array(24).fill(0);
+  let anyCount = false;
   let allIn = 0, allPass = 0, allOpen = 0, allTotal = 0, staySum = 0, stayW = 0, lastUpdate = null;
 
   lots.forEach((lot) => {
     const id = String(lot.id);
     const rows = stats.filter((r) => r.lot_id === id);
     // all cameras of this lot that sent something in the last 10 minutes, added up
-    const camRows = live.filter((r) => (r.lot_id === id || r.lot_id.startsWith(id + ":")) && r.updated_at && Date.now() - Date.parse(r.updated_at) < FRESH_MS);
+    const camRows = live.filter((r) => (r.lot_id === id || r.lot_id.startsWith(id + ":")) && r.updated_at && Date.now() - Date.parse(r.updated_at) < FRESH_MS && r.open_spots !== -1); // -1 = too dark to see
+    const hasCams = live.some((r) => r.lot_id === id || r.lot_id.startsWith(id + ":"));
     const fresh = camRows.length > 0;
     const stays = camRows.map((r) => r.avg_stay_min).filter((v) => v != null);
     const lv = fresh ? {
@@ -72,15 +74,16 @@ export async function loadOwnerStats(lots) {
     const passing = addUp(rows, today ? { value: lv.passing_cars, at: lv.updated_at } : null, "passing_cars").total;
     let open, spots;
     if (fresh) { open = lv.open_spots || 0; spots = (lv.open_spots || 0) + (lv.taken_spots || 0); }
+    else if (hasCams) { open = null; spots = null; } // camera offline or too dark: no number
     else { open = lot.open_spots || 0; spots = lot.total_spots || 0; }
-    const full = spots > 0 ? Math.round(((spots - open) / spots) * 100) : null;
+    const full = open != null && spots > 0 ? Math.round(((spots - open) / spots) * 100) : null;
     let stay = fresh && lv.avg_stay_min != null ? lv.avg_stay_min : null;
     if (stay == null) for (let i = rows.length - 1; i >= 0; i--) if (rows[i].avg_stay_min != null) { stay = rows[i].avg_stay_min; break; }
     const best = total > 0 ? hours.indexOf(Math.max(...hours)) : null;
     const upd = fresh ? new Date(lv.updated_at) : lot.updated_at ? new Date(lot.updated_at) : null;
     byLot[id] = { lot, carsIn: total, passing, hours, busiest: best, stay, open, spots, full, live: !!fresh, updated: upd };
     hours.forEach((v, i) => (allHours[i] += v));
-    allIn += total; allPass += passing; allOpen += open; allTotal += spots;
+    allIn += total; allPass += passing; if (open != null) { allOpen += open; allTotal += spots; anyCount = true; }
     if (stay != null) { stayW += Math.max(1, total); staySum += stay * Math.max(1, total); }
     if (upd && (!lastUpdate || upd > lastUpdate)) lastUpdate = upd;
   });
@@ -89,7 +92,7 @@ export async function loadOwnerStats(lots) {
     carsIn: allIn, passing: allPass, hours: allHours,
     busiest: allIn > 0 ? allHours.indexOf(Math.max(...allHours)) : null,
     stay: stayW ? staySum / stayW : null,
-    open: allOpen, spots: allTotal,
+    open: anyCount ? allOpen : null, spots: anyCount ? allTotal : null,
     full: allTotal > 0 ? Math.round(((allTotal - allOpen) / allTotal) * 100) : null,
     updated: lastUpdate,
   };

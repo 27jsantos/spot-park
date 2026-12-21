@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { defaultLayout, fixLayout, blocks, spotId, rowName, allSpots, cameraForRow, demoTaken, tickTaken, closestOpen } from "./lotLayout";
-import { fetchLiveCams, agoText, lastSeenText, diagramRows, placeRow, nearestOpen, spotNames, ROW_LETTERS } from "./liveLot";
+import { fetchLiveCams, camCounts, camStatus, agoText, lastSeenText, diagramRows, placeRow, nearestOpen, spotNames, ROW_LETTERS } from "./liveLot";
 
 // Live Lot View (option 7): the lot drawn from above. Cars show where spots are taken,
 // green "P" boxes show open spots. When a Lot Box camera is sending, it shows the real camera view instead.
@@ -77,7 +77,7 @@ export function LotGrid({ layout, mode, taken, target, selected, onTapSpot }) {
 
 // The real camera photo. Open spots glow green, cars get a red box,
 // the picked spot glows gold. Click a green spot to pick it.
-function CameraView({ cam, pick, onPick, small }) {
+function CameraView({ cam, pick, onPick, small, dim }) {
   const pct = (v, total) => (v / total) * 100 + "%";
   return (
     <div style={{ position: "relative", width: "100%", aspectRatio: small ? "3 / 2" : undefined, borderRadius: small ? 8 : 12, overflow: "hidden", lineHeight: 0, marginBottom: small ? 0 : 6 }}>
@@ -86,8 +86,8 @@ function CameraView({ cam, pick, onPick, small }) {
           {spotNames(cam)[pick]}
         </span>
       )}
-      <img src={cam.uri} alt={cam.name + " camera photo"} style={small ? { width: "100%", height: "100%", display: "block" } : { width: "100%", display: "block" }} />
-      {cam.preds.map((p, i) => {
+      <img src={cam.uri} alt={cam.name + " camera photo"} style={{ ...(small ? { width: "100%", height: "100%", display: "block" } : { width: "100%", display: "block" }), ...(dim ? { filter: "grayscale(1) brightness(0.75)" } : {}) }} />
+      {!dim && cam.preds.map((p, i) => {
         const box = { position: "absolute", left: pct(p.x - p.w / 2, cam.width), top: pct(p.y - p.h / 2, cam.height), width: pct(p.w, cam.width), height: pct(p.h, cam.height), boxSizing: "border-box" };
         const picked = i === pick;
         if (!p.empty) return <div key={i} style={{ ...box, border: (small ? 1 : 2) + "px solid #DC2626", pointerEvents: "none" }} />;
@@ -104,7 +104,7 @@ function CameraView({ cam, pick, onPick, small }) {
 
 // Diagram built from the camera: red cars = taken, green "P" = open (with its name, like "F4"),
 // gold = your spot. Back row (A) on top, front row at the bottom by the Entrance.
-function CamDiagram({ cam, pick, onPick, small }) {
+function CamDiagram({ cam, pick, onPick, small, dim }) {
   const rows = diagramRows(cam);
   const rowH = small ? Math.max(6, Math.floor(100 / Math.max(1, rows.length)) - 2) : 52;
   return (
@@ -118,6 +118,7 @@ function CamDiagram({ cam, pick, onPick, small }) {
               const name = (ROW_LETTERS[r] || "Z") + (k + 1);
               const pos = { position: "absolute", left: it.x / 10 + "%", top: small ? 1 : 4, width: it.w / 10 + "%", height: rowH - (small ? 3 : 8), boxSizing: "border-box" };
               const lane = !small && <div key={"l" + it.i} style={{ position: "absolute", left: "calc(" + it.x / 10 + "% - 3px)", top: 0, width: 1.5, height: rowH, background: "rgba(255,255,255,0.85)", pointerEvents: "none" }} />;
+              if (dim) return [lane, <div key={it.i} style={{ ...pos, borderRadius: small ? 2 : 5, background: "#94A3B8", pointerEvents: "none" }} />];
               if (!it.empty && !picked) {
                 return [lane, (
                   <div key={it.i} style={{ ...pos, borderRadius: small ? 2 : 6, background: "#DC2626", padding: small ? 0 : "5px 3px 0", pointerEvents: "none" }}>
@@ -173,13 +174,18 @@ export default function LotMap({ lot, onBack, canEdit, onEdit }) {
   const curTab = tab === "diagram" || (tab === "all" && many) || keys.includes(tab) ? tab : many ? "all" : keys[0];
   const curCam = cams.find((c) => c.key === curTab);
   const spots = allSpots(layout);
-  const open = live ? cams.reduce((s, c) => s + c.preds.filter((p) => p.empty).length, 0) : spots.filter((id) => !taken.has(id)).length;
-  const total = live ? cams.reduce((s, c) => s + c.preds.length, 0) : spots.length;
+  // Same rule as the Live list: only cameras that scanned in the last 10 minutes and can see are counted.
+  const camNow = camCounts(cams);
+  const status = camStatus(cams); // "live" | "dark" | "offline" | null (no cameras)
+  const noCount = status === "dark" || status === "offline";
+  const open = camNow ? camNow.open : spots.filter((id) => !taken.has(id)).length;
+  const total = camNow ? camNow.total : spots.length;
   const pickIn = (cam) => (pick && pick.cam === cam.key ? pick.i : null);
   const choose = (cam) => (i) => setPick({ cam: cam.key, i });
   const pickedCam = pick && cams.find((c) => c.key === pick.cam);
 
   function takeMe() {
+    if (noCount) return;
     if (live) {
       const order = curCam ? [curCam, ...cams.filter((c) => c !== curCam)] : cams;
       for (const c of order) {
@@ -194,7 +200,8 @@ export default function LotMap({ lot, onBack, canEdit, onEdit }) {
   }
   const dirUrl = lot.latitude && lot.longitude ? "https://www.google.com/maps/dir/?api=1&destination=" + lot.latitude + "," + lot.longitude : null;
   const leg = (c, t) => <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontWeight: 700, fontSize: 13 }}><span style={{ width: 16, height: 16, borderRadius: 4, background: c, display: "block" }} />{t}</span>;
-  const offline = live && cams.every((c) => c.offline);
+  const offline = status === "offline";
+  const dark = status === "dark";
   const newest = live ? new Date(Math.max(...cams.map((c) => c.time.getTime()))) : null;
   const tabs = live ? [...(many ? [{ key: "all", name: "All" }] : []), ...cams.map((c) => ({ key: c.key, name: c.name })), { key: "diagram", name: "Diagram" }] : [];
   const pill = (on) => ({ minHeight: 44, padding: "0 16px", borderRadius: 22, border: "none", background: on ? GOLD : "#33528C", color: on ? NAVY : "#FFFFFF", fontSize: 14, fontWeight: 800, cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0 });
@@ -204,15 +211,20 @@ export default function LotMap({ lot, onBack, canEdit, onEdit }) {
       <div style={col}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
           <button type="button" onClick={onBack} style={backBtn}>← Back</button>
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 6, background: offline ? "#E5E7EB" : "#DDF5E5", color: offline ? "#374151" : "#0E6B2E", fontWeight: 800, fontSize: 12, borderRadius: 20, padding: "5px 10px" }}>
-            <span style={{ width: 8, height: 8, borderRadius: 4, background: offline ? "#6B7280" : GREEN, display: "block" }} />{offline ? "Camera Offline" : live ? "Live Camera" : "Demo"}
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 6, background: noCount ? "#E5E7EB" : "#DDF5E5", color: noCount ? "#374151" : "#0E6B2E", fontWeight: 800, fontSize: 12, borderRadius: 20, padding: "5px 10px" }}>
+            <span style={{ width: 8, height: 8, borderRadius: 4, background: noCount ? "#6B7280" : GREEN, display: "block" }} />{offline ? "Camera Offline" : dark ? "Too Dark To See" : live ? "Live Camera" : "Demo"}
           </span>
         </div>
         <h1 style={titleSt}>Live Lot View</h1>
         <div style={subSt}>{lot.name}</div>
         <div style={{ ...card, padding: "10px 0", marginBottom: 14 }}>
-          <div style={{ color: GREEN, fontSize: 24, fontWeight: 900 }}>{open} Spots Open</div>
-          <div style={{ fontSize: 13, fontWeight: 700 }}>Out Of {total}</div>
+          {noCount ? (<>
+            <div style={{ color: "#4B5563", fontSize: 24, fontWeight: 900 }}>Open Spots Unknown</div>
+            <div style={{ fontSize: 13, fontWeight: 700 }}>{offline ? "Camera Offline Since " + lastSeenText(newest) : "Too Dark For The Camera To See"}</div>
+          </>) : (<>
+            <div style={{ color: GREEN, fontSize: 24, fontWeight: 900 }}>{open} Spots Open</div>
+            <div style={{ fontSize: 13, fontWeight: 700 }}>Out Of {total}</div>
+          </>)}
         </div>
         {live ? (
           <>
@@ -225,13 +237,13 @@ export default function LotMap({ lot, onBack, canEdit, onEdit }) {
                   <button key={c.key} type="button" aria-label={"Open " + (c.name || "Diagram")} onClick={() => setTab(c.key)}
                     style={{ background: "none", border: "none", padding: 0, cursor: "pointer", textAlign: "left", color: "#FFFFFF" }}>
                     {c.key === "diagram" ? (
-                      <CamDiagram cam={pickedCam || cams[0]} pick={pickIn(pickedCam || cams[0])} small />
+                      <CamDiagram cam={pickedCam || cams[0]} pick={pickIn(pickedCam || cams[0])} small dim={noCount} />
                     ) : (
                       <div style={{ position: "relative" }}>
-                        <CameraView cam={c} pick={pickIn(c)} small />
-                        <span style={{ position: "absolute", top: 6, right: 6, background: "#FFFFFF", borderRadius: 11, padding: "3px 8px", color: GREEN, fontSize: 11, fontWeight: 900 }}>
+                        <CameraView cam={c} pick={pickIn(c)} small dim={noCount} />
+                        {!noCount && <span style={{ position: "absolute", top: 6, right: 6, background: "#FFFFFF", borderRadius: 11, padding: "3px 8px", color: GREEN, fontSize: 11, fontWeight: 900 }}>
                           {c.preds.filter((p) => p.empty).length} Open
-                        </span>
+                        </span>}
                       </div>
                     )}
                     <div style={{ fontSize: 13, fontWeight: 800, marginTop: 4 }}>{c.name || "Diagram"}</div>
@@ -239,20 +251,20 @@ export default function LotMap({ lot, onBack, canEdit, onEdit }) {
                 ))}
               </div>
             )}
-            {curCam && <CameraView cam={curCam} pick={pickIn(curCam)} onPick={choose(curCam)} />}
+            {curCam && <CameraView cam={curCam} pick={pickIn(curCam)} onPick={noCount ? undefined : choose(curCam)} dim={noCount} />}
             {curTab === "diagram" && (
               <div style={{ display: "grid", gap: 14 }}>
-                <div style={{ color: "#86EFAC", fontSize: 12, fontWeight: 700, textAlign: "center" }}>Built From The Camera — Same Spots</div>
+                <div style={{ color: noCount ? "#CBD5E1" : "#86EFAC", fontSize: 12, fontWeight: 700, textAlign: "center" }}>{noCount ? "Spots Grayed Out Until The Camera Can See Again" : "Built From The Camera — Same Spots"}</div>
                 {cams.map((c) => (
                   <div key={c.key}>
                     {many && <div style={{ fontSize: 14, fontWeight: 800, marginBottom: 4 }}>{c.name}</div>}
-                    <CamDiagram cam={c} pick={pickIn(c)} onPick={choose(c)} />
+                    <CamDiagram cam={c} pick={pickIn(c)} onPick={noCount ? undefined : choose(c)} dim={noCount} />
                   </div>
                 ))}
               </div>
             )}
-            <div style={{ color: "#86EFAC", fontSize: 12, fontWeight: 700, textAlign: "center", margin: "8px 0 14px" }}>
-              {offline ? "Camera Offline • Last Update " + lastSeenText(newest) : "Updated " + agoText(newest)}  •  {curTab === "all" ? "Tap A Camera To Open It Big" : "Tap A Green Spot To Pick It"}
+            <div style={{ color: noCount ? "#CBD5E1" : "#86EFAC", fontSize: 12, fontWeight: 700, textAlign: "center", margin: "8px 0 14px" }}>
+              {offline ? "Last Photo From " + lastSeenText(newest) : dark ? "Counts Come Back When It's Light Enough" : "Updated " + agoText(newest) + "  •  " + (curTab === "all" ? "Tap A Camera To Open It Big" : "Tap A Green Spot To Pick It")}
             </div>
           </>
         ) : (
@@ -264,7 +276,7 @@ export default function LotMap({ lot, onBack, canEdit, onEdit }) {
         <div style={{ display: "flex", justifyContent: "center", gap: 18, margin: "12px 0 10px" }}>
           {leg("#22C55E", "Open")}{leg(live ? "#DC2626" : "#CBD5E1", "Taken")}{leg(GOLD, "Your Spot")}
         </div>
-        {live && pickedCam && (
+        {live && !noCount && pickedCam && (
           <div style={card}>
             <div style={{ color: NAVY, fontSize: 22, fontWeight: 900 }}>Your Spot: {spotNames(pickedCam)[pick.i]}</div>
             <div style={{ fontSize: 13, fontWeight: 700, marginTop: 2 }}>{(many ? pickedCam.name + " Camera • " : "") + "Row " + String(spotNames(pickedCam)[pick.i] || "").replace(/[0-9]/g, "")} • Same Spot On The Camera And The Diagram</div>
@@ -276,7 +288,7 @@ export default function LotMap({ lot, onBack, canEdit, onEdit }) {
             <div style={{ fontSize: 13, fontWeight: 700, marginTop: 2 }}>Row {target.split("-")[0]} • Tap Another Green Spot To Change It</div>
           </div>
         )}
-        <button type="button" style={bigBtn(GREEN)} onClick={takeMe}>Take Me To A Spot</button>
+        <button type="button" disabled={noCount} style={{ ...bigBtn(noCount ? "#64748B" : GREEN), ...(noCount ? { cursor: "default" } : {}) }} onClick={takeMe}>{offline ? "Take Me To A Spot (Off Until Camera Is Back)" : dark ? "Take Me To A Spot (Off Until It's Light)" : "Take Me To A Spot"}</button>
         {dirUrl && <a href={dirUrl} target="_blank" rel="noreferrer" style={bigBtn("#3B6FE0")}>Get Directions To Lot</a>}
         {canEdit && (
           <>
