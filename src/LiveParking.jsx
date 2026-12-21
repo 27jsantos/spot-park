@@ -213,9 +213,9 @@ export default function LiveParking({ onBack, onListLot, isAdmin }) {
           <button
             aria-label="Go to my location"
             onClick={() => { if (navigator.geolocation) navigator.geolocation.getCurrentPosition((p) => setTarget({ center: [p.coords.latitude, p.coords.longitude], zoom: 14 })); }}
-            style={{ position: "absolute", top: 62, left: 10, zIndex: 1001, width: 40, height: 40, borderRadius: 8, border: "none", background: "#FFFFFF", boxShadow: "0 2px 6px rgba(0,0,0,0.2)", fontSize: 16, cursor: "pointer", padding: 0 }}
+            style={{ position: "absolute", top: 74, left: 10, zIndex: 1001, width: 40, height: 40, borderRadius: 8, border: "none", background: "#FFFFFF", boxShadow: "0 2px 6px rgba(0,0,0,0.2)", fontSize: 16, cursor: "pointer", padding: 0 }}
           >📍</button>
-          <div style={{ position: "absolute", top: 62, right: 10, zIndex: 1001, display: "flex", flexDirection: "column", gap: 6 }}>
+          <div style={{ position: "absolute", top: 74, right: 10, zIndex: 1001, display: "flex", flexDirection: "column", gap: 6 }}>
             <button aria-label="Zoom in" onClick={() => mapObj && mapObj.zoomIn()} style={{ width: 40, height: 40, borderRadius: 8, border: "none", background: "#FFFFFF", boxShadow: "0 2px 6px rgba(0,0,0,0.2)", fontSize: 20, fontWeight: 700, color: "#1E2233", cursor: "pointer", padding: 0 }}>+</button>
             <button aria-label="Zoom out" onClick={() => mapObj && mapObj.zoomOut()} style={{ width: 40, height: 40, borderRadius: 8, border: "none", background: "#FFFFFF", boxShadow: "0 2px 6px rgba(0,0,0,0.2)", fontSize: 20, fontWeight: 700, color: "#1E2233", cursor: "pointer", padding: 0 }}>−</button>
             <button
@@ -226,7 +226,7 @@ export default function LiveParking({ onBack, onListLot, isAdmin }) {
           </div>
 
           {picked && (
-            <div style={{ position: "absolute", top: 62, left: 58, right: 58, zIndex: 1003, background: "#FFFFFF", borderRadius: 14, padding: 12, boxShadow: "0 4px 12px rgba(0,0,0,.2)", color: "#000000" }}>
+            <div style={{ position: "absolute", top: 74, left: 58, right: 58, zIndex: 1003, background: "#FFFFFF", borderRadius: 14, padding: 12, boxShadow: "0 4px 12px rgba(0,0,0,.2)", color: "#000000" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
                 <div>
                   <div style={{ fontWeight: 800, fontSize: 15 }}>{picked.name}</div>

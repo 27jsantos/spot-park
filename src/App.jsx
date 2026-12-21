@@ -499,7 +499,7 @@ export default function App() {
           <button
             onClick={goToMyLocation}
             title="My location" aria-label="Go to my location"
-            style={{ position: "absolute", top: 62, left: 10, background: "#FFFFFF", border: "none", borderRadius: 8, padding: 0, width: 40, height: 40, fontSize: 16, fontWeight: 700, color: "#1E2233", cursor: "pointer", boxShadow: "0 2px 6px rgba(0,0,0,0.2)", zIndex: 1000 }}
+            style={{ position: "absolute", top: 74, left: 10, background: "#FFFFFF", border: "none", borderRadius: 8, padding: 0, width: 40, height: 40, fontSize: 16, fontWeight: 700, color: "#1E2233", cursor: "pointer", boxShadow: "0 2px 6px rgba(0,0,0,0.2)", zIndex: 1000 }}
           >
             📍
           </button>
