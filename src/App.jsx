@@ -8,6 +8,7 @@ import { unreadSummary, loadHostReviews, requestCounts, onUnreadChange } from ".
 import AddressInput from "./AddressInput";
 import VehicleProfile from "./VehicleProfile";
 import Auth from "./Auth";
+import Landing from "./Landing";
 import AddSpace from "./AddSpace";
 import HostDashboard from "./HostDashboard";
 import MyReservations from "./MyReservations";
@@ -80,6 +81,13 @@ function fitStatus(space, vehicle) {
   if (wClear < 1.5 || lClear < 2.5) return "tight";
   return "good";
 }
+
+// Fit badge on listing cards (on the navy card / dark photo badge).
+const FIT_BADGE = {
+  good: { label: "Fits Your", mark: "✓", short: "Fits ✓", color: "#6EE7A0" },
+  tight: { label: "Tight For Your", mark: "", short: "Tight", color: "#FCD34D" },
+  bad: { label: "Too Small For Your", mark: "", short: "Too Small", color: "#FCA5A5" },
+};
 
 const FIT_COPY = {
   good: { label: "Fits Your", ring: "#639922", bg: "#EAF3DE", text: "#3B6D11" },
@@ -172,6 +180,7 @@ export default function App() {
   const myNames = useNames([user && user.id]);
   const shownName = myName || (user && myNames[user.id]) || (user && user.user_metadata && user.user_metadata.first_name) || "";
   const [checkingSession, setCheckingSession] = useState(true);
+  const [showLanding, setShowLanding] = useState(() => window.location.hash !== "#login");
   const [vehicle, setVehicle] = useState(DEFAULT_VEHICLE);
   const [selectedSpace, setSelectedSpace] = useState(null);
   const [bookAgain, setBookAgain] = useState(null);
@@ -345,7 +354,13 @@ export default function App() {
   }
 
   if (checkingSession) return null;
-  if (!user) return <Auth onLoggedIn={(u) => { setUser(u); ensureMyProfile(u); }} />;
+  if (!user && showLanding) return <Landing onLogIn={() => { setShowLanding(false); window.scrollTo(0, 0); }} />;
+  if (!user) return (
+    <>
+      <button type="button" onClick={() => setShowLanding(true)} style={{ position: "fixed", top: 14, left: 14, zIndex: 50, background: "#3B4F73", color: "#FFFFFF", border: "none", borderRadius: 8, minHeight: 44, padding: "0 14px", fontSize: 14, cursor: "pointer" }}>← Back</button>
+      <Auth onLoggedIn={(u) => { setUser(u); ensureMyProfile(u); }} />
+    </>
+  );
 
   if (addingSpace) {
     return (
@@ -567,14 +582,14 @@ export default function App() {
           <button
             onClick={() => openDash("host")}
             aria-label={`Host Dashboard${newHost + newRequests + newReviews > 0 ? `, ${newHost} new messages, ${newRequests} requests, ${newReviews} reviews` : ""}`}
-            style={{ width: "100%", background: "#FFD60A", color: "#000000", fontWeight: 800, border: "none", padding: 11, borderRadius: 10, marginBottom: 8, fontSize: 14, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 44, boxSizing: "border-box", }}
+            style={{ width: "100%", background: "#3B6FE0", color: "#FFFFFF", fontWeight: 800, border: "none", padding: 11, borderRadius: 10, marginBottom: 8, fontSize: 14, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 44, boxSizing: "border-box", }}
           >
             Host Dashboard
             {newHost + newRequests + newReviews > 0 && <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", background: "#DC2626", color: "#FFFFFF", fontSize: 12, fontWeight: 800, borderRadius: 11, minWidth: 22, height: 22, padding: "0 6px", boxSizing: "border-box" }}>{newHost + newRequests + newReviews}</span>}
           </button>
           <button
             onClick={() => setAddingSpace(true)}
-            style={{ width: "100%", background: "#3B6FE0", color: "#FFFFFF", border: "none", padding: 11, borderRadius: 10, marginBottom: 8, fontWeight: 800, fontSize: 14, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 44, boxSizing: "border-box", }}
+            style={{ width: "100%", background: "#F5C542", color: "#0D2C64", border: "none", padding: 11, borderRadius: 10, marginBottom: 8, fontWeight: 800, fontSize: 14, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 44, boxSizing: "border-box", }}
           >
             + List A Space
           </button>
@@ -599,30 +614,36 @@ export default function App() {
           )}
 
           {!loading && visibleSpaces.map((s) => {
-            const status = fitStatus(s, vehicle);
-            const c = FIT_COPY[status];
+            // Listing card: price + fit on the photo, Hours / Size / Distance row, gold Reserve button.
+            const f = FIT_BADGE[fitStatus(s, vehicle)];
             const ratingInfo = ratings[s.id];
+            const daily = s.allow_hourly === false && s.daily_price;
+            const box = (label, value, color) => (
+              <div style={{ flex: 1, minWidth: 0, background: "rgba(255,255,255,0.12)", borderRadius: 8, padding: "7px 8px" }}>
+                <div style={{ color: "#E6ECF8", fontSize: 11, fontWeight: 600 }}>{label}</div>
+                <div style={{ color: color || "#FFFFFF", fontSize: 14, fontWeight: 800, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{value}</div>
+              </div>
+            );
+            const badge = { position: "absolute", bottom: 10, borderRadius: 8, padding: "5px 9px", fontWeight: 800, pointerEvents: "none", zIndex: 2 };
             return (
-              <div
-                key={s.id}
-                onClick={() => setSelectedSpace(s)}
-                style={{ background: "#FFFFFF", border: "none", borderRadius: 14, marginBottom: 10, cursor: "pointer", overflow: "hidden" }}
-              >
-                <div style={{ position: "relative", aspectRatio: "4 / 3", margin: "12px 12px 0", borderRadius: 8, overflow: "hidden", background: "#C9D6EE", display: "flex", alignItems: "center", justifyContent: "center", color: "#1E2233", fontSize: 12, fontWeight: 700 }}>
+              <div key={s.id} role="button" tabIndex={0} onClick={() => setSelectedSpace(s)} onKeyDown={(e) => { if (e.key === "Enter") setSelectedSpace(s); }}
+                style={{ background: "#2456B0", border: "1.5px solid #6E92D6", borderRadius: 14, marginBottom: 14, cursor: "pointer", overflow: "hidden", color: "#FFFFFF" }}>
+                <div style={{ position: "relative", aspectRatio: "16 / 10", background: "#3A63B5", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 700 }}>
                   {(s.photo_urls && s.photo_urls.length > 0 ? s.photo_urls[0] : s.photo_url) ? <PhotoCarousel urls={s.photo_urls && s.photo_urls.length > 0 ? s.photo_urls : [s.photo_url]} label={"Photo of " + s.name} /> : "Photo Coming Soon"}
-                  {s.distance != null && <div style={{ position: "absolute", top: 8, left: 8, background: "#FFFFFF", color: "#1E2233", fontSize: 11, fontWeight: 800, padding: "3px 8px", borderRadius: 20 }}>{s.distance} mi away</div>}
+                  <div style={{ ...badge, left: 10, background: "#F5B800", color: "#0B2350", fontSize: 14, fontWeight: 900 }}>${daily ? s.daily_price + "/day" : s.price + "/hr"}</div>
+                  <div style={{ ...badge, right: 10, background: "rgba(11,35,80,0.88)", color: f.color, fontSize: 12, maxWidth: "58%", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{f.label} {vehicle.label} {f.mark}</div>
                 </div>
-                <div style={{ padding: 12, textAlign: "center" }}>
-                  <div style={{ fontSize: 18, fontWeight: 700, textDecoration: "underline", color: "#1E2233", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{s.name}</div>
-                  <div style={{ fontSize: 14, color: "#000000", margin: "12px 0 14px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>Available {s.hours}</div>
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 6 }}>
-                    <div style={{ background: "#DCE6FF", borderRadius: 8, padding: "0 4px", height: 58, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", minWidth: 0, overflow: "hidden", boxSizing: "border-box" }}><div style={{ fontSize: 15, fontWeight: 700, color: "#1E2233", whiteSpace: "nowrap" }}>${s.allow_hourly === false && s.daily_price ? s.daily_price : s.price}</div><div style={{ fontSize: 12, color: "#000000" }}>{s.allow_hourly === false && s.daily_price ? "per day" : "per hour"}</div></div>
-                    <div style={{ background: "#DCE6FF", borderRadius: 8, padding: "0 4px", height: 58, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", minWidth: 0, overflow: "hidden", boxSizing: "border-box" }}><div style={{ fontSize: 15, fontWeight: 700, color: "#1E2233", whiteSpace: "nowrap" }}>{ratingInfo ? `⭐ ${ratingInfo.avg}` : "⭐ New"}</div><div style={{ fontSize: 12, color: "#000000" }}>{ratingInfo ? `${ratingInfo.count} review${ratingInfo.count === 1 ? "" : "s"}` : "no reviews"}</div></div>
-                    <div style={{ background: "#DCE6FF", borderRadius: 8, padding: "0 4px", height: 58, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", minWidth: 0, overflow: "hidden", boxSizing: "border-box" }}><div style={{ fontSize: 15, fontWeight: 700, color: "#1E2233", whiteSpace: "nowrap" }}>{s.width}×{s.length}</div><div style={{ fontSize: 12, color: "#000000" }}>feet</div></div>
+                <div style={{ padding: 12 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                    <div style={{ fontSize: 17, fontWeight: 800, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{s.name}</div>
+                    <div style={{ color: "#E6ECF8", fontSize: 13, fontWeight: 700, whiteSpace: "nowrap" }}>{ratingInfo ? `★ ${ratingInfo.avg} (${ratingInfo.count})` : "★ New"}</div>
                   </div>
-                  <span style={{ display: "inline-block", marginTop: 10, maxWidth: "100%", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", verticalAlign: "top", background: c.bg, color: c.text, fontSize: 12, padding: "3px 10px", borderRadius: 20, fontWeight: 700 }}>
-                    {c.label} {vehicle.label.toLowerCase()}
-                  </span>
+                  <div style={{ display: "flex", gap: 6, margin: "10px 0 12px" }}>
+                    {box("Hours", s.hours || "—")}
+                    {box("Size", s.width + "×" + s.length + " ft")}
+                    {s.distance != null ? box("Distance", s.distance + " mi") : box("Fit", f.short, f.color)}
+                  </div>
+                  <div style={{ background: "#F5B800", color: "#0B2350", borderRadius: 10, minHeight: 46, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, fontWeight: 900 }}>Reserve</div>
                 </div>
               </div>
             );

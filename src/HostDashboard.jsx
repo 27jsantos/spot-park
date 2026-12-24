@@ -509,9 +509,9 @@ export default function HostDashboard({ onBack, onSwitch, onAddSpace }) {
                     const price = h && l ? `$${s.price}/hr · $${s.daily_price}/day` : l ? `$${s.daily_price}/day` : `$${s.price}/hr`;
                     const chips = [price, s.hours, `${s.width}' × ${s.length}'`].filter(Boolean);
                     return (
-                      <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 8, margin: "8px 0 10px" }}>
+                      <div style={{ display: "grid", gridTemplateColumns: `repeat(${chips.length}, minmax(0, 1fr))`, gap: 6, margin: "8px 0 10px" }}>
                         {chips.map((c, ci) => (
-                          <span key={ci} style={{ background: "#D9DCE3", borderRadius: 16, padding: "6px 14px", fontSize: 13, color: "#000000", fontWeight: 600 }}>{c}</span>
+                          <span key={ci} style={{ background: "#D9DCE3", borderRadius: 12, padding: "7px 6px", fontSize: 12.5, color: "#000000", fontWeight: 700, textAlign: "center", lineHeight: 1.25 }}>{c}</span>
                         ))}
                       </div>
                     );

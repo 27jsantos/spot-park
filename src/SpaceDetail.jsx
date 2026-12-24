@@ -241,7 +241,7 @@ function LongTermRequest({ space, onSubmitted }) {
         disabled={saving}
         style={{ width: "100%", background: "#3B6FE0", color: "#FFFFFF", border: "none", padding: 12, borderRadius: 8, fontWeight: 700, cursor: "pointer" }}
       >
-        {saving ? "Sending..." : "Send Request to Host"}
+        {saving ? "Sending..." : "Send Request To Host"}
       </button>
     </div>
   );

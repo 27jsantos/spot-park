@@ -183,8 +183,9 @@ export default function AddSpace({ onBack, onSaved, initialKind }) {
                 No Photos Selected
               </div>
             )}
-            <input type="file" accept="image/*" multiple onChange={handlePhotoChange} style={{ marginTop: 8 }} />
-            <div style={{ fontSize: 11, fontWeight: 700, color: "#FFFFFF", marginTop: 4 }}>On a phone you can tap here and take a picture with your camera.</div>
+            <input type="file" accept="image/*" multiple onChange={handlePhotoChange} style={{ position: "absolute", width: 1, height: 1, opacity: 0, overflow: "hidden" }} />
+            <span style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: 44, marginTop: 8, borderRadius: 10, background: "#3B6FE0", color: "#FFFFFF", fontSize: 15, fontWeight: 800, cursor: "pointer" }}>{previews.length ? "Change Photos" : "+ Add Photos"}</span>
+            <div style={{ fontSize: 12, fontWeight: 600, color: "#E6ECF8", marginTop: 6, lineHeight: 1.3 }}>On a phone you can take a picture with your camera.</div>
           </label>
           )}
 
@@ -267,6 +268,7 @@ export default function AddSpace({ onBack, onSaved, initialKind }) {
             Available Hours
             <HoursPicker value={hours} onChange={setHours} />
           </div>
+          <div style={{ marginTop: -12 }} />
 
           {kind === "space" && (
           <>

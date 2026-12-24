@@ -43,7 +43,7 @@ export async function loadOwnerStats(lots) {
   const start = new Date();
   start.setHours(0, 0, 0, 0);
   const [statsRes, liveRes] = await Promise.all([
-    supabase.from("lot_stats").select("lot_id,at,cars_in,avg_stay_min,passing_cars").in("lot_id", ids).gte("at", start.toISOString()).order("at", { ascending: true }).limit(10000),
+    supabase.from("lot_stats").select("lot_id,at,cars_in,avg_stay_min,passing_cars,open_spots,taken_spots").in("lot_id", ids).gte("at", start.toISOString()).order("at", { ascending: true }).limit(10000),
     supabase.from("lot_live").select("lot_id,open_spots,taken_spots,cars_in,avg_stay_min,passing_cars,updated_at").or(ids.map((i) => `lot_id.eq.${i},lot_id.like.${i}:*`).join(",")),
   ]);
   const stats = statsRes.data || [];
@@ -81,7 +81,17 @@ export async function loadOwnerStats(lots) {
     if (stay == null) for (let i = rows.length - 1; i >= 0; i--) if (rows[i].avg_stay_min != null) { stay = rows[i].avg_stay_min; break; }
     const best = total > 0 ? hours.indexOf(Math.max(...hours)) : null;
     const upd = fresh ? new Date(lv.updated_at) : lot.updated_at ? new Date(lot.updated_at) : null;
-    byLot[id] = { lot, carsIn: total, passing, hours, busiest: best, stay, open, spots, full, live: !!fresh, updated: upd };
+    // How full the lot got each hour today (highest % seen in that hour), for the "How Full By Hour" chart.
+    const fullHours = Array(24).fill(null);
+    rows.forEach((r) => {
+      const t = (r.open_spots || 0) + (r.taken_spots || 0);
+      if (t <= 0 || r.open_spots < 0) return;
+      const h = new Date(r.at).getHours(), p = Math.round((r.taken_spots / t) * 100);
+      if (fullHours[h] == null || p > fullHours[h]) fullHours[h] = p;
+    });
+    const fp = fullHours.filter((v) => v != null);
+    const fullest = fp.length ? { hour: fullHours.indexOf(Math.max(...fp)), pct: Math.max(...fp) } : null;
+    byLot[id] = { lot, carsIn: total, passing, hours, busiest: best, stay, open, spots, full, live: !!fresh, updated: upd, fullHours, fullest };
     hours.forEach((v, i) => (allHours[i] += v));
     allIn += total; allPass += passing; if (open != null) { allOpen += open; allTotal += spots; anyCount = true; }
     if (stay != null) { stayW += Math.max(1, total); staySum += stay * Math.max(1, total); }
