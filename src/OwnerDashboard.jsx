@@ -3,7 +3,7 @@
 // Tabs at the top switch lots. "All Lots" shows a table of every lot.
 import React, { useState, useEffect } from "react";
 import { loadOwnerStats, hourText, stayText, updatedText, fullColor } from "./ownerStats";
-import { loadReport, stayWords } from "./reports";
+import { loadReport, stayWords, loadDailyRows, rowsToCsv } from "./reports";
 
 const NAVY = "#0d2c64";
 const CARD = "#1A4286";
@@ -154,6 +154,22 @@ export default function OwnerDashboard({ lots, onBack }) {
     return () => { alive = false; };
   }, [period, sel, lots]);
 
+  async function downloadCsv() {
+    try {
+      const which = sel === "all" ? lots : lots.filter((l) => String(l.id) === sel);
+      const rows = await loadDailyRows(which, period);
+      const name = sel === "all" ? "All Lots" : (lots.find((l) => String(l.id) === sel) || {}).name || "Lot";
+      const blob = new Blob(["\ufeff" + rowsToCsv(name, rows)], { type: "text/csv;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `Park Aura ${name} ${period === "month" ? "Month" : "Week"} Report.csv`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    } catch (e) {
+      alert("Couldn't make the report. Check your internet and try again.");
+    }
+  }
+
   const cur = !data ? null : sel === "all" ? data.all : data.byLot[sel];
   const lotName = sel === "all" ? "All My Lots" : (lots.find((l) => String(l.id) === sel) || {}).name;
   const live = sel === "all" ? lots.some((l) => data && data.byLot[String(l.id)] && data.byLot[String(l.id)].live) : cur && cur.live;
@@ -188,7 +204,14 @@ export default function OwnerDashboard({ lots, onBack }) {
         </div>
 
         {period !== "today" ? (
-          <Report rep={rep} />
+          <>
+            <Report rep={rep} />
+            {rep && !rep.error && !rep.empty && (
+              <button type="button" onClick={downloadCsv} style={{ marginTop: 14, minHeight: 44, padding: "0 18px", borderRadius: 10, border: "1.5px solid " + GOLD, background: "transparent", boxShadow: "none", color: GOLD, fontSize: 14, fontWeight: 800, cursor: "pointer" }}>
+                Download Report (Excel)
+              </button>
+            )}
+          </>
         ) : !cur ? (
           <div style={{ fontSize: 16, fontWeight: 800, textAlign: "center", marginTop: 30 }}>Loading...</div>
         ) : (

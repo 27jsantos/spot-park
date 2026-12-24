@@ -184,7 +184,7 @@ export default function Landing({ onLogIn }) {
       <footer style={{ background: "#071735", padding: "26px 0", color: MUTED, fontSize: 14 }}>
         <div className="lp-wrap" style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
           <span>© {new Date().getFullYear()} Park Aura</span>
-          <span><a href="/privacy.html" style={{ color: MUTED }}>Privacy</a> · <a href="/terms.html" style={{ color: MUTED }}>Terms</a> · <a href="/support.html" style={{ color: MUTED }}>Support</a> · {EMAIL}</span>
+          <span><a href="/privacy.html" style={{ color: MUTED }}>Privacy</a> · <a href="/terms.html" style={{ color: MUTED }}>Terms</a> · <a href="/support.html" style={{ color: MUTED }}>Support</a> · <a href="/security.html" style={{ color: MUTED }}>Security</a> · {EMAIL}</span>
         </div>
       </footer>
     </div>

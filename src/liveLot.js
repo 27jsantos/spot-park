@@ -4,9 +4,9 @@
 import { supabase } from "./supabaseClient";
 
 const STORAGE = "https://ppywqlxnjiiufxjhxjah.supabase.co/storage/v1/object/public/lot-cams/";
-const FRESH_MS = 10 * 60 * 1000; // older than 10 minutes = camera is offline
+const FRESH_MS = 5 * 60 * 1000; // no scan for 5 minutes = camera is offline
 
-// A camera that hasn't sent anything for 10 minutes is "offline": we still show its last picture.
+// A camera that hasn't sent anything for 5 minutes is "offline": we still show its last picture.
 function toCam(data) {
   if (!data || !data.updated_at) return null;
   const t = Date.parse(data.updated_at);
@@ -38,7 +38,7 @@ export async function fetchLiveCams(lotId) {
 }
 
 // One rule for "how many spots are open", used by the map pins, the Live list, the Lot View and the Diagram:
-// only cameras that sent a scan in the last 10 minutes AND could see (not too dark) are counted.
+// only cameras that sent a scan in the last 5 minutes AND could see (not too dark) are counted.
 export function camCounts(cams) {
   const seeing = (cams || []).filter((c) => !c.offline && !c.dark);
   if (seeing.length === 0) return null;
@@ -50,7 +50,7 @@ export function camCounts(cams) {
 }
 
 // "live" = a camera is counting, "dark" = cameras are on but it's too dark to see,
-// "offline" = no camera sent anything for 10 minutes, null = this lot has no cameras.
+// "offline" = no camera sent anything for 5 minutes, null = this lot has no cameras.
 export function camStatus(cams) {
   if (!cams || cams.length === 0) return null;
   if (cams.some((c) => !c.offline && !c.dark && c.preds.length > 0)) return "live";

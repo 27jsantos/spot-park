@@ -2,7 +2,7 @@
 //   lot_stats = a row every 5 minutes (running totals), lot_live = the newest scan.
 import { supabase } from "./supabaseClient";
 
-const FRESH_MS = 10 * 60 * 1000;
+const FRESH_MS = 5 * 60 * 1000; // no scan for 5 minutes = camera is offline
 
 export function hourText(h) {
   if (h == null) return "—";

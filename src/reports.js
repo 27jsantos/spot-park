@@ -85,3 +85,43 @@ export async function loadReport(lots, period) {
     online: Math.round(cur.reduce((s, x) => s + x.online, 0) / cur.length),
   };
 }
+
+// One row per day (for the Excel download): date, cars parked, fullest %, fullest time, average stay, passing cars.
+export async function loadDailyRows(lots, period) {
+  const days = period === "month" ? 30 : 7;
+  const to = new Date(dayStart(new Date()).getTime() + 86400000);
+  const from = new Date(to.getTime() - days * 86400000);
+  const ids = lots.map((l) => String(l.id));
+  const { data, error } = await supabase.rpc("lot_report_hours", { p_lots: ids, p_since: from.toISOString() });
+  if (error) throw error;
+  const rows = (data || []).sort((a, b) => new Date(a.hr) - new Date(b.hr));
+  const out = [];
+  for (let d = 0; d < days; d++) {
+    const a = new Date(from.getTime() + d * 86400000), b = new Date(a.getTime() + 86400000);
+    let cars = 0, passing = 0, best = null; const stays = [];
+    ids.forEach((id) => {
+      const r = rows.filter((x) => x.lot_id === id && new Date(x.hr) >= a && new Date(x.hr) < b);
+      cars += increases(r, "first_in", "last_in");
+      passing += increases(r, "first_pass", "last_pass");
+      r.forEach((x) => {
+        if (x.max_full != null && (!best || Number(x.max_full) > Number(best.max_full))) best = x;
+        if (x.avg_stay != null) stays.push(Number(x.avg_stay));
+      });
+    });
+    out.push({
+      date: a.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric", year: "numeric" }),
+      cars, passing,
+      fullest: best ? Math.round(Number(best.max_full) * 100) : null,
+      fullestAt: best ? hour12(new Date(best.hr).getHours()) : "",
+      stay: stays.length ? Math.round(stays.reduce((s, x) => s + x, 0) / stays.length) : null,
+    });
+  }
+  return out;
+}
+
+// Turns the daily rows into a CSV file (opens in Excel or Google Sheets).
+export function rowsToCsv(lotName, rows) {
+  const q = (v) => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
+  const head = ["Lot", "Date", "Cars Parked", "Fullest %", "Fullest Time", "Average Stay (Min)", "Cars Drove Past"];
+  return [head.map(q).join(","), ...rows.map((r) => [lotName, r.date, r.cars, r.fullest == null ? "" : r.fullest, r.fullestAt, r.stay == null ? "" : r.stay, r.passing].map(q).join(","))].join("\r\n");
+}
