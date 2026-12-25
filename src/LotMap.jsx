@@ -87,7 +87,7 @@ function CameraView({ cam, pick, onPick, small, dim }) {
         </span>
       )}
       <img src={cam.uri} alt={cam.name + " camera photo"} style={{ ...(small ? { width: "100%", height: "100%", display: "block" } : { width: "100%", display: "block" }), }} />
-      {dim && <span style={{ position: "absolute", top: 6, right: 6, background: "#E5E7EB", color: "#374151", borderRadius: 10, padding: "3px 8px", fontSize: 11, fontWeight: 900, lineHeight: 1.2 }}>Offline</span>}
+      {dim && <span style={{ position: "absolute", zIndex: 6, top: 6, right: 6, background: "#E5E7EB", color: "#374151", borderRadius: 10, padding: "3px 8px", fontSize: 11, fontWeight: 900, lineHeight: 1.2 }}>Offline</span>}
       {cam.preds.map((p, i) => {
         const box = { position: "absolute", left: pct(p.x - p.w / 2, cam.width), top: pct(p.y - p.h / 2, cam.height), width: pct(p.w, cam.width), height: pct(p.h, cam.height), boxSizing: "border-box" };
         const picked = i === pick;
@@ -99,6 +99,39 @@ function CameraView({ cam, pick, onPick, small, dim }) {
             style={{ ...box, ...look, minWidth: 24, minHeight: 24, cursor: "pointer" }} />
         );
       })}
+    </div>
+  );
+}
+
+// Small "Diagram" box on the All tab: a 4 by 8 lot picture (rows A-D, lane between B and C).
+const MINI_GRID = ["TOTTTOTT", "TTOTTTTO", "OTTTOTTT", "TTTOTTOT"];
+function MiniGrid() {
+  const line = "1px solid rgba(255,255,255,0.8)";
+  return (
+    <div style={{ background: "#4B5563", borderRadius: 8, padding: 8, boxSizing: "border-box", width: "100%", aspectRatio: "3 / 2", overflow: "hidden", display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
+      {MINI_GRID.map((row, r) => (
+        <div key={r} style={{ display: "contents" }}>
+          {r === 2 && (
+            <div style={{ display: "flex", justifyContent: "space-between", marginLeft: 14, height: 2 }}>
+              {Array.from({ length: 8 }).map((_, k) => <div key={k} style={{ width: "6%", height: 2, background: "#F2D35B" }} />)}
+            </div>
+          )}
+          <div style={{ display: "flex", alignItems: "stretch", flex: 1, maxHeight: "21%" }}>
+            <div style={{ width: 14, color: GOLD, fontWeight: 900, fontSize: 9, display: "flex", alignItems: "center" }}>{"ABCD"[r]}</div>
+            {row.split("").map((ch, i) => (
+              <div key={i} style={{ flex: 1, padding: "0 1.5px", borderLeft: line, borderRight: i === 7 ? line : "none", display: "flex" }}>
+                {ch === "O" ? (
+                  <div style={{ flex: 1, borderRadius: 3, background: "#22C55E", color: "#FFFFFF", fontWeight: 900, fontSize: 9, display: "flex", alignItems: "center", justifyContent: "center" }}>P</div>
+                ) : (
+                  <div style={{ flex: 1, margin: "0 1px", borderRadius: 4, background: "#DC2626", padding: "3px 2px 0", boxSizing: "border-box" }}>
+                    <div style={{ height: 3, borderRadius: 2, background: "#93C5FD" }} />
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
     </div>
   );
 }
@@ -237,7 +270,7 @@ export default function LotMap({ lot, onBack, canEdit, onEdit }) {
                   <button key={c.key} type="button" aria-label={"Open " + (c.name || "Diagram")} onClick={() => setTab(c.key)}
                     style={{ background: "transparent", border: "none", boxShadow: "none", padding: 0, cursor: "pointer", textAlign: "left", color: "#FFFFFF" }}>
                     {c.key === "diagram" ? (
-                      <CamDiagram cam={pickedCam || cams[0]} pick={pickIn(pickedCam || cams[0])} small dim={noCount} />
+                      <MiniGrid />
                     ) : (
                       <div style={{ position: "relative" }}>
                         <CameraView cam={c} pick={pickIn(c)} small dim={noCount} />

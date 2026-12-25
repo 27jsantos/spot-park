@@ -186,7 +186,8 @@ export default function App() {
   const [bookAgain, setBookAgain] = useState(null);
   const [editingVehicle, setEditingVehicle] = useState(false);
   const [addingSpace, setAddingSpace] = useState(false);
-  const [viewingDashboard, setViewingDashboard] = useState(false);
+  // Coming back from the billing page (Stripe) opens the Host Dashboard so Billing And Team shows again.
+  const [viewingDashboard, setViewingDashboard] = useState(() => window.location.hash.startsWith("#billing"));
   const [dashSide, setDashSide] = useState(() => {
     try { const v = localStorage.getItem("park_aura_dash_side"); return v === "host" ? "host" : "customer"; } catch { return "customer"; }
   });

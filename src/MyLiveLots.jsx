@@ -3,6 +3,7 @@ import { supabase } from "./supabaseClient";
 import LotMap from "./LotMap";
 import LotSetup from "./LotSetup";
 import OwnerDashboard from "./OwnerDashboard";
+import BillingTeam from "./BillingTeam";
 
 function ago(iso) {
   const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
@@ -15,6 +16,7 @@ function ago(iso) {
 // Host's live lots with a small counter to update open spots.
 export default function MyLiveLots() {
   const [lots, setLots] = useState([]);
+  const [teamLots, setTeamLots] = useState([]); // lots of owners who added me to their team
   const [lotView, setLotView] = useState(null); // { lot, mode: "map" | "setup" }
 
   async function load() {
@@ -22,7 +24,16 @@ export default function MyLiveLots() {
     if (!user) return;
     const { data, error } = await supabase.from("parking_lots").select("*").eq("owner_id", user.id).order("id", { ascending: true });
     if (!error) setLots(data || []);
+    const { data: mine } = await supabase.from("lot_team").select("owner_id").ilike("email", user.email || "-");
+    const owners = [...new Set((mine || []).map((t) => t.owner_id))].filter((o) => o !== user.id);
+    if (owners.length) {
+      const { data: tl } = await supabase.from("parking_lots").select("*").in("owner_id", owners).order("id", { ascending: true });
+      setTeamLots(tl || []);
+    } else setTeamLots([]);
   }
+  useEffect(() => {
+    if (window.location.hash === "#billing" || window.location.hash === "#billing-done") { setLotView({ mode: "billing" }); history.replaceState(null, "", window.location.pathname); }
+  }, []);
   useEffect(() => { load(); }, []);
 
   async function setOpen(lot, n) {
@@ -38,12 +49,12 @@ export default function MyLiveLots() {
     load();
   }
 
-  if (lots.length === 0) return null;
+  if (lots.length === 0 && teamLots.length === 0) return null;
   if (lotView) {
     const box = { position: "fixed", inset: 0, zIndex: 3000, overflowY: "auto", background: "#0d2c64" };
     return (
       <div style={box}>
-        {lotView.mode === "dash" ? <OwnerDashboard lots={lots} onBack={() => setLotView(null)} /> : lotView.mode === "setup"
+        {lotView.mode === "billing" ? <BillingTeam lots={lots} onBack={() => { setLotView(null); load(); }} /> : lotView.mode === "team" ? <OwnerDashboard lots={teamLots} onBack={() => setLotView(null)} /> : lotView.mode === "dash" ? <OwnerDashboard lots={lots} onBack={() => setLotView(null)} /> : lotView.mode === "setup"
           ? <LotSetup lot={lotView.lot} onClose={(saved) => { const l = lotView.lot; setLotView(saved ? { lot: l, mode: "map" } : null); if (saved) load(); }} />
           : <LotMap lot={lotView.lot} canEdit onBack={() => setLotView(null)} onEdit={() => setLotView({ lot: lotView.lot, mode: "setup" })} />}
       </div>
@@ -54,7 +65,15 @@ export default function MyLiveLots() {
   return (
     <div style={{ marginBottom: 16 }}>
       <div style={{ color: "#FFD60A", fontWeight: 800, fontSize: 13, letterSpacing: 1, marginBottom: 8 }}>MY LIVE SPOTS & LOTS</div>
-      <button type="button" onClick={() => setLotView({ mode: "dash" })} style={{ width: "100%", minHeight: 50, borderRadius: 12, border: "none", background: "#F5B800", color: "#0d2c64", fontSize: 16, fontWeight: 900, cursor: "pointer", marginBottom: 10 }}>Owner Dashboard</button>
+      {teamLots.length > 0 && (
+        <button type="button" onClick={() => setLotView({ mode: "team" })} style={{ width: "100%", minHeight: 50, borderRadius: 12, border: "none", background: "#3B6FE0", color: "#FFFFFF", fontSize: 16, fontWeight: 900, cursor: "pointer", marginBottom: 10 }}>Team Dashboard ({teamLots.length} {teamLots.length === 1 ? "Lot" : "Lots"})</button>
+      )}
+      {lots.length > 0 && (
+        <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
+          <button type="button" onClick={() => setLotView({ mode: "dash" })} style={{ flex: 1, minHeight: 50, borderRadius: 12, border: "none", background: "#F5B800", color: "#0d2c64", fontSize: 16, fontWeight: 900, cursor: "pointer" }}>Owner Dashboard</button>
+          <button type="button" onClick={() => setLotView({ mode: "billing" })} style={{ flex: 1, minHeight: 50, borderRadius: 12, border: "1.5px solid #FFFFFF", background: "transparent", color: "#FFFFFF", fontSize: 16, fontWeight: 900, cursor: "pointer" }}>Billing And Team</button>
+        </div>
+      )}
       {lots.map((lot) => {
         const color = lot.open_spots === 0 ? "#DC2626" : lot.open_spots / lot.total_spots < 0.15 ? "#B45309" : "#16A34A";
         return (
