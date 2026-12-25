@@ -27,7 +27,7 @@ const Ico = ({ k }) => <svg width="18" height="18" viewBox="0 0 24 24" fill="non
 
 function Kpi({ label, value, note, noteColor, valueColor }) {
   return (
-    <div style={{ ...card, padding: 14 }}>
+    <div style={{ ...card, padding: 14, textAlign: "center" }}>
       <div style={{ color: MUTED, fontSize: 12, fontWeight: 600 }}>{label}</div>
       <div style={{ fontSize: 26, fontWeight: 800, marginTop: 4, whiteSpace: "nowrap", color: valueColor || "#FFFFFF" }}>{value}</div>
       {note ? <div style={{ color: noteColor || GOOD, fontSize: 12, fontWeight: 600, marginTop: 2 }}>{note}</div> : null}

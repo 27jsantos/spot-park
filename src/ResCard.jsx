@@ -152,11 +152,11 @@ export function PastRow({ photo, title, sub, underline, r, price, info, children
         <div style={{ flex: "none", padding: 8, display: "flex", alignItems: "center" }}>{photo ? <img src={photo} alt={"Photo of " + title} style={{ width: 110, height: 116, borderRadius: 10, objectFit: "cover", display: "block" }} /> : <div style={{ width: 110, height: 116, borderRadius: 10, background: "#C9D6EE" }} />}</div>
         <div style={{ flex: 1, minWidth: 0, textAlign: "center", padding: "10px 8px 10px 2px" }}>
           <div style={{ fontSize: 15, fontWeight: 800, lineHeight: 1.25, textDecoration: underline === "title" ? "underline" : "none" }}>{title}</div>
-          {!!sub && <div style={{ fontSize: 13, fontWeight: 700, marginTop: 3, textDecoration: underline === "sub" ? "underline" : "none" }}>{sub}</div>}
-          <div style={{ marginTop: 8, fontSize: 16, fontWeight: 800 }}>${price}{!!info && <span style={{ fontSize: 13, color: col, marginLeft: 6 }}>{info.text}</span>}</div>
-          <div style={{ display: "flex", justifyContent: "center", flexWrap: "wrap", gap: 4, marginTop: 12 }}>
+          {!!sub && <div style={{ fontSize: 13, fontWeight: 700, marginTop: 6, textDecoration: underline === "sub" ? "underline" : "none" }}>{sub}</div>}
+          <div style={{ marginTop: 6, fontSize: 16, fontWeight: 800 }}>${price}{!!info && <span style={{ fontSize: 13, color: col, marginLeft: 6 }}>{info.text}</span>}</div>
+          <div style={{ display: "flex", justifyContent: "center", flexWrap: "nowrap", gap: 4, marginTop: 6 }}>
             {pastBubbles(r).map((t, i) => (
-              <span key={i} style={{ background: "#EEF2F7", borderRadius: 8, padding: "5px 7px", fontSize: 12, fontWeight: 700, whiteSpace: "nowrap" }}>{t}</span>
+              <span key={i} style={{ background: "#EEF2F7", borderRadius: 8, padding: "5px 6px", fontSize: 11.5, fontWeight: 700, whiteSpace: "nowrap" }}>{t}</span>
             ))}
           </div>
         </div>

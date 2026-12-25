@@ -268,7 +268,7 @@ export default function MyReservations({ onBack, onSwitch, onBookAgain }) {
               <PastRow key={r.id} photo={spacePhotos(spaceMap[r.space_id])[0]} title={r.space_name} sub={"Host: " + hostOf(r, hostNames)} underline="title" r={r} price={r.price} info={r.status === "paid" || !r.status ? { text: "Paid", color: "#1E8E3E" } : statusInfo}>
               {r.space_id && (r.status === "paid" || !r.status) && bookingEnded(r) && (
                 myReview ? (
-                  <div style={{ marginTop: 10, paddingTop: 10, borderTop: "1px solid #EEE", fontSize: 12, color: "#000000" }}>
+                  <div style={{ marginTop: 10, paddingTop: 10, borderTop: "1px solid #EEE", fontSize: 12, color: "#000000", textAlign: "center" }}>
                     You rated this {"⭐".repeat(myReview.rating)}
                     {myReview.comment && <div style={{ marginTop: 2 }}>"{myReview.comment}"</div>}
                   </div>
@@ -376,7 +376,7 @@ export default function MyReservations({ onBack, onSwitch, onBookAgain }) {
 
               {r.space_id && (r.status === "paid" || !r.status) && bookingEnded(r) && (
                 myReview ? (
-                  <div style={{ marginTop: 10, paddingTop: 10, borderTop: "1px solid #EEE", fontSize: 12, color: "#000000" }}>
+                  <div style={{ marginTop: 10, paddingTop: 10, borderTop: "1px solid #EEE", fontSize: 12, color: "#000000", textAlign: "center" }}>
                     You rated this {"⭐".repeat(myReview.rating)}
                     {myReview.comment && <div style={{ marginTop: 2 }}>"{myReview.comment}"</div>}
                   </div>

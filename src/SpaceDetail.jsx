@@ -356,7 +356,7 @@ export default function SpaceDetail({ space, vehicle, onBack, ratingInfo, prefil
           </div>
 
           {!isOwn && !!space.owner_id && (
-          <div style={{ display: "flex", gap: 8, margin: "10px 0" }}>
+          <div style={{ display: "flex", gap: 8, margin: "12px 0" }}>
             {[
               ["⚑ Report", handleReport, !isOwn && !!space.owner_id],
               ["⊘ Block", handleBlock, !isOwn && !!space.owner_id],
@@ -367,7 +367,7 @@ export default function SpaceDetail({ space, vehicle, onBack, ratingInfo, prefil
           )}
 
           {!isOwn && !!space.owner_id && (
-            <div style={{ background: "#FFFFFF", borderRadius: 12, padding: 10, marginBottom: 10, color: "#000000", textAlign: "center" }}>
+            <div style={{ background: "#FFFFFF", borderRadius: 12, padding: 12, marginBottom: 12, color: "#000000", textAlign: "center" }}>
               <div style={{ fontSize: 14, fontWeight: 700 }}>Hosted By</div>
               <div style={{ fontSize: 16, fontWeight: 800 }}>{hostName || "Park Aura Host"}</div>
             </div>
@@ -392,7 +392,7 @@ export default function SpaceDetail({ space, vehicle, onBack, ratingInfo, prefil
             </div>
           </div>
 
-          <div style={{ margin: "14px 0", textAlign: "center" }}>
+          <div style={{ margin: "12px 0", display: "flex", justifyContent: "center" }}>
             <span style={{ background: "#D9DCE3", color: "#000000", borderRadius: 16, padding: "6px 14px", fontSize: 14, fontWeight: 600 }}>Available: {space.hours}</span>
           </div>
 
@@ -401,7 +401,7 @@ export default function SpaceDetail({ space, vehicle, onBack, ratingInfo, prefil
             onClick={(e) => { if (!space.latitude || !space.longitude) { e.preventDefault(); alert("This listing doesn't have a map location yet. The host can relist it and pick the address from the suggestions."); } }}
             target="_blank"
             rel="noreferrer"
-            style={{ display: "block", background: "#B45309", color: "#FFFFFF", fontWeight: 800, fontSize: 14, borderRadius: 12, padding: "14px 0", textAlign: "center", textDecoration: "none", marginTop: 12, marginBottom: 12, minHeight: 44, boxSizing: "border-box" }}
+            style={{ display: "block", background: "#B45309", color: "#FFFFFF", fontWeight: 800, fontSize: 14, borderRadius: 12, padding: "14px 0", textAlign: "center", textDecoration: "none", marginTop: 0, marginBottom: 12, minHeight: 44, boxSizing: "border-box" }}
           >
             🧭 Directions
           </a>

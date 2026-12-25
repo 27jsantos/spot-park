@@ -4,7 +4,7 @@ import AddressInput from "./AddressInput";
 import PinPicker from "./PinPicker";
 import HoursPicker from "./HoursPicker";
 
-const inputStyle = { display: "block", width: "100%", padding: "14px 14px", fontSize: 16, boxSizing: "border-box", marginTop: 4, border: "1px solid #3B4F73", borderRadius: 10, background: "#FFFFFF", color: "#1E2233" };
+const inputStyle = { display: "block", width: "100%", padding: "14px 14px", fontSize: 16, textAlign: "left", boxSizing: "border-box", marginTop: 4, border: "1px solid #3B4F73", borderRadius: 10, background: "#FFFFFF", color: "#1E2233" };
 
 export default function AddSpace({ onBack, onSaved, initialKind }) {
   const [pinOpen, setPinOpen] = useState(false);
@@ -168,7 +168,7 @@ export default function AddSpace({ onBack, onSaved, initialKind }) {
         </button>
         <h1 style={{ margin: "14px 0 24px", fontSize: 28, textAlign: "center", color: "#FFFFFF", fontWeight: 800, fontFamily: "'Playfair Display', serif", WebkitTextStroke: "0.5px currentColor", textDecoration: "underline" }}>{kind === "lot" ? "List A Live Spot Or Lot" : "List Your Space"}</h1>
 
-        <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 12, textAlign: "center" }}>
           {kind === "space" && (
           <label style={{ fontSize: 13, fontWeight: 700, color: "#FFFFFF" }}>
             Photos (Up To 5)
@@ -213,7 +213,7 @@ export default function AddSpace({ onBack, onSaved, initialKind }) {
               type="button"
               onClick={handleUseLocation}
               disabled={locating}
-              style={{ background: "none", border: "none", color: "#FFFFFF", textDecoration: "underline", cursor: "pointer", padding: 0, marginTop: 8, fontSize: 13 }}
+              style={{ display: "block", margin: "8px auto 0", background: "none", border: "none", color: "#FFFFFF", textDecoration: "underline", cursor: "pointer", padding: 0, fontSize: 13 }}
             >
               Or Use My Current Location
             </button>
