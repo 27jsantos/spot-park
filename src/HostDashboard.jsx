@@ -440,7 +440,7 @@ export default function HostDashboard({ onBack, onSwitch, onAddSpace }) {
         )}
 
         {!loading && mySpaces.map((s) => (
-          <div key={s.id} style={{ background: "#FFFFFF", borderRadius: 12, padding: 14, marginBottom: 10 }}>
+          <div key={s.id} style={editingId === s.id ? { background: "#FFFFFF", borderRadius: 12, padding: 14, marginBottom: 10 } : { background: "#2456B0", border: "1.5px solid #6E92D6", borderRadius: 14, marginBottom: 14, overflow: "hidden", color: "#FFFFFF" }}>
             {editingId === s.id ? (
               <div>
                 <label style={{ fontSize: 12, fontWeight: 700, color: "#000000" }}>
@@ -497,59 +497,66 @@ export default function HostDashboard({ onBack, onSwitch, onAddSpace }) {
                 </div>
               </div>
             ) : (
+              // Same look as the driver listing cards: price + status on the photo, Hours / Size / Price boxes, gold Edit Space.
               <div>
-                <div style={{ textAlign: "center" }}>
-                  <div style={{ width: "100%", aspectRatio: "4 / 3", borderRadius: 8, background: "#C9D6EE", overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, fontWeight: 700, color: "#1E2233" }}>
-                    {(s.photo_urls && s.photo_urls[0]) || s.photo_url ? <PhotoCarousel urls={s.photo_urls && s.photo_urls.length > 0 ? s.photo_urls : [s.photo_url]} label={"Photo of " + s.name} /> : "No Photo"}
+                <div style={{ position: "relative", aspectRatio: "16 / 10", background: "#3A63B5", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 700 }}>
+                  {(s.photo_urls && s.photo_urls[0]) || s.photo_url ? <PhotoCarousel urls={s.photo_urls && s.photo_urls.length > 0 ? s.photo_urls : [s.photo_url]} label={"Photo of " + s.name} /> : "No Photo Yet"}
+                  <div style={{ position: "absolute", left: 10, bottom: 10, background: "#F5B800", color: "#0B2350", borderRadius: 8, padding: "5px 9px", fontSize: 14, fontWeight: 900, pointerEvents: "none", zIndex: 2 }}>${s.allow_hourly === false && s.daily_price ? s.daily_price + "/day" : s.price + "/hr"}</div>
+                  <div style={{ position: "absolute", right: 10, bottom: 10, background: "rgba(11,35,80,0.88)", color: s.paused ? "#CBD5E1" : "#6EE7A0", borderRadius: 8, padding: "5px 9px", fontSize: 12, fontWeight: 800, pointerEvents: "none", zIndex: 2 }}>{s.paused ? "❚❚ Paused" : "● Live"}</div>
+                </div>
+                <div style={{ padding: 14 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                    <div style={{ fontSize: 17, fontWeight: 800, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{s.name}</div>
+                    {(() => {
+                      const rs = reviews.filter((r) => r.space_id === s.id);
+                      return <div style={{ color: "#E6ECF8", fontSize: 13, fontWeight: 700, whiteSpace: "nowrap" }}>{rs.length ? `★ ${(rs.reduce((a, r) => a + r.rating, 0) / rs.length).toFixed(1)} (${rs.length})` : "★ New"}</div>;
+                    })()}
                   </div>
-                  <div style={{ color: "#1E2233", fontSize: 22, fontWeight: 700, marginTop: 8, textDecoration: "underline" }}>{s.name}</div>
                   {(() => {
                     const h = s.allow_hourly !== false;
                     const l = s.allow_long_term !== false && !!s.daily_price;
                     const price = h && l ? `$${s.price}/hr · $${s.daily_price}/day` : l ? `$${s.daily_price}/day` : `$${s.price}/hr`;
-                    const chips = [price, s.hours, `${s.width}' × ${s.length}'`].filter(Boolean);
+                    const box = (label, value, grow = 1) => (
+                      <div key={label} style={{ flex: grow, minWidth: 0, background: "rgba(255,255,255,0.12)", borderRadius: 8, padding: "9px 10px" }}>
+                        <div style={{ color: "#E6ECF8", fontSize: 11, fontWeight: 600 }}>{label}</div>
+                        <div title={value} style={{ color: "#FFFFFF", fontSize: 14, fontWeight: 800, marginTop: 2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{value}</div>
+                      </div>
+                    );
                     return (
-                      <div style={{ display: "grid", gridTemplateColumns: `repeat(${chips.length}, minmax(0, 1fr))`, gap: 6, margin: "8px 0 10px" }}>
-                        {chips.map((c, ci) => (
-                          <span key={ci} style={{ background: "#D9DCE3", borderRadius: 12, padding: "7px 6px", fontSize: 12.5, color: "#000000", fontWeight: 700, textAlign: "center", lineHeight: 1.25 }}>{c}</span>
-                        ))}
+                      <div style={{ display: "flex", gap: 8, margin: "12px 0 16px" }}>
+                        {box("Hours", s.hours || "—", 1.35)}
+                        {box("Size", s.width + "×" + s.length + " ft")}
+                        {box("Price", price)}
                       </div>
                     );
                   })()}
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}>
-                    <span style={{ background: s.paused ? "#5B6475" : "#EAF3DE", color: s.paused ? "#FFFFFF" : "#27500A", fontSize: 13, fontWeight: 800, padding: "2px 10px", borderRadius: 12 }}>{s.paused ? "Paused" : "Live"}</span>
-                    {(() => {
-                      const rs = reviews.filter((r) => r.space_id === s.id);
-                      return rs.length ? <span style={{ fontSize: 13, color: "#000000" }}>⭐ {(rs.reduce((a, r) => a + r.rating, 0) / rs.length).toFixed(1)} ({rs.length})</span> : null;
-                    })()}
-                  </div>
-                </div>
-                {(() => {
-                  const hourlyOn = s.allow_hourly !== false;
-                  const longOn = s.allow_long_term !== false && !!s.daily_price;
-                  const current = hourlyOn && longOn ? "both" : longOn ? "long_term" : "hourly";
-                  const opts = [["hourly", "Hourly"], ["long_term", "Long-Term"], ["both", "Both"]];
-                  return (
-                    <div style={{ marginTop: 20 }}>
-                      <div style={{ textAlign: "center", textDecoration: "underline", fontWeight: 700, fontSize: 14, color: "#000000", marginBottom: 8 }}>Booking Types</div>
-                      <div style={{ display: "flex", background: "#C9D6EE", borderRadius: 14, padding: 4, gap: 4 }}>
-                        {opts.map(([key, label]) => (
-                          <button key={key} aria-label={`${label} bookings`} onClick={() => setBookingTypes(s, key)} style={{ flex: 1, minHeight: 44, borderRadius: 11, border: "none", cursor: "pointer", background: current === key ? "#2F7BF5" : "transparent", color: current === key ? "#FFFFFF" : "#000000", fontWeight: current === key ? 700 : 400, fontSize: 14 }}>{label}</button>
-                        ))}
+                  {(() => {
+                    const hourlyOn = s.allow_hourly !== false;
+                    const longOn = s.allow_long_term !== false && !!s.daily_price;
+                    const current = hourlyOn && longOn ? "both" : longOn ? "long_term" : "hourly";
+                    const opts = [["hourly", "Hourly"], ["long_term", "Long-Term"], ["both", "Both"]];
+                    return (
+                      <div>
+                        <div style={{ color: "#E6ECF8", fontSize: 12, fontWeight: 700, marginBottom: 6 }}>Booking Types</div>
+                        <div style={{ display: "flex", background: "rgba(255,255,255,0.12)", borderRadius: 12, padding: 4, gap: 4 }}>
+                          {opts.map(([key, label]) => (
+                            <button key={key} aria-label={`${label} bookings`} aria-pressed={current === key} onClick={() => setBookingTypes(s, key)} style={{ flex: 1, minHeight: 44, borderRadius: 9, border: "none", cursor: "pointer", background: current === key ? "#F5B800" : "transparent", color: current === key ? "#0B2350" : "#FFFFFF", fontWeight: current === key ? 800 : 600, fontSize: 14 }}>{label}</button>
+                          ))}
+                        </div>
                       </div>
-                    </div>
-                  );
-                })()}
-                <button onMouseDown={() => setPressedBtn("edit-" + s.id)} onMouseUp={() => setPressedBtn(null)} onMouseLeave={() => setPressedBtn(null)} onTouchStart={() => setPressedBtn("edit-" + s.id)} onTouchEnd={() => setPressedBtn(null)} onClick={() => startEditing(s)} style={{ transition: "transform 80ms, box-shadow 80ms", transform: pressedBtn === "edit-" + s.id ? "translateY(3px)" : "none", boxShadow: pressedBtn === "edit-" + s.id ? "none" : "0 3px 0 #8A93A6", width: "100%", marginTop: 12, background: "#0D2C64", border: "2px solid #0D2C64", color: "#FFFFFF", minHeight: 44, borderRadius: 20, fontSize: 14, fontWeight: 700, cursor: "pointer" }}>✏️ Edit Space</button>
-                <div style={{ display: "flex", gap: 6, marginTop: 16 }}>
-                  <button onMouseDown={() => setPressedBtn("pause-" + s.id)} onMouseUp={() => setPressedBtn(null)} onMouseLeave={() => setPressedBtn(null)} onTouchStart={() => setPressedBtn("pause-" + s.id)} onTouchEnd={() => setPressedBtn(null)} 
-                    onClick={async () => {
-                      const { error } = await supabase.from("spaces").update({ paused: !s.paused }).eq("id", s.id);
-                      if (error) alert("Couldn't update this space."); else load();
-                    }}
-                    style={{ transition: "transform 80ms, box-shadow 80ms", transform: pressedBtn === "pause-" + s.id ? "translateY(3px)" : "none", boxShadow: pressedBtn === "pause-" + s.id ? "none" : "0 3px 0 #8A93A6", flex: 1, padding: "0 4px", background: "#FFFFFF", border: "2px solid #0D2C64", boxSizing: "border-box", color: "#0D2C64", minHeight: 44, borderRadius: 20, fontSize: 12, fontWeight: 700, cursor: "pointer" }}
-                  >{s.paused ? "▶️ Resume" : "⏸ Pause"}</button>
-                  <button onMouseDown={() => setPressedBtn("remove-" + s.id)} onMouseUp={() => setPressedBtn(null)} onMouseLeave={() => setPressedBtn(null)} onTouchStart={() => setPressedBtn("remove-" + s.id)} onTouchEnd={() => setPressedBtn(null)}  onClick={() => handleDelete(s.id)} style={{ transition: "transform 80ms, box-shadow 80ms", transform: pressedBtn === "remove-" + s.id ? "translateY(3px)" : "none", boxShadow: pressedBtn === "remove-" + s.id ? "none" : "0 3px 0 #8A93A6", flex: 1, padding: "0 4px", background: "#FFFFFF", border: "2px solid #DC2626", boxSizing: "border-box", color: "#B91C1C", minHeight: 44, borderRadius: 20, fontSize: 12, fontWeight: 700, cursor: "pointer" }}>🗑 Remove</button>
+                    );
+                  })()}
+                  <button onClick={() => startEditing(s)} style={{ width: "100%", marginTop: 16, minHeight: 48, borderRadius: 10, border: "none", background: "#F5B800", color: "#0B2350", fontSize: 16, fontWeight: 900, cursor: "pointer" }}>Edit Space</button>
+                  <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+                    <button
+                      onClick={async () => {
+                        const { error } = await supabase.from("spaces").update({ paused: !s.paused }).eq("id", s.id);
+                        if (error) alert("Couldn't update this space."); else load();
+                      }}
+                      style={{ flex: 1, minHeight: 44, borderRadius: 10, background: "transparent", border: "1.5px solid #FFFFFF", color: "#FFFFFF", fontSize: 14, fontWeight: 800, cursor: "pointer" }}
+                    >{s.paused ? "Resume" : "Pause"}</button>
+                    <button onClick={() => handleDelete(s.id)} style={{ flex: 1, minHeight: 44, borderRadius: 10, background: "transparent", border: "1.5px solid #FCA5A5", color: "#FCA5A5", fontSize: 14, fontWeight: 800, cursor: "pointer" }}>Remove</button>
+                  </div>
                 </div>
               </div>
             )}
