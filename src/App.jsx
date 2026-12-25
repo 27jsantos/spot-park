@@ -620,31 +620,31 @@ export default function App() {
             const ratingInfo = ratings[s.id];
             const daily = s.allow_hourly === false && s.daily_price;
             const box = (label, value, color) => (
-              <div style={{ flex: 1, minWidth: 0, background: "rgba(255,255,255,0.12)", borderRadius: 8, padding: "7px 8px" }}>
+              <div style={{ flex: 1, minWidth: 0, background: "rgba(255,255,255,0.12)", borderRadius: 8, padding: "9px 10px", textAlign: "center" }}>
                 <div style={{ color: "#E6ECF8", fontSize: 11, fontWeight: 600 }}>{label}</div>
-                <div style={{ color: color || "#FFFFFF", fontSize: 14, fontWeight: 800, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{value}</div>
+                <div style={{ color: color || "#FFFFFF", fontSize: 14, fontWeight: 800, marginTop: 2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{value}</div>
               </div>
             );
             const badge = { position: "absolute", bottom: 10, borderRadius: 8, padding: "5px 9px", fontWeight: 800, pointerEvents: "none", zIndex: 2 };
             return (
               <div key={s.id} role="button" tabIndex={0} onClick={() => setSelectedSpace(s)} onKeyDown={(e) => { if (e.key === "Enter") setSelectedSpace(s); }}
-                style={{ background: "#2456B0", border: "1.5px solid #6E92D6", borderRadius: 14, marginBottom: 14, cursor: "pointer", overflow: "hidden", color: "#FFFFFF" }}>
+                style={{ background: "#2456B0", border: "2px solid #FFFFFF", borderRadius: 14, marginBottom: 14, cursor: "pointer", overflow: "hidden", color: "#FFFFFF" }}>
                 <div style={{ position: "relative", aspectRatio: "16 / 10", background: "#3A63B5", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, fontWeight: 700 }}>
                   {(s.photo_urls && s.photo_urls.length > 0 ? s.photo_urls[0] : s.photo_url) ? <PhotoCarousel urls={s.photo_urls && s.photo_urls.length > 0 ? s.photo_urls : [s.photo_url]} label={"Photo of " + s.name} /> : "Photo Coming Soon"}
                   <div style={{ ...badge, left: 10, background: "#F5B800", color: "#0B2350", fontSize: 14, fontWeight: 900 }}>${daily ? s.daily_price + "/day" : s.price + "/hr"}</div>
                   <div style={{ ...badge, right: 10, background: "rgba(11,35,80,0.88)", color: f.color, fontSize: 12, maxWidth: "58%", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{f.label} {vehicle.label} {f.mark}</div>
                 </div>
-                <div style={{ padding: 12 }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-                    <div style={{ fontSize: 17, fontWeight: 800, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{s.name}</div>
-                    <div style={{ color: "#E6ECF8", fontSize: 13, fontWeight: 700, whiteSpace: "nowrap" }}>{ratingInfo ? `★ ${ratingInfo.avg} (${ratingInfo.count})` : "★ New"}</div>
+                <div style={{ padding: 14 }}>
+                  <div style={{ textAlign: "center" }}>
+                    <div style={{ fontSize: 18, fontWeight: 800, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{s.name}</div>
+                    <div style={{ color: "#E6ECF8", fontSize: 13, fontWeight: 700, marginTop: 2 }}>{ratingInfo ? `★ ${ratingInfo.avg} (${ratingInfo.count})` : "★ New"}</div>
                   </div>
-                  <div style={{ display: "flex", gap: 6, margin: "10px 0 12px" }}>
+                  <div style={{ display: "flex", gap: 8, margin: "12px 0" }}>
                     {box("Hours", s.hours || "—")}
                     {box("Size", s.width + "×" + s.length + " ft")}
                     {s.distance != null ? box("Distance", s.distance + " mi") : box("Fit", f.short, f.color)}
                   </div>
-                  <div style={{ background: "#F5B800", color: "#0B2350", borderRadius: 10, minHeight: 46, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, fontWeight: 900 }}>Reserve</div>
+                  <div style={{ background: "#F5B800", color: "#0B2350", borderRadius: 10, minHeight: 48, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16, fontWeight: 900 }}>Reserve</div>
                 </div>
               </div>
             );

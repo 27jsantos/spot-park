@@ -440,7 +440,7 @@ export default function HostDashboard({ onBack, onSwitch, onAddSpace }) {
         )}
 
         {!loading && mySpaces.map((s) => (
-          <div key={s.id} style={editingId === s.id ? { background: "#FFFFFF", borderRadius: 12, padding: 14, marginBottom: 10 } : { background: "#2456B0", border: "1.5px solid #6E92D6", borderRadius: 14, marginBottom: 14, overflow: "hidden", color: "#FFFFFF" }}>
+          <div key={s.id} style={editingId === s.id ? { background: "#FFFFFF", borderRadius: 12, padding: 14, marginBottom: 10 } : { background: "#2456B0", border: "2px solid #FFFFFF", borderRadius: 14, marginBottom: 14, overflow: "hidden", color: "#FFFFFF" }}>
             {editingId === s.id ? (
               <div>
                 <label style={{ fontSize: 12, fontWeight: 700, color: "#000000" }}>
@@ -505,11 +505,11 @@ export default function HostDashboard({ onBack, onSwitch, onAddSpace }) {
                   <div style={{ position: "absolute", right: 10, bottom: 10, background: "rgba(11,35,80,0.88)", color: s.paused ? "#CBD5E1" : "#6EE7A0", borderRadius: 8, padding: "5px 9px", fontSize: 12, fontWeight: 800, pointerEvents: "none", zIndex: 2 }}>{s.paused ? "❚❚ Paused" : "● Live"}</div>
                 </div>
                 <div style={{ padding: 14 }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-                    <div style={{ fontSize: 17, fontWeight: 800, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{s.name}</div>
+                  <div style={{ textAlign: "center" }}>
+                    <div style={{ fontSize: 18, fontWeight: 800, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{s.name}</div>
                     {(() => {
                       const rs = reviews.filter((r) => r.space_id === s.id);
-                      return <div style={{ color: "#E6ECF8", fontSize: 13, fontWeight: 700, whiteSpace: "nowrap" }}>{rs.length ? `★ ${(rs.reduce((a, r) => a + r.rating, 0) / rs.length).toFixed(1)} (${rs.length})` : "★ New"}</div>;
+                      return <div style={{ color: "#E6ECF8", fontSize: 13, fontWeight: 700, marginTop: 2 }}>{rs.length ? `★ ${(rs.reduce((a, r) => a + r.rating, 0) / rs.length).toFixed(1)} (${rs.length})` : "★ New"}</div>;
                     })()}
                   </div>
                   {(() => {
@@ -517,13 +517,13 @@ export default function HostDashboard({ onBack, onSwitch, onAddSpace }) {
                     const l = s.allow_long_term !== false && !!s.daily_price;
                     const price = h && l ? `$${s.price}/hr · $${s.daily_price}/day` : l ? `$${s.daily_price}/day` : `$${s.price}/hr`;
                     const box = (label, value, grow = 1) => (
-                      <div key={label} style={{ flex: grow, minWidth: 0, background: "rgba(255,255,255,0.12)", borderRadius: 8, padding: "9px 10px" }}>
+                      <div key={label} style={{ flex: grow, minWidth: 0, background: "rgba(255,255,255,0.12)", borderRadius: 8, padding: "9px 10px", textAlign: "center" }}>
                         <div style={{ color: "#E6ECF8", fontSize: 11, fontWeight: 600 }}>{label}</div>
                         <div title={value} style={{ color: "#FFFFFF", fontSize: 14, fontWeight: 800, marginTop: 2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{value}</div>
                       </div>
                     );
                     return (
-                      <div style={{ display: "flex", gap: 8, margin: "12px 0 16px" }}>
+                      <div style={{ display: "flex", gap: 8, margin: "12px 0" }}>
                         {box("Hours", s.hours || "—", 1.35)}
                         {box("Size", s.width + "×" + s.length + " ft")}
                         {box("Price", price)}
@@ -537,7 +537,7 @@ export default function HostDashboard({ onBack, onSwitch, onAddSpace }) {
                     const opts = [["hourly", "Hourly"], ["long_term", "Long-Term"], ["both", "Both"]];
                     return (
                       <div>
-                        <div style={{ color: "#E6ECF8", fontSize: 12, fontWeight: 700, marginBottom: 6 }}>Booking Types</div>
+                        <div style={{ color: "#E6ECF8", fontSize: 12, fontWeight: 700, marginBottom: 6, textAlign: "center" }}>Booking Types</div>
                         <div style={{ display: "flex", background: "rgba(255,255,255,0.12)", borderRadius: 12, padding: 4, gap: 4 }}>
                           {opts.map(([key, label]) => (
                             <button key={key} aria-label={`${label} bookings`} aria-pressed={current === key} onClick={() => setBookingTypes(s, key)} style={{ flex: 1, minHeight: 44, borderRadius: 9, border: "none", cursor: "pointer", background: current === key ? "#F5B800" : "transparent", color: current === key ? "#0B2350" : "#FFFFFF", fontWeight: current === key ? 800 : 600, fontSize: 14 }}>{label}</button>
@@ -546,8 +546,8 @@ export default function HostDashboard({ onBack, onSwitch, onAddSpace }) {
                       </div>
                     );
                   })()}
-                  <button onClick={() => startEditing(s)} style={{ width: "100%", marginTop: 16, minHeight: 48, borderRadius: 10, border: "none", background: "#F5B800", color: "#0B2350", fontSize: 16, fontWeight: 900, cursor: "pointer" }}>Edit Space</button>
-                  <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+                  <button onClick={() => startEditing(s)} style={{ width: "100%", marginTop: 12, minHeight: 48, borderRadius: 10, border: "none", background: "#F5B800", color: "#0B2350", fontSize: 16, fontWeight: 900, cursor: "pointer" }}>Edit Space</button>
+                  <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
                     <button
                       onClick={async () => {
                         const { error } = await supabase.from("spaces").update({ paused: !s.paused }).eq("id", s.id);
@@ -555,7 +555,7 @@ export default function HostDashboard({ onBack, onSwitch, onAddSpace }) {
                       }}
                       style={{ flex: 1, minHeight: 44, borderRadius: 10, background: "transparent", border: "1.5px solid #FFFFFF", color: "#FFFFFF", fontSize: 14, fontWeight: 800, cursor: "pointer" }}
                     >{s.paused ? "Resume" : "Pause"}</button>
-                    <button onClick={() => handleDelete(s.id)} style={{ flex: 1, minHeight: 44, borderRadius: 10, background: "transparent", border: "1.5px solid #FCA5A5", color: "#FCA5A5", fontSize: 14, fontWeight: 800, cursor: "pointer" }}>Remove</button>
+                    <button onClick={() => handleDelete(s.id)} style={{ flex: 1, minHeight: 44, borderRadius: 10, background: "#DC2626", border: "none", color: "#FFFFFF", fontSize: 14, fontWeight: 800, cursor: "pointer" }}>Remove</button>
                   </div>
                 </div>
               </div>

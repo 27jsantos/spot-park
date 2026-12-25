@@ -10,7 +10,7 @@ const GOLD = "#F5B800";
 const GOOD = "#6EE7A0";
 const card = { background: CARD, border: "1.5px solid " + LINE, borderRadius: 16, padding: 14, color: "#FFFFFF", boxSizing: "border-box", marginBottom: 14 };
 const label = { color: MUTED, fontWeight: 800, fontSize: 13, textDecoration: "underline", marginBottom: 6 };
-const btn = { width: "100%", minHeight: 48, borderRadius: 12, border: "none", fontSize: 15, fontWeight: 800, cursor: "pointer", marginTop: 10 };
+const btn = { width: "100%", minHeight: 48, borderRadius: 12, border: "none", fontSize: 15, fontWeight: 800, cursor: "pointer", marginTop: 12 };
 const row = { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, padding: "9px 0", borderTop: "1px solid rgba(255,255,255,0.12)" };
 const dateText = (iso) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : "");
@@ -94,7 +94,7 @@ export default function BillingTeam({ lots, onBack }) {
         {active
           ? <button type="button" disabled={busy} onClick={() => go("card")} style={{ ...btn, background: GOLD, color: "#0A2150" }}>{busy ? "Opening…" : "Manage Card And Invoices"}</button>
           : <button type="button" disabled={busy || !info} onClick={() => go("checkout")} style={{ ...btn, background: GOLD, color: "#0A2150" }}>{busy ? "Opening…" : "Start Plan"}</button>}
-        <div style={{ color: MUTED, fontSize: 12, marginTop: 8, textAlign: "center" }}>Add or remove a live lot and your price updates on the next bill.</div>
+        <div style={{ color: MUTED, fontSize: 12, marginTop: 12, textAlign: "center" }}>Add or remove a live lot and your price updates on the next bill.</div>
       </div>
 
       <div style={card}>
@@ -118,17 +118,17 @@ export default function BillingTeam({ lots, onBack }) {
             </div>
           </div>
         ))}
-        <div style={{ borderTop: "1px solid rgba(255,255,255,0.12)", paddingTop: 10, marginTop: 2 }}>
+        <div style={{ borderTop: "1px solid rgba(255,255,255,0.12)", paddingTop: 12 }}>
           <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Coworker's Email" aria-label="Coworker's email"
             style={{ width: "100%", minHeight: 46, borderRadius: 10, border: "none", padding: "0 12px", fontSize: 15, boxSizing: "border-box", color: "#0A2150" }} />
-          <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+          <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
             {["Manager", "Viewer"].map((r) => (
               <button key={r} type="button" onClick={() => setRole(r)} aria-pressed={role === r}
                 style={{ flex: 1, minHeight: 44, borderRadius: 10, border: "1.5px solid " + (role === r ? GOLD : LINE), background: role === r ? GOLD : "transparent", color: role === r ? "#0A2150" : "#FFFFFF", fontWeight: 800, fontSize: 14, cursor: "pointer" }}>{r}</button>
             ))}
           </div>
           <button type="button" onClick={invite} style={{ ...btn, background: "#3B6FE0", color: "#FFFFFF" }}>+ Invite Someone</button>
-          <div style={{ color: MUTED, fontSize: 12, marginTop: 8, textAlign: "center" }}>They see your lots and reports when they sign in to Park Aura with this email. They can't change billing.</div>
+          <div style={{ color: MUTED, fontSize: 12, marginTop: 12, textAlign: "center" }}>They see your lots and reports when they sign in to Park Aura with this email. They can't change billing.</div>
         </div>
       </div>
     </div>
