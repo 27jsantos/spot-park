@@ -15,6 +15,15 @@ const GOOD = "#6EE7A0";
 const fullText = (p) => (p > 90 ? "#FCA5A5" : p > 70 ? "#FCD34D" : GOOD);
 const card = { background: CARD, border: "1.5px solid " + LINE, borderRadius: 12, padding: 14, color: "#FFFFFF", boxSizing: "border-box" };
 
+// Even tile rows on every screen: 6 across on wide, 3 on medium, 2 on phones.
+const css = `
+.od-tiles{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px;margin-bottom:14px}
+.od-tiles4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.od-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px 14px;padding:12px 0 8px}
+@media (max-width:1000px){.od-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}.od-tiles4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:560px){.od-facts{grid-template-columns:repeat(2,minmax(0,1fr))}.od-tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
+`;
+
 const ICONS = {
   car: <path d="M5 16v-4l2-5h10l2 5v4M5 16h14M5 16v2M19 16v2" />,
   peak: <path d="M3 18l6-7 4 4 8-9" />,
@@ -30,7 +39,7 @@ function Kpi({ label, value, note, noteColor, valueColor }) {
     <div style={{ ...card, padding: 14, textAlign: "center" }}>
       <div style={{ color: MUTED, fontSize: 12, fontWeight: 600 }}>{label}</div>
       <div style={{ fontSize: 26, fontWeight: 800, marginTop: 4, whiteSpace: "nowrap", color: valueColor || "#FFFFFF" }}>{value}</div>
-      {note ? <div style={{ color: noteColor || GOOD, fontSize: 12, fontWeight: 600, marginTop: 2 }}>{note}</div> : null}
+      {note ? <div style={{ color: noteColor || GOOD, fontSize: 12, fontWeight: 600, marginTop: 2, whiteSpace: "nowrap" }}>{note}</div> : null}
     </div>
   );
 }
@@ -39,10 +48,10 @@ function Kpi({ label, value, note, noteColor, valueColor }) {
 function FullChart({ fullHours }) {
   const has = fullHours.some((v) => v != null);
   return (
-    <div style={{ ...card, flex: "3 1 340px" }}>
-      <div style={{ fontSize: 14, fontWeight: 800, marginBottom: 10 }}>Occupancy By Hour</div>
+    <div style={{ ...card, flex: "3 1 340px", minWidth: 0 }}>
+      <div style={{ fontSize: 14, fontWeight: 800, marginBottom: 14, textAlign: "center" }}>Occupancy By Hour</div>
       <div style={{ display: "flex" }}>
-        <div style={{ width: 38, height: 220, display: "flex", flexDirection: "column", justifyContent: "space-between", color: MUTED, fontSize: 11, fontWeight: 600 }}><span>100%</span><span>50%</span><span>0%</span></div>
+        <div style={{ width: 38, height: 220, display: "flex", flexDirection: "column", justifyContent: "space-between", color: MUTED, fontSize: 11, fontWeight: 600 }}>{["100%", "50%", "0%"].map((x) => <span key={x} style={{ lineHeight: "12px", margin: "-6px 0" }}>{x}</span>)}</div>
         <div style={{ flex: 1 }}>
           <div style={{ position: "relative", height: 220 }}>
             {[0, 50, 100].map((p) => <div key={p} style={{ position: "absolute", left: 0, right: 0, bottom: p + "%", height: 1, background: LINE }} />)}
@@ -64,11 +73,12 @@ function FullChart({ fullHours }) {
   );
 }
 
-function Insight({ k, title, sub, first }) {
+function Insight({ k, title, sub }) {
   return (
-    <div style={{ display: "flex", gap: 12, alignItems: "center", padding: "10px 0", borderTop: first ? "none" : "1px solid " + LINE }}>
+    <div style={{ textAlign: "center" }}>
       <Ico k={k} />
-      <div><div style={{ fontSize: 15, fontWeight: 800 }}>{title}</div>{sub ? <div style={{ color: MUTED, fontSize: 13 }}>{sub}</div> : null}</div>
+      <div style={{ fontSize: 15, fontWeight: 800 }}>{title}</div>
+      {sub ? <div style={{ color: MUTED, fontSize: 13 }}>{sub}</div> : null}
     </div>
   );
 }
@@ -77,35 +87,37 @@ function Insight({ k, title, sub, first }) {
 function Report({ rep }) {
   if (!rep) return <div style={{ fontSize: 16, fontWeight: 800, textAlign: "center", marginTop: 30 }}>Loading...</div>;
   if (rep.error) return <div style={{ color: MUTED, fontSize: 14, fontWeight: 700, textAlign: "center", marginTop: 20 }}>Couldn't Load The Report. Check Your Internet And Try Again.</div>;
-  if (rep.empty) return <div style={{ ...card, maxWidth: 560 }}><div style={{ fontSize: 14, fontWeight: 800, marginBottom: 8 }}>{rep.range}</div><div style={{ color: MUTED }}>No camera data in this period yet. The report fills in while the Lot Box is running.</div></div>;
+  if (rep.empty) return <div style={{ ...card, textAlign: "center" }}><div style={{ fontSize: 14, fontWeight: 800, marginBottom: 8 }}>{rep.range}</div><div style={{ color: MUTED }}>No camera data in this period yet. The report fills in while the Lot Box is running.</div></div>;
   const change = rep.change == null ? "first period with data" : (rep.change >= 0 ? "up " : "down ") + Math.abs(rep.change) + "% vs the period before";
   return (
     <>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 12, marginBottom: 12 }}>
+      <div className="od-tiles od-tiles4">
         <Kpi label="Cars Parked" value={rep.cars.toLocaleString()} note={rep.change == null ? "" : (rep.change >= 0 ? "▲ " : "▼ ") + Math.abs(rep.change) + "%"} noteColor={rep.change != null && rep.change < 0 ? "#FCA5A5" : GOOD} />
         <Kpi label="Fullest" value={rep.fullest ? rep.fullest.pct + "%" : "—"} valueColor={rep.fullest ? fullText(rep.fullest.pct) : undefined} note={rep.fullest ? rep.fullest.when : ""} noteColor={MUTED} />
         <Kpi label="Average Stay" value={stayWords(rep.stay)} note="per car" noteColor={MUTED} />
         <Kpi label="Camera Online" value={rep.online + "%"} note="of the time" noteColor={MUTED} />
       </div>
-      <div style={{ ...card, maxWidth: 620 }}>
-        <div style={{ fontSize: 14, fontWeight: 800, marginBottom: 4 }}>{rep.range}</div>
-        <Insight first k="car" title={rep.cars.toLocaleString() + " cars parked"} sub={change} />
+      <div style={card}>
+        <div style={{ fontSize: 14, fontWeight: 800, marginBottom: 4, textAlign: "center" }}>{rep.range}</div>
+        <div className="od-facts">
+        <Insight k="car" title={rep.cars.toLocaleString() + " cars parked"} sub={change} />
         {rep.fullest && <Insight k="peak" title={"Fullest: " + rep.fullest.when} sub={rep.fullest.pct + "% full"} />}
         {rep.room && <Insight k="room" title={"Most room: " + rep.room} sub="quietest part of the day" />}
         <Insight k="clock" title="Average stay" sub={stayWords(rep.stay)} />
         <Insight k="pass" title="Cars drove past" sub={rep.passing.toLocaleString()} />
         <Insight k="cam" title="Camera online" sub={rep.online + "% of the time"} />
+        </div>
       </div>
     </>
   );
 }
 
 function LotsTable({ lots, data, onPick }) {
-  const th = { textAlign: "left", color: MUTED, fontSize: 12, fontWeight: 700, padding: "8px 6px" };
-  const td = { padding: "12px 6px", fontSize: 14, fontWeight: 800, borderTop: "1px solid " + LINE };
+  const th = { textAlign: "center", color: MUTED, fontSize: 12, fontWeight: 700, padding: "8px 6px" };
+  const td = { textAlign: "center", padding: "12px 6px", fontSize: 14, fontWeight: 800, borderTop: "1px solid " + LINE };
   return (
     <div style={{ ...card, flex: "2 1 300px" }}>
-      <div style={{ fontSize: 14, fontWeight: 800, marginBottom: 4 }}>All My Lots</div>
+      <div style={{ fontSize: 14, fontWeight: 800, marginBottom: 4, textAlign: "center" }}>All My Lots</div>
       <table style={{ width: "100%", borderCollapse: "collapse", color: "#FFFFFF" }}>
         <thead><tr><th style={th}>Lot</th><th style={th}>Open</th><th style={th}>Full</th><th style={th}>Cars In</th><th style={th}>Stay</th></tr></thead>
         <tbody>
@@ -178,17 +190,18 @@ export default function OwnerDashboard({ lots, onBack }) {
   return (
     <div style={{ minHeight: "100vh", background: NAVY, fontFamily: "-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,sans-serif", color: "#FFFFFF", boxSizing: "border-box", padding: "16px 20px 40px" }}>
       <div style={{ maxWidth: 1100, margin: "0 auto" }}>
+        <style>{css}</style>
         <button type="button" onClick={onBack} style={{ background: "#3B4F73", border: "none", borderRadius: 6, padding: "5px 14px", minHeight: 44, color: "#FFFFFF", cursor: "pointer", fontSize: 13 }}>← Back</button>
-        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-end", justifyContent: "space-between", gap: 14, margin: "16px 0 16px" }}>
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", gap: 14, margin: "12px 0 16px" }}>
           <div>
-            <h1 style={{ margin: 0, fontSize: 30, fontWeight: 800 }}>Owner Dashboard</h1>
-            <div style={{ color: MUTED, fontSize: 14, fontWeight: 600, marginTop: 4, display: "flex", alignItems: "center", gap: 6 }}>
+            <h1 style={{ margin: 0, fontSize: 30, fontWeight: 800, color: "#FFFFFF" }}>Owner Dashboard</h1>
+            <div style={{ color: MUTED, fontSize: 14, fontWeight: 600, marginTop: 4, display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
               {lotName}
               {cur && <><span style={{ width: 8, height: 8, borderRadius: 4, background: live ? "#22C55E" : "#94A3B8", display: "inline-block", marginLeft: 4 }} />{live ? "Live" : "Camera Offline"}</>}
             </div>
           </div>
           {many && (
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center" }}>
               {[{ id: "all", name: "All Lots" }, ...lots].map((l) => (
                 <button key={l.id} type="button" aria-pressed={sel === String(l.id)} onClick={() => setSel(String(l.id))} style={pill(sel === String(l.id))}>{l.name}</button>
               ))}
@@ -196,7 +209,7 @@ export default function OwnerDashboard({ lots, onBack }) {
           )}
         </div>
 
-        <div style={{ display: "flex", background: "#0A1F4A", borderRadius: 12, padding: 4, marginBottom: 16, maxWidth: 420 }}>
+        <div style={{ display: "flex", background: "#0A1F4A", borderRadius: 12, padding: 4, margin: "0 auto 16px", maxWidth: 420 }}>
           {[["today", "Today"], ["week", "This Week"], ["month", "This Month"]].map(([k, t]) => (
             <button key={k} type="button" aria-pressed={period === k} onClick={() => setPeriod(k)}
               style={{ flex: 1, minHeight: 44, borderRadius: 9, border: "none", boxShadow: "none", cursor: "pointer", fontSize: 14, fontWeight: 800, background: period === k ? GOLD : "transparent", color: period === k ? NAVY : MUTED }}>{t}</button>
@@ -207,7 +220,7 @@ export default function OwnerDashboard({ lots, onBack }) {
           <>
             <Report rep={rep} />
             {rep && !rep.error && !rep.empty && (
-              <button type="button" onClick={downloadCsv} style={{ marginTop: 14, minHeight: 44, padding: "0 18px", borderRadius: 10, border: "1.5px solid " + GOLD, background: "transparent", boxShadow: "none", color: GOLD, fontSize: 14, fontWeight: 800, cursor: "pointer" }}>
+              <button type="button" onClick={downloadCsv} style={{ display: "block", margin: "14px auto 0", minHeight: 44, padding: "0 18px", borderRadius: 10, border: "1.5px solid " + GOLD, background: "transparent", boxShadow: "none", color: GOLD, fontSize: 14, fontWeight: 800, cursor: "pointer" }}>
                 Download Report (Excel)
               </button>
             )}
@@ -216,7 +229,7 @@ export default function OwnerDashboard({ lots, onBack }) {
           <div style={{ fontSize: 16, fontWeight: 800, textAlign: "center", marginTop: 30 }}>Loading...</div>
         ) : (
           <>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 12, marginBottom: 14 }}>
+            <div className="od-tiles">
               <Kpi label={sel === "all" ? "Total Cars In" : "Cars In Today"} value={cur.carsIn.toLocaleString()} note="today" noteColor={MUTED} />
               {sel === "all"
                 ? <Kpi label="Busiest Time" value={hourText(cur.busiest)} note="most cars in" noteColor={MUTED} />
