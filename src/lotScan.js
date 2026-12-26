@@ -1,0 +1,55 @@
+// AI lot scan: sends one photo of a new lot to the Lot Box and waits for the spots it finds.
+// The Lot Box (the computer running scan_worker.py) does the looking, deletes the photo, and writes the answer back.
+// Found spots never count by themselves: the owner checks them first (see LotSpots).
+import { supabase } from "./supabaseClient";
+
+const WAIT_MS = 90 * 1000;
+export const SCAN_OFFLINE = "The AI scanner isn't answering right now. Type the number in, or try again later.";
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// body = the photo (Blob on the website, bytes in the app). stopped() = true when the owner left the screen.
+export async function scanLot(body, contentType, stopped = () => false) {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error("Please log in again, then scan your lot.");
+  const path = `${user.id}/${Date.now()}-${Math.random().toString(36).slice(2)}.jpg`;
+  const up = await supabase.storage.from("lot-scan-photos").upload(path, body, { contentType });
+  if (up.error) throw new Error("Couldn't send the photo. Check your connection and try again.");
+  const ask = await supabase.from("lot_scans").insert({ owner_id: user.id, photo_path: path }).select("id").single();
+  if (ask.error) throw new Error("Couldn't start the scan. Please try again in a little while.");
+  const end = Date.now() + WAIT_MS;
+  while (Date.now() < end && !stopped()) {
+    await sleep(2000);
+    const { data } = await supabase.from("lot_scans").select("status, found").eq("id", ask.data.id).single();
+    if (data && data.status === "done") return (data.found || []).map((s) => ({ box: s.box, sure: !!s.sure, keep: true, checked: !!s.sure }));
+    if (data && data.status === "failed") throw new Error("The AI couldn't read that photo. Try another one.");
+  }
+  throw new Error(SCAN_OFFLINE);
+}
+
+export const kept = (spots) => (spots || []).filter((s) => s.keep);
+export const toCheck = (spots) => (spots || []).filter((s) => !s.checked);
+
+// "They Match", "Only 1 Apart", "6 Apart"
+export function compareText(typed, found) {
+  const d = Math.abs(typed - found);
+  return d === 0 ? "They Match" : d <= 2 ? `Only ${d} Apart` : `${d} Apart`;
+}
+
+// A spot the owner adds by tapping the photo: same size as the other spots near that height.
+export function newSpot(spots, x, y) {
+  const near = [...spots].sort((a, b) => Math.abs((a.box[1] + a.box[3]) / 2 - y) - Math.abs((b.box[1] + b.box[3]) / 2 - y)).slice(0, 3);
+  const mid = (list, d) => (list.length ? [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)] : d);
+  const w = mid(near.map((s) => s.box[2] - s.box[0]), 0.08), h = mid(near.map((s) => s.box[3] - s.box[1]), 0.08);
+  const box = [x - w / 2, y - h * 0.6, x + w / 2, y + h * 0.4].map((v) => Math.round(Math.min(1, Math.max(0, v)) * 10000) / 10000);
+  return { box, sure: true, keep: true, checked: true, added: true };
+}
+
+// Where a spot's dot goes on the photo, in percent.
+export const dotAt = (s) => ({ x: Math.min(97.5, Math.max(2.5, ((s.box[0] + s.box[2]) / 2) * 100)), y: Math.min(97, Math.max(3, (s.box[1] + 0.6 * (s.box[3] - s.box[1])) * 100)) });
+
+// Saves the checked spots with the lot. Returns true when it worked.
+export async function saveLotSpots(lotId, typed, spots) {
+  const list = kept(spots).map((s, i) => ({ name: String(i + 1), box: s.box }));
+  const { error } = await supabase.from("lot_spots").insert({ lot_id: lotId, typed_total: typed || null, spots: list });
+  return !error;
+}

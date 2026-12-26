@@ -3,6 +3,8 @@ import { supabase } from "./supabaseClient";
 import AddressInput from "./AddressInput";
 import PinPicker from "./PinPicker";
 import HoursPicker from "./HoursPicker";
+import LotSpots from "./LotSpots";
+import { saveLotSpots } from "./lotScan";
 
 const inputStyle = { display: "block", width: "100%", padding: "14px 14px", fontSize: 16, textAlign: "left", boxSizing: "border-box", marginTop: 4, border: "1px solid #3B4F73", borderRadius: 10, background: "#FFFFFF", color: "#1E2233" };
 
@@ -23,7 +25,8 @@ export default function AddSpace({ onBack, onSaved, initialKind }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [kind] = useState(initialKind || "space");
-  const [totalSpots, setTotalSpots] = useState("");
+  const [lotSpots, setLotSpots] = useState(null); // { total, typed, spots, photo } from the "How many spots" screen
+  const [spotsOpen, setSpotsOpen] = useState(false);
 
   function handlePhotoChange(e) {
     const files = Array.from(e.target.files).slice(0, 5);
@@ -72,7 +75,7 @@ export default function AddSpace({ onBack, onSaved, initialKind }) {
   }
 
   async function handleLotSubmit() {
-    const total = parseInt(totalSpots, 10);
+    const total = lotSpots ? lotSpots.total : 0;
     if (!name.trim() || !price || !total || total < 1) { setError("Please add the spot or lot name, total spots and price per hour."); return; }
     if (!location && !address.trim()) { setError("Add the address and pick it from the list, or drop a pin on the entrance."); return; }
     setSaving(true);
@@ -83,7 +86,7 @@ export default function AddSpace({ onBack, onSaved, initialKind }) {
       if (!spot) { setSaving(false); return; }
     }
     const { data: { user } } = await supabase.auth.getUser();
-    const { error } = await supabase.from("parking_lots").insert({
+    const { data: made, error } = await supabase.from("parking_lots").insert({
       owner_id: user.id,
       name: name.trim(),
       address: address.trim() || null,
@@ -94,10 +97,11 @@ export default function AddSpace({ onBack, onSaved, initialKind }) {
       price: Number(price),
       hours: hours || null,
       update_mode: "manual",
-    });
+    }).select("id").single();
+    if (error) { setSaving(false); setError(error.message); return; }
+    if (lotSpots.spots && !(await saveLotSpots(made.id, lotSpots.typed, lotSpots.spots))) alert("Your lot is up, but the spots the AI found couldn't be saved. The total is right.");
     setSaving(false);
-    if (error) setError(error.message);
-    else onSaved();
+    onSaved();
   }
 
   async function handleSubmit(e) {
@@ -251,10 +255,10 @@ export default function AddSpace({ onBack, onSaved, initialKind }) {
           </label>
 
           {kind === "lot" && (
-            <label style={{ fontSize: 13, fontWeight: 700, color: "#FFFFFF" }}>
+            <div style={{ fontSize: 13, fontWeight: 700, color: "#FFFFFF" }}>
               Total Spots
-              <input type="number" min="1" value={totalSpots} onChange={(e) => setTotalSpots(e.target.value)} placeholder="450" required style={inputStyle} />
-            </label>
+              <button type="button" onClick={() => setSpotsOpen(true)} style={{ ...inputStyle, textAlign: "center", fontWeight: 800, cursor: "pointer", fontFamily: "inherit" }}>{lotSpots ? `✓ ${lotSpots.total} ${lotSpots.total === 1 ? "Spot" : "Spots"}  •  Change` : "Type It In Or Let AI Scan"}</button>
+            </div>
           )}
 
           {kind === "space" && (
@@ -302,6 +306,7 @@ export default function AddSpace({ onBack, onSaved, initialKind }) {
             {saving ? "Saving..." : kind === "lot" ? "List It Live" : "List This Space"}
           </button>
         </form>
+        {spotsOpen && <LotSpots start={lotSpots} onBack={() => setSpotsOpen(false)} onDone={(r) => { setLotSpots(r); setSpotsOpen(false); }} />}
       </div>
     </div>
   );
