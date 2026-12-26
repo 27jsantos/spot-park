@@ -43,12 +43,20 @@ const css = `
 .lp-grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
 .lp-split{display:flex;gap:48px;align-items:center}
 .lp-card{background:${CARD};border:1.5px solid ${LINE};border-radius:14px;padding:22px}
+.lp-shots{flex:1.9;min-width:0;text-align:center}
+.lp-phones{display:flex;align-items:flex-start;justify-content:center}
+.lp-phones img{display:block;min-width:0;height:auto}
+.lp-phones img:first-child{width:66.44%}
+.lp-phones img:last-child{width:33.56%}
 .lp-sec{padding:64px 0}
 .lp-input{width:100%;background:#fff;color:#000;border:none;border-radius:10px;padding:14px;font-size:16px}
 @media (max-width: 820px){
   .lp-links{display:none}
   .lp-grid3{grid-template-columns:1fr}
   .lp-split{flex-direction:column;gap:28px;align-items:stretch}
+  .lp-phones{flex-direction:column;align-items:center;gap:14px}
+  .lp-phones img:first-child{width:100%;max-width:600px}
+  .lp-phones img:last-child{width:50.5%;max-width:303px}
   .lp-hero{min-height:600px}
   .lp-shade{background:linear-gradient(180deg,rgba(9,30,72,.75) 0%,rgba(9,30,72,.92) 70%)}
   .lp-badge{display:none}
@@ -142,8 +150,11 @@ export default function Landing({ onLogIn }) {
       {/* For Drivers: the live lots */}
       <section id="drivers" className="lp-sec">
         <div className="lp-wrap lp-split">
-          <div style={{ flex: 1.2, textAlign: "center" }}>
-            <img src="/landing/live-phones.png" alt="Live Parking Spots map and Live Lot View in the Park Aura app" style={{ width: "100%", maxWidth: 600 }} />
+          <div className="lp-shots">
+            <div className="lp-phones">
+              <img src="/landing/live-pair.png" alt="Live Parking Spots map and Live Lot View in the Park Aura app" />
+              <img src="/landing/live-four.png" alt="Live Lot View showing three cameras and the lot diagram together" />
+            </div>
             <div style={{ color: MUTED, fontSize: 12, marginTop: 6 }}>Example screens</div>
           </div>
           <div style={{ flex: 1 }}>
