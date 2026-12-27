@@ -1,6 +1,7 @@
 // Public front page (website): what Park Aura is, for businesses and drivers.
 // Shown to visitors who aren't signed in. "Log In" opens the normal sign-in screen.
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import Pricing from "./Pricing";
 
 const G = "#22C55E";
 const NAVY = "#0d2c64";
@@ -30,7 +31,10 @@ const css = `
 .lp{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Roboto,sans-serif;color:#fff;background:${NAVY}}
 .lp *{box-sizing:border-box}
 .lp-wrap{max-width:1180px;margin:0 auto;padding:0 28px}
-.lp-nav{display:flex;align-items:center;justify-content:space-between;padding:18px 0;gap:16px}
+.lp-nav{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:18px 0;gap:16px}
+.lp-nav>b{text-align:left;white-space:nowrap}
+.lp-nav>.lp-btn{justify-self:end;white-space:nowrap}
+.lp-nav-price{display:none}
 .lp-links{display:flex;gap:26px;font-size:15px;font-weight:600}
 .lp-links a{color:#fff;text-decoration:none}
 .lp-btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 20px;border-radius:10px;font-weight:800;font-size:15px;border:none;cursor:pointer;text-decoration:none;box-shadow:none!important}
@@ -52,6 +56,9 @@ const css = `
 .lp-input{width:100%;background:#fff;color:#000;border:none;border-radius:10px;padding:14px;font-size:16px}
 @media (max-width: 820px){
   .lp-links{display:none}
+  .lp-nav{gap:10px;margin:0 -8px}
+  .lp-nav>.lp-btn{padding:0 12px;font-size:14px}
+  .lp-nav-price{display:inline-flex;white-space:nowrap;align-items:center;min-height:46px;color:#fff;font-size:15px;font-weight:700;text-decoration:none}
   .lp-grid3{grid-template-columns:1fr}
   .lp-split{flex-direction:column;gap:28px;align-items:stretch}
   .lp-phones{flex-direction:column;align-items:center;gap:14px}
@@ -60,6 +67,13 @@ const css = `
   .lp-hero{min-height:600px}
   .lp-shade{background:linear-gradient(180deg,rgba(9,30,72,.75) 0%,rgba(9,30,72,.92) 70%)}
   .lp-badge{display:none}
+  .lp-foot{justify-content:center!important;text-align:center}
+}
+@media (max-width: 359px){
+  .lp-nav>b{font-size:18px!important}
+  .lp-nav{gap:8px}
+  .lp-nav-price{font-size:13px}
+  .lp-nav>.lp-btn{padding:0 9px;font-size:13px}
 }`;
 
 export default function Landing({ onLogIn }) {
@@ -72,6 +86,46 @@ export default function Landing({ onLogIn }) {
     window.location.href = `mailto:${EMAIL}?subject=${encodeURIComponent("Park Aura Demo Request - " + (f.company || f.name))}&body=${encodeURIComponent(body)}`;
   }
 
+  // "#pricing" opens the pricing page. Any other menu link goes back to the front page, at that section.
+  const [hash, setHash] = useState(() => window.location.hash);
+  useEffect(() => {
+    const onHash = () => setHash(window.location.hash);
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+  const onPricing = hash === "#pricing";
+  useEffect(() => {
+    if (onPricing) { window.scrollTo(0, 0); return; }
+    const spot = hash.length > 1 && document.getElementById(hash.slice(1));
+    if (spot) spot.scrollIntoView();
+  }, [hash, onPricing]);
+
+  const priceColor = onPricing ? "#6EE7A0" : "#fff";
+  const nav = (
+    <nav className="lp-nav">
+      <b style={{ fontSize: 22, fontFamily: "Georgia, serif", fontStyle: "italic" }}><a href="#" style={{ color: "#fff", textDecoration: "none" }}>Park Aura</a></b>
+      <div className="lp-links">
+        <a href="#business">For Businesses</a>
+        <a href="#drivers">For Drivers</a>
+        <a href="#how">How It Works</a>
+        <a href="#pricing" style={{ color: priceColor }}>Pricing</a>
+        <a href="#login" onClick={(e) => { e.preventDefault(); onLogIn(); }}>Log In</a>
+      </div>
+      <a className="lp-nav-price" href="#pricing" style={{ color: priceColor }}>Pricing</a>
+      <a className="lp-btn" href="#demo" style={{ background: G, color: "#06213F" }}>Request A Demo</a>
+    </nav>
+  );
+  const footer = (
+    <footer style={{ background: "#071735", padding: "26px 0", color: MUTED, fontSize: 14 }}>
+      <div className="lp-wrap lp-foot" style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
+        <span>© {new Date().getFullYear()} Park Aura</span>
+        <span><a href="/privacy.html" style={{ color: MUTED }}>Privacy</a> · <a href="/terms.html" style={{ color: MUTED }}>Terms</a> · <a href="/support.html" style={{ color: MUTED }}>Support</a> · <a href="/security.html" style={{ color: MUTED }}>Security</a> · {EMAIL}</span>
+      </div>
+    </footer>
+  );
+
+  if (onPricing) return <div className="lp"><style>{css}</style><Pricing nav={nav} />{footer}</div>;
+
   return (
     <div className="lp">
       <style>{css}</style>
@@ -81,16 +135,7 @@ export default function Landing({ onLogIn }) {
         <img src="/landing/hero.jpg" alt="Parking lot camera view with open spots in green and taken spots in red" />
         <div className="lp-shade" />
         <div className="lp-wrap" style={{ position: "relative" }}>
-          <nav className="lp-nav">
-            <b style={{ fontSize: 22, fontFamily: "Georgia, serif", fontStyle: "italic" }}>Park Aura</b>
-            <div className="lp-links">
-              <a href="#business">For Businesses</a>
-              <a href="#drivers">For Drivers</a>
-              <a href="#how">How It Works</a>
-              <a href="#login" onClick={(e) => { e.preventDefault(); onLogIn(); }}>Log In</a>
-            </div>
-            <a className="lp-btn" href="#demo" style={{ background: G, color: "#06213F" }}>Request A Demo</a>
-          </nav>
+          {nav}
           <div style={{ maxWidth: 620, padding: "90px 0 80px" }}>
             <span style={{ background: "rgba(34,197,94,.18)", color: "#6EE7A0", borderRadius: 20, padding: "6px 12px", fontWeight: 800, fontSize: 13 }}>● LIVE CAMERA</span>
             <h1 className="lp-h1">Your lot, counted<br />every few seconds.</h1>
@@ -192,12 +237,7 @@ export default function Landing({ onLogIn }) {
         </div>
       </section>
 
-      <footer style={{ background: "#071735", padding: "26px 0", color: MUTED, fontSize: 14 }}>
-        <div className="lp-wrap" style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
-          <span>© {new Date().getFullYear()} Park Aura</span>
-          <span><a href="/privacy.html" style={{ color: MUTED }}>Privacy</a> · <a href="/terms.html" style={{ color: MUTED }}>Terms</a> · <a href="/support.html" style={{ color: MUTED }}>Support</a> · <a href="/security.html" style={{ color: MUTED }}>Security</a> · {EMAIL}</span>
-        </div>
-      </footer>
+      {footer}
     </div>
   );
 }
