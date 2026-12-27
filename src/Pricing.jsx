@@ -14,6 +14,9 @@ const css = `
 .pr-list{display:grid;grid-template-columns:repeat(6,1fr);list-style:none;margin:0 0 32px;padding:0}
 .pr-list li{display:flex;align-items:center;justify-content:center;min-height:54px;padding:6px 10px;border-left:1px solid #5577B5;font-weight:700;font-size:16px;line-height:1.3}
 .pr-list li:first-child{border-left:0}
+.pr-cam{margin:0 0 32px;color:#fff;font-size:20px;line-height:1.45}
+.pr-cam span{display:block;text-wrap:balance}
+.pr-cam span+span{margin-top:8px}
 @media (max-width: 820px){
   .pr-hero{height:740px}
   .pr-h1{font-size:min(8.7vw,40px)}
@@ -37,6 +40,7 @@ export default function Pricing({ nav }) {
       <section className="pr-more">
         <div className="lp-wrap">
           <ul className="pr-list">{INCLUDED.map((t) => <li key={t}>{t}</li>)}</ul>
+          <p className="pr-cam"><span><strong>Need a camera?</strong> Pay once for the camera and setup.</span> <span><strong>Already have one?</strong> We'll check if it works.</span></p>
           <a className="lp-btn" href="#demo" style={{ background: "#22C55E", color: "#06213F", minHeight: 54, padding: "0 34px", fontSize: 17 }}>Request A Demo</a>
         </div>
       </section>
