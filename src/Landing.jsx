@@ -124,7 +124,7 @@ export default function Landing({ onLogIn }) {
     </footer>
   );
 
-  if (onPricing) return <div className="lp"><style>{css}</style><Pricing nav={nav} />{footer}</div>;
+  if (onPricing) return <div className="lp" style={{ minHeight: "100vh", background: "#071735" }}><style>{css}</style><Pricing nav={nav} />{footer}</div>;
 
   return (
     <div className="lp">
