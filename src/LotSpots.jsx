@@ -41,7 +41,7 @@ function Photo({ photo, spots, active, onDot, onAdd, onPick }) {
         const p = dotAt(s), q = !s.checked, on = i === active, size = on ? 30 : q ? 22 : 14;
         const dot = { position: "absolute", left: p.x + "%", top: p.y + "%", width: size, height: size, transform: "translate(-50%,-50%)", borderRadius: "50%", boxSizing: "border-box", border: (on ? 3 : 2) + "px solid #FFFFFF", background: q ? GOLD : s.keep ? "#22C55E" : "#DC2626", color: NAVY, fontSize: on ? 16 : 12, fontWeight: 900, lineHeight: 1, padding: 0, display: "flex", alignItems: "center", justifyContent: "center", zIndex: on ? 2 : 1 };
         return onDot && !onAdd
-          ? <button key={i} type="button" aria-label={"Spot " + (i + 1)} onClick={(e) => { e.stopPropagation(); onDot(i); }} style={{ ...dot, cursor: "pointer" }}>{q ? "?" : ""}</button>
+          ? <button key={i} type="button" aria-label={"Spot " + (i + 1)} onClick={(e) => { e.stopPropagation(); onDot(i); }} style={{ ...dot, cursor: "pointer", boxShadow: "none" }}>{q ? "?" : ""}</button>
           : <span key={i} style={dot}>{q ? "?" : ""}</span>;
       })}
     </div>
