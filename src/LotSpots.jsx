@@ -62,7 +62,7 @@ export default function LotSpots({ start, onBack, onDone }) {
   useEffect(() => { window.scrollTo(0, 0); }, [view]);
 
   const n = parseInt(typed, 10) || 0, count = kept(spots).length, left = toCheck(spots).length;
-  const setNum = (v) => setTyped(v ? String(Math.min(5000, Math.max(1, v))) : "");
+  const setNum = (v) => setTyped(v > 0 ? String(Math.min(5000, v)) : "");
   const pick = () => { if (!busy) file.current.click(); };
 
   async function onFile(e) {
