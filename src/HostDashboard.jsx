@@ -15,7 +15,7 @@ import PhotoCarousel from "./PhotoCarousel";
 
 const inputStyle = { display: "block", width: "100%", boxSizing: "border-box", padding: 8, marginTop: 4, border: "1px solid #3B4F73", borderRadius: 6, background: "#FFFFFF", color: "#1E2233", fontSize: 13 };
 
-function notifyByEmail(email, subject, message) {
+function notifyByEmail(user_id, subject, message) {
   supabase.auth.getSession().then(({ data: { session } }) => {
     fetch("https://ppywqlxnjiiufxjhxjah.supabase.co/functions/v1/send-notification", {
       method: "POST",
@@ -23,7 +23,7 @@ function notifyByEmail(email, subject, message) {
         "Content-Type": "application/json",
         Authorization: `Bearer ${session.access_token}`,
       },
-      body: JSON.stringify({ email, subject, message }),
+      body: JSON.stringify({ user_id, subject, message }),
     }).catch((err) => console.error("Notification failed:", err));
   });
 }
@@ -190,12 +190,12 @@ export default function HostDashboard({ onBack, onSwitch, onAddSpace }) {
 
     load();
 
-    if (request.user_email) {
+    if (request.user_id) {
       const subject = decision === "confirmed" ? "Your request was approved — payment needed" : "Your Request Was Declined";
       const message = decision === "confirmed"
         ? `Good news — your request for "${request.space_name}" (${request.start_date} to ${request.end_date}) was approved. Open My Reservations in Park Aura and click Pay to lock it in.`
         : `Your request for "${request.space_name}" (${request.start_date} to ${request.end_date}) was declined by the host.`;
-      notifyByEmail(request.user_email, subject, message);
+      notifyByEmail(request.user_id, subject, message);
     }
   }
 
