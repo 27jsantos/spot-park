@@ -249,6 +249,15 @@
   .ow-bar>:first-child{margin-right:0}
 }
 
+/* Example lots for an owner with no lots yet */
+.ow-example{display:flex;flex-direction:column;height:100vh;height:100dvh}
+.ow-example iframe{flex:1;width:100%;min-height:0;border:0}
+.ow-examplebar{display:flex;align-items:center;justify-content:center;gap:10px 20px;flex-wrap:wrap;padding:10px 20px;background:#5CE1FF;color:#06152F}
+.ow-examplebar p{margin:0;font-weight:600}
+.ow-examplebar b{margin-right:8px;font-size:17px}
+.ow-examplebar .ow-btn{background:#070F24;border-color:#070F24;color:#fff}
+.ow-examplebar .ow-btn:hover{background:#12306B}
+
 /* Save As PDF: white paper, no menu or buttons. */
 @media print{
   @page{margin:12mm}

@@ -3,7 +3,7 @@
 // Camera 1 of lot 5 is saved as "5", camera 2 as "5:2", camera 3 as "5:3", and so on.
 import { supabase } from "./supabaseClient";
 
-const STORAGE = "https://ppywqlxnjiiufxjhxjah.supabase.co/storage/v1/object/public/lot-cams/";
+const photoUrl = (path) => supabase.storage.from("lot-cams").getPublicUrl(path).data.publicUrl;
 const FRESH_MS = 5 * 60 * 1000; // no scan for 5 minutes = camera is offline
 
 // A camera that hasn't sent anything for 5 minutes is "offline": we still show its last picture.
@@ -17,7 +17,7 @@ function toCam(data) {
     key: data.lot_id,
     name: data.cam_name || "Camera " + (data.cam_order || 1),
     order: data.cam_order || 1,
-    uri: STORAGE + data.image_path + "?t=" + t,
+    uri: photoUrl(data.image_path) + "?t=" + t,
     width: data.width || 1, height: data.height || 1,
     preds: (data.boxes || []).map(([x1, y1, x2, y2, empty]) => ({ x: (x1 + x2) / 2, y: (y1 + y2) / 2, w: x2 - x1, h: y2 - y1, empty: !!empty })),
     time: new Date(t),

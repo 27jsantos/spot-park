@@ -207,7 +207,7 @@ export function LiveScreens({ lot }) {
   );
 }
 
-export function Overview({ user, lots, stats, usual, onAddLot, onWall, error, focus, setFocus }) {
+export function Overview({ user, lots, stats, usual, onAddLot, onWall, onExample, error, focus, setFocus }) {
   if (!lots) return <><Head title="Overview" error={error} />{!error && <Loading />}</>;
   if (!lots.length) return <><Head title="Overview" error={error} /><NoLots user={user} onAddLot={onAddLot} /></>;
   // Start on the lot you picked, or else the first one with a working camera.
@@ -222,6 +222,7 @@ export function Overview({ user, lots, stats, usual, onAddLot, onWall, error, fo
   return (
     <>
       <Head title="Overview" error={error}>
+        {!lots.some((l) => stats.byLot[String(l.id)]?.live) && <button type="button" className="ow-btn" onClick={onExample}>See Example Lots</button>}
         <button type="button" className="ow-btn" onClick={onWall}>Wall Screen</button>
         <button type="button" className="ow-btn main" onClick={onAddLot}>Add A New Lot</button>
       </Head>

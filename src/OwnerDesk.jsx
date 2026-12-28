@@ -6,6 +6,7 @@ import { loadOwnerStats } from "./ownerStats";
 import { loadUsual } from "./insights";
 import LotSetup from "./LotSetup";
 import OwnerWall from "./OwnerWall";
+import ExampleDesk from "./ExampleDesk";
 import { Overview, Lots, Reports, Team, Billing } from "./OwnerPages";
 import "./ownerDesk.css";
 
@@ -35,10 +36,11 @@ export default function OwnerDesk({ user, name, onAddLot, adding, onStopAdding, 
   const [usual, setUsual] = useState(null); // what a usual day looks like, per lot (see insights.js)
   const [error, setError] = useState("");
   const [setup, setSetup] = useState(null); // the lot whose Lot Setup is open
+  const [example, setExample] = useState(false); // an owner with lots pressed "See Example Lots"
   const [focus, setFocus] = useState(null); // id of the lot on the Overview
 
   useEffect(() => {
-    const onHash = () => { const p = pageFromHash(); setPage(p); setSetup(null); if (p !== "wall" && document.fullscreenElement) document.exitFullscreen().catch(() => {}); window.scrollTo(0, 0); };
+    const onHash = () => { const p = pageFromHash(); setPage(p); setSetup(null); setExample(false); if (p !== "wall" && document.fullscreenElement) document.exitFullscreen().catch(() => {}); window.scrollTo(0, 0); };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
@@ -100,6 +102,11 @@ export default function OwnerDesk({ user, name, onAddLot, adding, onStopAdding, 
 
   const shared = { user, lots, stats, usual, onAddLot };
   const show = adding || setup ? "" : page;
+  // No lots yet: show example lots, except on Team and Billing, which are always the real ones.
+  if (lots && (!lots.length || example) && ["overview", "lots", "reports", "wall"].includes(show)) return (
+    <ExampleDesk page={show} name={name} email={user.email} onAddLot={onAddLot} onBack={lots.length ? () => { setExample(false); go("overview"); } : null} onDriverSide={leave(onDriverSide)} onLogOut={leave(onLogOut)}
+      onPage={(p) => { if (p === "team" || p === "billing") go(p); else if (pageFromHash() !== p) window.history.replaceState(null, "", "#owner/" + p); }} />
+  );
   if (show === "wall") return <OwnerWall {...shared} error={error} onExit={closeWall} />;
   return (
     <div className="ow">
@@ -117,7 +124,7 @@ export default function OwnerDesk({ user, name, onAddLot, adding, onStopAdding, 
       <main className="ow-main">
         {adding && <div className="ow-embed">{adding}</div>}
         {!adding && setup && <div className="ow-embed"><LotSetup lot={setup} onClose={(saved) => { setSetup(null); if (saved) load(); }} /></div>}
-        {show === "overview" && <Overview {...shared} error={error} focus={focus} setFocus={setFocus} onWall={openWall} />}
+        {show === "overview" && <Overview {...shared} error={error} focus={focus} setFocus={setFocus} onWall={openWall} onExample={() => setExample(true)} />}
         {show === "lots" && <Lots {...shared} error={error} setOpen={setOpen} removeLot={removeLot} watch={(lot) => { setFocus(lot.id); go("overview"); }} setUp={setSetup} />}
         {show === "reports" && <Reports {...shared} error={error} />}
         {show === "team" && <Team {...shared} />}

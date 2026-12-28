@@ -186,6 +186,7 @@ export default function App() {
   // Which side opens after login: "owner" (My Lots) or "driver" (the map). Remembered on this computer.
   const [loginSide, setLoginSide] = useState("owner");
   const [side, setSideState] = useState(() => {
+    if (window.location.hash.startsWith("#owner/")) return "owner"; // an owner page address always opens the owner side
     try { return localStorage.getItem("park_aura_side") === "owner" ? "owner" : "driver"; } catch { return "driver"; }
   });
   function setSide(next) {
@@ -693,10 +694,16 @@ export default function App() {
             <a href="mailto:parkauraapp@gmail.com?subject=Park%20Aura%20Support" style={{ color: "#8FB4FF" }}>Contact Support</a>
           </div>
 
-          <div style={{ textAlign: "center", paddingTop: 14 }}>
+          <div style={{ display: "flex", justifyContent: "center", flexWrap: "wrap", gap: 12, paddingTop: 14 }}>
+            <button
+              onClick={() => { setSide("owner"); window.scrollTo(0, 0); }}
+              style={{ background: "#22C55E", border: "none", color: "#06213F", fontSize: 15, fontWeight: 700, minHeight: 44, minWidth: 150, borderRadius: 22, cursor: "pointer" }}
+            >
+              Lot Owner Side
+            </button>
             <button
               onClick={logOut}
-              style={{ background: "#FFFFFF", border: "none", color: "#000000", fontSize: 15, fontWeight: 700, minHeight: 44, minWidth: 160, borderRadius: 22, cursor: "pointer" }}
+              style={{ background: "#FFFFFF", border: "none", color: "#000000", fontSize: 15, fontWeight: 700, minHeight: 44, minWidth: 150, borderRadius: 22, cursor: "pointer" }}
             >
               Log Out
             </button>
