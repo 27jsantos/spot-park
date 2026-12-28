@@ -3,7 +3,7 @@
 // Tabs at the top switch lots. "All Lots" shows a table of every lot.
 import React, { useState, useEffect } from "react";
 import { loadOwnerStats, hourText, stayText, updatedText, fullColor } from "./ownerStats";
-import { loadReport, stayWords, loadDailyRows, rowsToCsv } from "./reports";
+import { loadReport, stayWords, rowsToCsv } from "./reports";
 
 const NAVY = "#0d2c64";
 const CARD = "#1A4286";
@@ -169,9 +169,9 @@ export default function OwnerDashboard({ lots, onBack }) {
   async function downloadCsv() {
     try {
       const which = sel === "all" ? lots : lots.filter((l) => String(l.id) === sel);
-      const rows = await loadDailyRows(which, period);
+      const { days } = await loadReport(which, period);
       const name = sel === "all" ? "All Lots" : (lots.find((l) => String(l.id) === sel) || {}).name || "Lot";
-      const blob = new Blob(["\ufeff" + rowsToCsv(name, rows)], { type: "text/csv;charset=utf-8" });
+      const blob = new Blob(["\ufeff" + rowsToCsv([{ name, days: days || [] }])], { type: "text/csv;charset=utf-8" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
       a.download = `Park Aura ${name} ${period === "month" ? "Month" : "Week"} Report.csv`;

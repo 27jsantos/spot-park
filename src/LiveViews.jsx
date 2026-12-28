@@ -37,37 +37,54 @@ export function CameraPicture({ cam }) {
   );
 }
 
+// One parked car seen from above, nose up.
+function Car() {
+  return (
+    <g>
+      <path d="M12 21Q12 9 23 9Q34 9 34 21V60Q34 70 23 70Q12 70 12 60Z" fill="url(#ow-body)" stroke="#9DB8EA" strokeWidth=".8" />
+      <path d="M10 27h3v5h-3zM33 27h3v5h-3z" fill="#5C7EBE" />
+      <path d="M15 29Q23 23 31 29L29 37H17Z" fill="#0B1836" />
+      <path d="M17 57H29L31 63Q23 67 15 63Z" fill="#0B1836" />
+      <path d="M14.5 34L16 39V54L14.5 59ZM31.5 34L30 39V54L31.5 59Z" fill="#132449" />
+      <path d="M14 13.5l4-2.5M32 13.5l-4-2.5" stroke="#F4F8FF" strokeWidth="2" strokeLinecap="round" />
+      <path d="M14.5 67.5h4M27.5 67.5h4" stroke="#FF6B79" strokeWidth="1.8" strokeLinecap="round" />
+    </g>
+  );
+}
+
 // Rows run straight across, back of the lot on top (row A). Open spots are green and show their name.
 export function LotDiagram({ cam }) {
   const rows = diagramRows(cam);
-  const W = 46, H = 78, LANE = 30, SIDE = 34;
+  const W = 46, H = 78, LANE = 34, SIDE = 34;
   const most = Math.max(1, ...rows.map((r) => r.length));
-  const width = most * W + SIDE * 2, height = rows.length * (H + LANE) - LANE + 24;
+  const width = most * W + SIDE * 2, height = rows.length * (H + LANE) + 14;
   return (
     <svg className="ow-diagram" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`Lot from above, ${cam.preds.filter((p) => p.empty).length} of ${cam.preds.length} spots open`}>
+      <defs>
+        <linearGradient id="ow-body"><stop stopColor="#5878B4" /><stop offset=".5" stopColor="#8FACE2" /><stop offset="1" stopColor="#5878B4" /></linearGradient>
+        <linearGradient id="ow-free" x2="0" y2="1"><stop stopColor="#5BFFAB" /><stop offset="1" stopColor="#17C96C" /></linearGradient>
+      </defs>
+      <rect width={width} height={height} rx="6" fill="#0D1D40" stroke="#1E3B73" />
       {rows.map((items, r) => {
         const left = (width - items.length * W) / 2, top = 12 + r * (H + LANE);
         const letter = ROW_LETTERS[r] || "Z";
         return (
-          <g key={r} transform={`translate(${left} ${top})`}>
-            <text x="-16" y={H / 2 + 6} textAnchor="middle" fontSize="17" fontWeight="700" fill="#5CE1FF">{letter}</text>
-            {items.map((it, i) => (
-              <g key={it.i} transform={`translate(${i * W} 0)`}>
-                <path d={`M0 ${H}V0H${W}V${H}`} fill="none" stroke="#4F7FD6" strokeWidth="1.5" />
-                {it.empty ? (
-                  <>
-                    <rect className="ow-open" x="5" y="5" width={W - 10} height={H - 9} rx="3" fill="#2BF08A" />
-                    <text x={W / 2} y={H / 2 + 6} textAnchor="middle" fontSize="15" fontWeight="700" fill="#03130A">{letter + (i + 1)}</text>
-                  </>
-                ) : (
-                  <>
-                    <rect x="9" y="9" width={W - 18} height={H - 17} rx="8" fill="#6C8CC8" />
-                    <rect x="13" y="24" width={W - 26} height="12" rx="3" fill="#14284C" />
-                    <rect x="13" y={H - 25} width={W - 26} height="8" rx="3" fill="#14284C" />
-                  </>
-                )}
-              </g>
-            ))}
+          <g key={r}>
+            <path d={`M14 ${top + H + LANE / 2}H${width - 14}`} stroke="#35569A" strokeWidth="1.5" strokeDasharray="12 10" />
+            <g transform={`translate(${left} ${top})`}>
+              <text x="-16" y={H / 2 + 6} textAnchor="middle" fontSize="17" fontWeight="700" fill="#5CE1FF">{letter}</text>
+              {items.map((it, i) => (
+                <g key={it.i} transform={`translate(${i * W} 0)`}>
+                  <path d={`M0 ${H}V0H${W}V${H}`} fill="none" stroke="#7FA2E6" strokeWidth="1.5" />
+                  {it.empty ? (
+                    <g className="ow-spot">
+                      <rect className="ow-open" x="5" y="5" width={W - 10} height={H - 9} rx="3" fill="url(#ow-free)" />
+                      <text x={W / 2} y={H / 2 + 6} textAnchor="middle" fontSize="15" fontWeight="700" fill="#03130A">{letter + (i + 1)}</text>
+                    </g>
+                  ) : <g className="ow-spot"><Car /></g>}
+                </g>
+              ))}
+            </g>
           </g>
         );
       })}

@@ -1,6 +1,7 @@
 // Owner Reports for This Week / This Month: plain-English highlights from the Lot Box snapshots.
 // The database adds the snapshots up by hour (lot_report_hours), so even a month loads fast.
 import { supabase } from "./supabaseClient";
+import { everyRow, inGroups, rowsByLot } from "./fetchAll";
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
@@ -15,7 +16,7 @@ function dayStart(d) { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; 
 function short(d) { return d.toLocaleDateString([], { month: "short", day: "numeric" }); }
 
 // Running totals restart when the Lot Box restarts: count only the increases.
-function increases(rows, a, b) {
+export function increases(rows, a, b) {
   let prev = null, total = 0;
   rows.forEach((r) => {
     const f = r[a], l = r[b];
@@ -56,51 +57,72 @@ function summarize(rows, from, to) {
   };
 }
 
+// Hour-by-hour rows for these lots, oldest first.
+export async function loadHours(ids, since) {
+  const rows = await inGroups(ids, 20, (group) => everyRow(() =>
+    supabase.rpc("lot_report_hours", { p_lots: group, p_since: since.toISOString() }).order("hr").order("lot_id")));
+  return rows.sort((a, b) => new Date(a.hr) - new Date(b.hr));
+}
+
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const mean = (v) => (v.length ? v.reduce((s, x) => s + x, 0) / v.length : null);
+
+// Everything on the Reports pages (website and driver side), from one load.
 // period: "week" (last 7 days) or "month" (last 30 days). Compares with the period before it.
 export async function loadReport(lots, period) {
   const days = period === "month" ? 30 : 7;
-  const to = new Date(dayStart(new Date()).getTime() + 86400000);
-  const from = new Date(to.getTime() - days * 86400000);
-  const before = new Date(from.getTime() - days * 86400000);
-  const ids = lots.map((l) => String(l.id));
-  const { data, error } = await supabase.rpc("lot_report_hours", { p_lots: ids, p_since: before.toISOString() });
-  if (error) throw error;
-  const rows = (data || []).sort((a, b) => new Date(a.hr) - new Date(b.hr));
-  // Several lots: add each lot's numbers up separately, then together.
-  const byLot = ids.map((id) => rows.filter((r) => r.lot_id === id));
-  const cur = byLot.map((r) => summarize(r, from, to)).filter(Boolean);
-  const prev = byLot.map((r) => summarize(r, before, from)).filter(Boolean);
-  const range = short(from) + " – " + short(new Date(to.getTime() - 86400000));
-  if (cur.length === 0) return { range, empty: true };
-  const sum = (arr, k) => arr.reduce((s, x) => s + (x[k] || 0), 0);
-  const cars = sum(cur, "cars"), prevCars = sum(prev, "cars");
-  const fullest = cur.map((x) => x.fullest).filter(Boolean).sort((a, b) => b.pct - a.pct)[0] || null;
-  const stays = cur.map((x) => x.stay).filter((v) => v != null);
+  const to = addDays(dayStart(new Date()), 1), from = addDays(to, -days), before = addDays(from, -days);
+  const range = short(from) + " – " + short(addDays(to, -1));
+  const rows = rowsByLot(await loadHours(lots.map((l) => String(l.id)), before));
+  const byLot = lots.map((lot) => {
+    const mine = rows.get(String(lot.id)) || [];
+    const now = mine.filter((r) => new Date(r.hr) >= from);
+    const cur = summarize(mine, from, to), prev = summarize(mine, before, from);
+    return { lot, rows: now, cur, prev, change: percentChange(cur?.cars, prev?.cars), usualFull: mean(now.filter((r) => r.avg_full != null).map((r) => Number(r.avg_full) * 100)) };
+  });
+  const seen = byLot.filter((x) => x.cur);
+  if (!seen.length) return { range, empty: true };
+  const sum = (k) => seen.reduce((s, x) => s + x.cur[k], 0);
+  // Compare only lots that were counting in both periods, so a new lot doesn't look like growth.
+  const both = seen.filter((x) => x.prev);
   return {
-    range, empty: false, cars,
-    change: prevCars > 0 ? Math.round(((cars - prevCars) / prevCars) * 100) : null,
-    fullest, room: cur.length === 1 ? cur[0].room : null,
-    stay: stays.length ? stays.reduce((s, x) => s + x, 0) / stays.length : null,
-    passing: sum(cur, "passing"),
-    online: Math.round(cur.reduce((s, x) => s + x.online, 0) / cur.length),
+    room: seen.length === 1 ? seen[0].cur.room : null,
+    range, empty: false, days: dailyRows(byLot, from, days), week: weekPattern(seen),
+    lots: byLot, cars: sum("cars"), passing: sum("passing"),
+    change: percentChange(both.reduce((s, x) => s + x.cur.cars, 0), both.reduce((s, x) => s + x.prev.cars, 0)),
+    fullest: seen.map((x) => x.cur.fullest).filter(Boolean).sort((a, b) => b.pct - a.pct)[0] || null,
+    stay: mean(seen.map((x) => x.cur.stay).filter((v) => v != null)),
+    online: Math.round(mean(seen.map((x) => x.cur.online))),
   };
 }
+function percentChange(now, before) {
+  return before > 0 && now != null ? Math.round(((now - before) / before) * 100) : null;
+}
 
-// One row per day (for the Excel download): date, cars parked, fullest %, fullest time, average stay, passing cars.
-export async function loadDailyRows(lots, period) {
-  const days = period === "month" ? 30 : 7;
-  const to = new Date(dayStart(new Date()).getTime() + 86400000);
-  const from = new Date(to.getTime() - days * 86400000);
-  const ids = lots.map((l) => String(l.id));
-  const { data, error } = await supabase.rpc("lot_report_hours", { p_lots: ids, p_since: from.toISOString() });
-  if (error) throw error;
-  const rows = (data || []).sort((a, b) => new Date(a.hr) - new Date(b.hr));
+// Average percent full for every weekday and hour: week[day 0-6][hour 0-23], null = no camera data.
+function weekPattern(byLot) {
+  const cells = Array.from({ length: 7 }, () => Array.from({ length: 24 }, () => []));
+  byLot.forEach((x) => x.rows.forEach((r) => {
+    if (r.avg_full == null) return;
+    const d = new Date(r.hr);
+    cells[d.getDay()][d.getHours()].push(Number(r.avg_full) * 100);
+  }));
+  return cells.map((day) => day.map((v) => (v.length ? Math.round(mean(v)) : null)));
+}
+
+// One row per day: date, cars parked, fullest %, fullest time, average stay, passing cars.
+function dailyRows(byLot, from, days) {
   const out = [];
+  const perLot = byLot.map((x) => {
+    const map = new Map();
+    x.rows.forEach((r) => { const k = dayStart(r.hr).getTime(); if (!map.has(k)) map.set(k, []); map.get(k).push(r); });
+    return map;
+  });
   for (let d = 0; d < days; d++) {
-    const a = new Date(from.getTime() + d * 86400000), b = new Date(a.getTime() + 86400000);
+    const a = addDays(from, d);
     let cars = 0, passing = 0, best = null; const stays = [];
-    ids.forEach((id) => {
-      const r = rows.filter((x) => x.lot_id === id && new Date(x.hr) >= a && new Date(x.hr) < b);
+    perLot.forEach((map) => {
+      const r = map.get(a.getTime()) || [];
       cars += increases(r, "first_in", "last_in");
       passing += increases(r, "first_pass", "last_pass");
       r.forEach((x) => {
@@ -109,19 +131,25 @@ export async function loadDailyRows(lots, period) {
       });
     });
     out.push({
-      date: a.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric", year: "numeric" }),
+      day: a, date: a.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric", year: "numeric" }),
       cars, passing,
       fullest: best ? Math.round(Number(best.max_full) * 100) : null,
       fullestAt: best ? hour12(new Date(best.hr).getHours()) : "",
-      stay: stays.length ? Math.round(stays.reduce((s, x) => s + x, 0) / stays.length) : null,
+      stay: stays.length ? Math.round(mean(stays)) : null,
     });
   }
   return out;
 }
 
+// Daily rows for one lot, for the Excel download.
+export function lotDays(report, x) {
+  return dailyRows([x], report.days[0].day, report.days.length);
+}
+
 // Turns the daily rows into a CSV file (opens in Excel or Google Sheets).
-export function rowsToCsv(lotName, rows) {
+// lots: [{ name, days }]. One line per lot per day.
+export function rowsToCsv(lots) {
   const q = (v) => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
   const head = ["Lot", "Date", "Cars Parked", "Fullest %", "Fullest Time", "Average Stay (Min)", "Cars Drove Past"];
-  return [head.map(q).join(","), ...rows.map((r) => [lotName, r.date, r.cars, r.fullest == null ? "" : r.fullest, r.fullestAt, r.stay == null ? "" : r.stay, r.passing].map(q).join(","))].join("\r\n");
+  return [head.map(q).join(","), ...lots.flatMap(({ name, days }) => days.map((r) => [name, r.date, r.cars, r.fullest == null ? "" : r.fullest, r.fullestAt, r.stay == null ? "" : r.stay, r.passing].map(q).join(",")))].join("\r\n");
 }

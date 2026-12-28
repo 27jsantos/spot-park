@@ -1,6 +1,7 @@
 // Owner Dashboard numbers. Reads what the Lot Box camera saves:
 //   lot_stats = a row every 5 minutes (running totals), lot_live = the newest scan.
 import { supabase } from "./supabaseClient";
+import { everyRow, inGroups, rowsByLot } from "./fetchAll";
 
 const FRESH_MS = 5 * 60 * 1000; // no scan for 5 minutes = camera is offline
 
@@ -37,29 +38,48 @@ function addUp(rows, liveIn, field = "cars_in") {
   return { hours, total };
 }
 
+// Today's 5-minute rows. After the first load, only the newest ones are fetched and added.
+let kept = null; // { key, rows }
+async function todaysRows(ids, start) {
+  const key = start.toISOString() + ids.join();
+  const old = kept?.key === key ? kept.rows : [];
+  const last = old.length ? Math.max(...old.slice(-ids.length).map((r) => Date.parse(r.at))) : null;
+  const from = last ? new Date(Math.max(start.getTime(), last - 15 * 60 * 1000)) : start; // 15 minutes back, in case a row came in late
+  const fresh = await inGroups(ids, 25, (g) => everyRow(() => supabase.from("lot_stats").select("lot_id,at,cars_in,avg_stay_min,passing_cars,open_spots,taken_spots").in("lot_id", g).gte("at", from.toISOString()).order("at", { ascending: true }).order("lot_id")));
+  const rows = [...old.filter((r) => Date.parse(r.at) < from.getTime()), ...fresh].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  kept = { key, rows };
+  return rows;
+}
+
 export async function loadOwnerStats(lots) {
   const ids = lots.map((l) => String(l.id));
   if (ids.length === 0) return { byLot: {}, all: null };
   const start = new Date();
   start.setHours(0, 0, 0, 0);
-  const [statsRes, liveRes] = await Promise.all([
-    supabase.from("lot_stats").select("lot_id,at,cars_in,avg_stay_min,passing_cars,open_spots,taken_spots").in("lot_id", ids).gte("at", start.toISOString()).order("at", { ascending: true }).limit(10000),
-    supabase.from("lot_live").select("lot_id,open_spots,taken_spots,cars_in,avg_stay_min,passing_cars,updated_at").or(ids.map((i) => `lot_id.eq.${i},lot_id.like.${i}:*`).join(",")),
+  const [stats, live] = await Promise.all([
+    todaysRows(ids, start),
+    inGroups(ids, 50, (g) => everyRow(() => supabase.from("lot_live").select("lot_id,open_spots,taken_spots,cars_in,avg_stay_min,passing_cars,updated_at").or(g.map((i) => `lot_id.eq.${i},lot_id.like.${i}:*`).join(",")).order("lot_id"))),
   ]);
-  const stats = statsRes.data || [];
-  const live = liveRes.data || [];
+  const statsOf = rowsByLot(stats);
+  const liveOf = rowsByLot(live.map((r) => ({ ...r, cam: r.lot_id, lot_id: String(r.lot_id).split(":")[0] })));
   const byLot = {};
   const allHours = Array(24).fill(0);
+  const isOn = (r) => r.updated_at && Date.now() - Date.parse(r.updated_at) < FRESH_MS;
   let anyCount = false;
   let allIn = 0, allPass = 0, allOpen = 0, allTotal = 0, staySum = 0, stayW = 0, lastUpdate = null;
 
   lots.forEach((lot) => {
     const id = String(lot.id);
-    const rows = stats.filter((r) => r.lot_id === id);
+    const rows = statsOf.get(id) || [];
+    const cams = liveOf.get(id) || [];
     // all cameras of this lot that sent something in the last 10 minutes, added up
-    const camRows = live.filter((r) => (r.lot_id === id || r.lot_id.startsWith(id + ":")) && r.updated_at && Date.now() - Date.parse(r.updated_at) < FRESH_MS && r.open_spots !== -1); // -1 = too dark to see
-    const hasCams = live.some((r) => r.lot_id === id || r.lot_id.startsWith(id + ":"));
+    const camRows = cams.filter((r) => isOn(r) && r.open_spots !== -1); // -1 = too dark to see
+    const hasCams = cams.length > 0;
+    const camsOff = cams.filter((r) => !isOn(r)).length;
     const fresh = camRows.length > 0;
+    // "live" = counting, "on" = on but not counting (night), "offline" = nothing sent for 5 minutes, null = no camera
+    const cam = !hasCams ? null : fresh ? "live" : camsOff < cams.length ? "on" : "offline";
+    const lastScan = cams.map((r) => r.updated_at).filter(Boolean).sort().pop();
     const stays = camRows.map((r) => r.avg_stay_min).filter((v) => v != null);
     const lv = fresh ? {
       open_spots: camRows.reduce((s, r) => s + (r.open_spots || 0), 0),
@@ -80,7 +100,7 @@ export async function loadOwnerStats(lots) {
     let stay = fresh && lv.avg_stay_min != null ? lv.avg_stay_min : null;
     if (stay == null) for (let i = rows.length - 1; i >= 0; i--) if (rows[i].avg_stay_min != null) { stay = rows[i].avg_stay_min; break; }
     const best = total > 0 ? hours.indexOf(Math.max(...hours)) : null;
-    const upd = fresh ? new Date(lv.updated_at) : lot.updated_at ? new Date(lot.updated_at) : null;
+    const upd = fresh ? new Date(lv.updated_at) : lastScan ? new Date(lastScan) : lot.updated_at ? new Date(lot.updated_at) : null;
     // How full the lot got each hour today (highest % seen in that hour), for the "How Full By Hour" chart.
     const fullHours = Array(24).fill(null);
     rows.forEach((r) => {
@@ -91,7 +111,7 @@ export async function loadOwnerStats(lots) {
     });
     const fp = fullHours.filter((v) => v != null);
     const fullest = fp.length ? { hour: fullHours.indexOf(Math.max(...fp)), pct: Math.max(...fp) } : null;
-    byLot[id] = { lot, carsIn: total, passing, hours, busiest: best, stay, open, spots, full, live: !!fresh, updated: upd, fullHours, fullest };
+    byLot[id] = { lot, carsIn: total, passing, hours, busiest: best, stay, open, spots, full, live: !!fresh, cam, cams: cams.length, camsOff, updated: upd, fullHours, fullest };
     hours.forEach((v, i) => (allHours[i] += v));
     allIn += total; allPass += passing; if (open != null) { allOpen += open; allTotal += spots; anyCount = true; }
     if (stay != null) { stayW += Math.max(1, total); staySum += stay * Math.max(1, total); }

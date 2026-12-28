@@ -1,10 +1,13 @@
 // The pages inside the owner website (see OwnerDesk.jsx).
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { supabase } from "./supabaseClient";
 import { hourText, stayText, updatedText } from "./ownerStats";
 import { fetchLiveCams, camStatus, agoText, lastSeenText } from "./liveLot";
 import { CameraPicture, LotDiagram } from "./LiveViews";
-import { loadReport, loadDailyRows, rowsToCsv, stayWords } from "./reports";
+import { loadReport, lotDays, rowsToCsv, stayWords } from "./reports";
+import { needsAttention, usualCarsByNow, versusUsual } from "./insights";
+import { DayChart, DayBars, BusyTimes, busiestTime } from "./OwnerCharts";
+import OwnerMap from "./OwnerMap";
 
 const dash = "—";
 // Green = has room, yellow = over 70% full, red = over 90%.
@@ -14,8 +17,32 @@ const num = (v) => (v == null ? dash : v.toLocaleString());
 function Head({ title, error, children }) {
   return <><header className="ow-head"><h1>{title}</h1>{children}</header>{error && <div className="ow-err" role="alert">{error}</div>}</>;
 }
-function Stats({ items }) {
-  return <div className="ow-stats" style={{ "--n": items.length }}>{items.map(([label, value]) => <div key={label}><span>{label}</span><b>{value}</b></div>)}</div>;
+// Numbers roll up to their new value. Anything that isn't a plain number (like "1h 25m") just shows.
+function Rolling({ value }) {
+  const box = useRef(null), last = useRef(0);
+  const m = /^([\d,]+)(%?)$/.exec(value);
+  const to = m ? Number(m[1].replace(/,/g, "")) : null;
+  useEffect(() => {
+    const el = box.current;
+    if (to == null || window.matchMedia("(prefers-reduced-motion: reduce)").matches) { el.textContent = value; return; }
+    const from = last.current, start = performance.now();
+    let frame;
+    const step = (t) => {
+      const k = Math.max(0, Math.min(1, (t - start) / 700));
+      const now = Math.round(from + (to - from) * (1 - (1 - k) ** 3));
+      last.current = now;
+      el.textContent = k < 1 ? now.toLocaleString() + m[2] : value;
+      if (k < 1) frame = requestAnimationFrame(step);
+    };
+    step(start);
+    // Browsers pause animations in hidden tabs, so make sure the real number always ends up showing.
+    const end = setTimeout(() => { el.textContent = value; last.current = to; }, 900);
+    return () => { cancelAnimationFrame(frame); clearTimeout(end); };
+  }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <b ref={box} aria-label={value} />;
+}
+export function Stats({ items }) {
+  return <div className="ow-stats" style={{ "--n": items.length }}>{items.map(([label, value, note]) => <div key={label}><span>{label}</span><Rolling value={String(value)} />{note && <small>{note}</small>}</div>)}</div>;
 }
 function Full({ pct }) {
   if (pct == null) return dash;
@@ -23,7 +50,7 @@ function Full({ pct }) {
 }
 // A camera sent a scan lately, a camera went quiet, or the owner types the count in.
 function Status({ s }) {
-  const [color, text] = !s ? ["#94A3B8", dash] : s.live ? ["#2BF08A", "Camera Live"] : s.open == null ? ["#FF4D5E", "Camera Offline"] : ["#94A3B8", "Updated By Hand"];
+  const [color, text] = !s ? ["#94A3B8", dash] : s.live ? ["#2BF08A", "Camera Live"] : s.cam === "on" ? ["#A9BCDD", "Camera On, Not Counting"] : s.open == null ? ["#FF4D5E", "Camera Offline"] : ["#94A3B8", "Updated By Hand"];
   return <span><i className="ow-dot" style={{ background: color }} />{text}</span>;
 }
 function LotPicker({ lots, value, onChange, all = true }) {
@@ -75,47 +102,59 @@ function LotTable({ lots, stats, picked, onPick, hide = [] }) {
   );
 }
 
-// How full one lot got each hour today. Hours with no camera data leave a gap.
-function FullToday({ stat }) {
-  const v = stat.fullHours || [];
-  const at = (i) => `${((i + 0.5) / 24) * 960} ${170 - v[i] * 1.7}`;
-  const runs = [];
-  v.forEach((p, i) => { if (p == null) return; if (i > 0 && v[i - 1] != null) runs[runs.length - 1].push(i); else runs.push([i]); });
+const plusMinus = (n) => (n > 0 ? "+" : "") + n + "%";
+// "+12% vs usual" under a number, or nothing when there isn't enough history yet.
+const againstUsual = (n) => (n == null ? null : n === 0 ? "Same As Usual" : `${plusMinus(n)} vs Usual`);
+
+// The five numbers for the whole company.
+export function companyStats(lots, stats, usual) {
+  const all = lots.map((l) => ({ s: stats.byLot[String(l.id)] || {}, u: usual?.[String(l.id)] }));
+  const cams = all.reduce((n, x) => n + (x.s.cams || 0), 0), off = all.reduce((n, x) => n + (x.s.camsOff || 0), 0);
+  // Compare only the lots that have a usual day.
+  const known = all.filter((x) => x.u);
+  const change = versusUsual(known.reduce((n, x) => n + (x.s.carsIn || 0), 0), known.length ? known.reduce((n, x) => n + usualCarsByNow(x.u), 0) : null);
+  return [
+    ["Open Now", stats.all.open == null ? dash : num(stats.all.open), stats.all.open == null ? null : `Of ${num(stats.all.spots)} Spots`],
+    ["How Full", stats.all.full == null ? dash : stats.all.full + "%", `${lots.length} ${lots.length === 1 ? "Lot" : "Lots"}`],
+    ["Cars In Today", num(stats.all.carsIn), againstUsual(change)],
+    ["Average Stay", stayText(stats.all.stay)],
+    ["Cameras On", cams ? num(cams - off) : dash, cams ? `Of ${num(cams)}` : "No Cameras Yet"],
+  ];
+}
+
+// Lots that need a look. Click one to see it.
+export function Attention({ items, onPick }) {
   return (
     <section className="ow-panel">
-      <h2>How Full Today</h2>
-      {!runs.length ? <div className="ow-empty">No camera data yet today.</div> : (
-        <div className="ow-chart">
-          <div className="ow-y"><span>100%</span><span>50%</span><span>0%</span></div>
-          <svg viewBox="0 0 960 170" preserveAspectRatio="none" role="img" aria-label={v.map((p, i) => (p == null ? "" : `${hourText(i)}: ${p}% full`)).filter(Boolean).join(", ")}>
-            <defs><linearGradient id="ow-fade" x2="0" y2="1"><stop stopColor="#5CE1FF" stopOpacity=".45" /><stop offset="1" stopColor="#5CE1FF" stopOpacity="0" /></linearGradient></defs>
-            {[0, 42.5, 85, 127.5, 170].map((y) => <path key={y} d={`M0 ${y}H960`} stroke="#1E3B73" vectorEffect="non-scaling-stroke" />)}
-            {runs.map((r) => {
-              const line = r.length > 1 ? r.map(at).join("L") : `${(r[0] / 24) * 960} ${170 - v[r[0]] * 1.7}H${((r[0] + 1) / 24) * 960}`;
-              const from = r.length > 1 ? r[0] + 0.5 : r[0];
-              return <g key={r[0]}><path d={`M${line}V170H${from * 40}Z`} fill="url(#ow-fade)" /><path d={`M${line}`} fill="none" stroke="#5CE1FF" strokeWidth="2.5" vectorEffect="non-scaling-stroke" /></g>;
-            })}
-            {v.map((p, i) => <rect key={i} x={i * 40} width="40" height="170" fill="transparent"><title>{`${hourText(i)}: ${p == null ? "No Data" : p + "% Full"}`}</title></rect>)}
-          </svg>
-          <div className="ow-x">{["12 AM", "6 AM", "12 PM", "6 PM"].map((t) => <span key={t}>{t}</span>)}</div>
-        </div>
+      <div className="ow-bar"><h2>Needs Attention</h2>{items.length > 0 && <span>{items.length}</span>}</div>
+      {!items.length ? <div className="ow-empty"><b>All Good</b>Nothing needs your attention right now.</div> : (
+        <ul className="ow-alerts">{items.map((a) => (
+          <li key={a.lot.id + a.title}><button type="button" onClick={() => onPick(a.lot)}>
+            <svg className={a.level} width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={a.level === "bad" ? "M12 3a9 9 0 100 18 9 9 0 000-18zM12 8v5M12 16.5v.01" : "M12 4L2.5 20h19zM12 10v4M12 17v.01"} /></svg>
+            <span><b>{a.lot.name}: {a.title}</b>{a.text}</span>
+          </button></li>
+        ))}</ul>
       )}
     </section>
   );
 }
 
 // One ring per lot: the ring is how full, the number is open spots. Click one to put it on the screens above.
-function Gauges({ lots, stats, picked, onPick }) {
+// With many lots, only the fullest are shown.
+export function Gauges({ lots: every, stats, picked, onPick, most = 8 }) {
+  const full = (l) => stats.byLot[String(l.id)]?.full ?? -1;
+  const lots = every.length <= most ? every : [...every].sort((a, b) => full(b) - full(a)).slice(0, most);
   return (
-    <section className="ow-panel ow-gauges" aria-label="Open spots in every lot">
+    <section className="ow-panel ow-gauges" aria-label={lots.length < every.length ? "Open spots in the fullest lots" : "Open spots in every lot"}>
       {lots.map((l) => {
         const s = stats.byLot[String(l.id)] || {};
         const text = s.open == null ? dash : num(s.open);
         return (
           <button key={l.id} type="button" aria-pressed={picked === l.id} onClick={() => onPick(l)} aria-label={`${l.name}: ${s.open == null ? "camera offline" : text + " open"}`}>
             <svg viewBox="0 0 120 120" aria-hidden="true">
-              <circle cx="60" cy="60" r="50" fill="none" stroke="#1B2F5C" strokeWidth="9" />
-              {s.full > 0 && <circle cx="60" cy="60" r="50" fill="none" stroke={tone(s.full)} strokeWidth="9" pathLength="100" strokeDasharray={`${s.full} 100`} transform="rotate(-90 60 60)" />}
+              <circle cx="60" cy="60" r="56" fill="none" stroke="#2C4A86" strokeWidth="3" pathLength="120" strokeDasharray=".5 2.5" />
+              <circle cx="60" cy="60" r="47" fill="none" stroke="#1B2F5C" strokeWidth="8" />
+              {s.full > 0 && <circle className="ow-ring" cx="60" cy="60" r="47" fill="none" stroke={tone(s.full)} strokeWidth="8" pathLength="100" strokeDasharray={`${s.full} 100`} transform="rotate(-90 60 60)" style={{ "--glow": tone(s.full) }} />}
               <text x="60" y="69" textAnchor="middle" fill="currentColor" fontSize={text.length > 4 ? 22 : 28} fontWeight="700">{text}</text>
             </svg>
             <span>{l.name}</span>
@@ -127,13 +166,15 @@ function Gauges({ lots, stats, picked, onPick }) {
 }
 
 // The live camera and the lot from above, for the lot that is picked.
-function LiveScreens({ lot }) {
+const seenCams = new Map(); // the last cameras loaded for each lot, so switching back is instant
+
+export function LiveScreens({ lot }) {
   const [cams, setCams] = useState(null);
   const [key, setKey] = useState("");
   useEffect(() => {
     let alive = true;
-    setCams(null);
-    const pull = () => fetchLiveCams(lot.id).then((c) => { if (alive) setCams(c); });
+    setCams(seenCams.get(lot.id) || null);
+    const pull = () => fetchLiveCams(lot.id).then((c) => { seenCams.set(lot.id, c); if (alive) setCams(c); });
     pull();
     const t = setInterval(pull, 15000);
     return () => { alive = false; clearInterval(t); };
@@ -142,7 +183,7 @@ function LiveScreens({ lot }) {
   if (!cams.length) return <div className="ow-duo"><div className="ow-panel wide"><h2>Live Camera</h2><div className="ow-empty"><b>No Camera On {lot.name} Yet</b>The open spots here are the number you type in on the Lots page.</div></div></div>;
   const cam = cams.find((c) => c.key === key) || cams[0];
   const status = camStatus([cam]);
-  const when = status === "offline" ? `Offline Since ${lastSeenText(cam.time)}` : status === "dark" ? "Too Dark To See" : `Live, ${agoText(cam.time)}`;
+  const when = status === "offline" ? `Offline Since ${lastSeenText(cam.time)}` : status === "dark" ? `Last Scan ${agoText(cam.time)}` : `Live, ${agoText(cam.time)}`;
   const open = cam.preds.filter((p) => p.empty).length;
   return (
     <div className="ow-duo">
@@ -153,6 +194,7 @@ function LiveScreens({ lot }) {
         </div>
         <div className="ow-view">
           <CameraPicture cam={cam} />
+          {status === "live" && <i key={+cam.time} className="ow-scan" />}
           <span className="ow-tag"><i className="ow-dot" style={{ background: status === "live" ? "#2BF08A" : "#FF4D5E" }} />{when}</span>
           <span className="ow-keys"><span><i style={{ background: "#2BF08A" }} />Open</span><span><i style={{ background: "#FF4D5E" }} />Taken</span></span>
         </div>
@@ -165,35 +207,52 @@ function LiveScreens({ lot }) {
   );
 }
 
-export function Overview({ user, lots, stats, onAddLot, error, focus, setFocus }) {
+export function Overview({ user, lots, stats, usual, onAddLot, onWall, error, focus, setFocus }) {
   if (!lots) return <><Head title="Overview" error={error} />{!error && <Loading />}</>;
   if (!lots.length) return <><Head title="Overview" error={error} /><NoLots user={user} onAddLot={onAddLot} /></>;
   // Start on the lot you picked, or else the first one with a working camera.
   const lot = lots.find((l) => l.id === focus) || lots.find((l) => stats.byLot[String(l.id)]?.live) || lots[0];
-  const cur = stats.byLot[String(lot.id)];
+  const cur = stats.byLot[String(lot.id)], normal = usual?.[String(lot.id)];
+  const many = lots.length > 1;
+  const attention = needsAttention(lots, stats, usual);
   const pick = (l) => setFocus(l.id);
+  // From the lists lower down, also go back up to the camera.
+  const show = (l) => { pick(l); document.getElementById("ow-live")?.scrollIntoView({ block: "start", behavior: "smooth" }); };
+  const mapped = lots.some((l) => l.latitude != null && l.longitude != null);
   return (
     <>
-      <Head title={lot.name} error={error}>
-        {lots.length > 1 && <LotPicker all={false} lots={lots} value={String(lot.id)} onChange={(id) => pick(lots.find((l) => String(l.id) === id))} />}
+      <Head title="Overview" error={error}>
+        <button type="button" className="ow-btn" onClick={onWall}>Wall Screen</button>
         <button type="button" className="ow-btn main" onClick={onAddLot}>Add A New Lot</button>
       </Head>
+      {many && <Stats items={companyStats(lots, stats, usual).map((x) => (x[0] === "Average Stay" ? ["Needs Attention", num(attention.length), attention.length ? attention[0].lot.name + (attention.length > 1 ? " And More" : "") : "All Good"] : x))} />}
+      <div className="ow-sub" id="ow-live">
+        <h2>{lot.name}</h2>
+        {many && <LotPicker all={false} lots={lots} value={String(lot.id)} onChange={(id) => pick(lots.find((l) => String(l.id) === id))} />}
+      </div>
       <LiveScreens lot={lot} />
       <Stats items={[
-        ["Open Now", cur.open == null ? dash : `${num(cur.open)} of ${num(cur.spots)}`],
+        ["Open Now", cur.open == null ? dash : num(cur.open), cur.open == null ? null : `Of ${num(cur.spots)} Spots`],
         ["How Full", cur.full == null ? dash : cur.full + "%"],
-        ["Cars In Today", num(cur.carsIn)],
+        ["Cars In Today", num(cur.carsIn), againstUsual(versusUsual(cur.carsIn, usualCarsByNow(normal)))],
         ["Average Stay", stayText(cur.stay)],
-        ["Fullest Today", cur.fullest ? `${cur.fullest.pct}% at ${hourText(cur.fullest.hour)}` : dash],
+        ["Fullest Today", cur.fullest ? cur.fullest.pct + "%" : dash, cur.fullest ? `At ${hourText(cur.fullest.hour)}` : null],
       ]} />
-      {lots.length > 1 && <Gauges lots={lots} stats={stats} picked={lot.id} onPick={pick} />}
-      <div className={lots.length > 1 ? "ow-duo" : ""}>
-        <FullToday stat={cur} />
-        {lots.length > 1 && <section className="ow-panel">
-          <div className="ow-bar" style={{ color: "var(--accent)" }}><span>All Lots</span>{stats.all.open != null && <span className="ow-count">{num(stats.all.open)} of {num(stats.all.spots)} Open</span>}</div>
-          <LotTable hide={["cars", "stay", "status", "updated"]} lots={lots} stats={stats} picked={lot.id} onPick={pick} />
-        </section>}
+      {many && <Gauges lots={lots} stats={stats} picked={lot.id} onPick={pick} />}
+      <div className="ow-duo">
+        <section className="ow-panel">
+          <div className="ow-bar"><h2>How Full Today, {lot.name}</h2><span className="ow-legend"><span><i />Today</span>{normal && <span><i className="dash" />Usual Day</span>}</span></div>
+          <DayChart today={cur.fullHours} usual={normal?.full} />
+        </section>
+        <Attention items={attention} onPick={show} />
       </div>
+      {many && <div className="ow-duo">
+        <section className="ow-panel ow-lotbox">
+          <div className="ow-bar"><h2>All Lots</h2>{stats.all.open != null && <span className="ow-count">{num(stats.all.open)} of {num(stats.all.spots)} Open</span>}</div>
+          <LotTable hide={["cars", "stay", "status", "updated"]} lots={lots} stats={stats} picked={lot.id} onPick={show} />
+        </section>
+        {mapped && <OwnerMap lots={lots} stats={stats} tone={tone} picked={lot.id} onPick={show} />}
+      </div>}
     </>
   );
 }
@@ -261,30 +320,36 @@ export function Lots({ user, lots, stats, onAddLot, error, setOpen, removeLot, w
 export function Reports({ user, lots, onAddLot, error }) {
   const [sel, setSel] = useState("all");
   const [period, setPeriod] = useState("week");
-  const [rep, setRep] = useState(null); // { sum, days } or { failed: true }
+  const [rep, setRep] = useState(null); // the report, or { failed: true }
+  const [loading, setLoading] = useState(true);
   const which = !lots ? [] : sel === "all" ? lots : lots.filter((l) => String(l.id) === sel);
   const ids = which.map((l) => l.id).join(",");
   useEffect(() => {
     if (!ids) return;
     let alive = true;
-    setRep(null);
-    const list = ids.split(",").map((id) => ({ id }));
-    Promise.all([loadReport(list, period), loadDailyRows(list, period)])
-      .then(([sum, days]) => { if (alive) setRep({ sum, days }); })
-      .catch(() => { if (alive) setRep({ failed: true }); });
+    setLoading(true);
+    loadReport(which, period).catch(() => ({ failed: true })).then((r) => { if (alive) { setRep(r); setLoading(false); } });
     return () => { alive = false; };
-  }, [ids, period]);
+  }, [ids, period]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!lots) return <><Head title="Reports" error={error} />{!error && <Loading />}</>;
   if (!lots.length) return <><Head title="Reports" error={error} /><NoLots user={user} onAddLot={onAddLot} /></>;
 
-  const ready = rep?.sum && !rep.sum.empty;
+  const ready = rep && !rep.failed && !rep.empty && !loading;
+  const name = which.length === 1 ? which[0].name : "All Lots";
+  const fileName = `Park Aura ${name} ${period === "month" ? "Month" : "Week"} Report`;
   function download() {
-    const name = sel === "all" ? "All Lots" : which[0].name;
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob(["\ufeff" + rowsToCsv(name, rep.days)], { type: "text/csv;charset=utf-8" }));
-    a.download = `Park Aura ${name} ${period === "month" ? "Month" : "Week"} Report.csv`;
+    a.href = URL.createObjectURL(new Blob(["\ufeff" + rowsToCsv(rep.lots.map((x) => ({ name: x.lot.name, days: lotDays(rep, x) })))], { type: "text/csv;charset=utf-8" }));
+    a.download = fileName + ".csv";
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+  // The browser's print window can save a PDF. The page title becomes the file name.
+  function savePdf() {
+    const title = document.title;
+    window.addEventListener("afterprint", () => { document.title = title; }, { once: true });
+    document.title = fileName;
+    window.print();
   }
   return (
     <>
@@ -293,26 +358,46 @@ export function Reports({ user, lots, onAddLot, error }) {
         <div className="ow-seg" role="group" aria-label="Report period">
           {[["week", "Last 7 Days"], ["month", "Last 30 Days"]].map(([k, t]) => <button key={k} type="button" aria-pressed={period === k} onClick={() => setPeriod(k)}>{t}</button>)}
         </div>
+        <button type="button" className="ow-btn" disabled={!ready} onClick={savePdf}>Save As PDF</button>
         <button type="button" className="ow-btn" disabled={!ready} onClick={download}>Download For Excel</button>
       </Head>
-      {!rep ? <Loading /> : rep.failed ? <div className="ow-err" role="alert">Couldn't load the report. Check your internet, then refresh the page.</div> : !ready ? <div className="ow-panel ow-empty"><b>{rep.sum.range}</b>No camera data in these days yet. Reports fill in while the camera is running.</div> : (
-        <>
+      {!rep ? <Loading /> : rep.failed ? <div className="ow-err" role="alert">Couldn't load the report. Check your internet, then refresh the page.</div> : rep.empty ? <div className="ow-panel ow-empty"><b>{rep.range}</b>No camera data in these days yet. Reports fill in while the camera is running.</div> : (
+        <div style={{ opacity: loading ? 0.5 : 1 }} aria-busy={loading}>
+          <div className="ow-sub"><h2>{name}, {rep.range}</h2></div>
           <Stats items={[
-            ["Cars Parked", num(rep.sum.cars) + (rep.sum.change == null ? "" : ` (${rep.sum.change >= 0 ? "+" : ""}${rep.sum.change}%)`)],
-            ["Fullest", rep.sum.fullest ? rep.sum.fullest.pct + "%" : dash],
-            ["Average Stay", stayWords(rep.sum.stay)],
-            ["Cars Drove Past", num(rep.sum.passing)],
-            ["Camera Online", rep.sum.online + "%"],
+            ["Cars Parked", num(rep.cars), rep.change == null ? null : `${plusMinus(rep.change)} vs ${rep.days.length} Days Before`],
+            ["Fullest", rep.fullest ? rep.fullest.pct + "%" : dash, rep.fullest?.when],
+            ["Average Stay", stayWords(rep.stay)],
+            ["Cars Drove Past", num(rep.passing)],
+            ["Camera Online", rep.online + "%", "Of The Time"],
           ]} />
           <section className="ow-panel">
-            <h2>Day By Day, {rep.sum.range}</h2>
+            <h2>Cars Parked Each Day</h2>
+            <DayBars days={rep.days} />
+          </section>
+          <section className="ow-panel">
+            <div className="ow-bar"><h2>Busiest Times, Average Percent Full</h2>{busiestTime(rep.week) && <span className="ow-note">Fullest: {busiestTime(rep.week)}</span>}</div>
+            <BusyTimes week={rep.week} />
+          </section>
+          {rep.lots.length > 1 && <section className="ow-panel">
+            <h2>Lots Compared</h2>
+            <div className="ow-scroll"><table>
+              <thead><tr>{["Lot", "Cars Parked", "Vs Days Before", "Average Full", "Fullest", "Average Stay", "Camera Online"].map((h) => <th key={h}><span>{h}</span></th>)}</tr></thead>
+              <tbody>{[...rep.lots].sort((a, b) => (b.cur?.cars ?? -1) - (a.cur?.cars ?? -1)).map((x) => (
+                <tr key={x.lot.id}><td><button type="button" className="ow-link" onClick={() => setSel(String(x.lot.id))}>{x.lot.name}</button></td>
+                  {x.cur ? <><td>{num(x.cur.cars)}</td><td>{x.change == null ? dash : plusMinus(x.change)}</td><td>{x.usualFull == null ? dash : <Full pct={Math.round(x.usualFull)} />}</td><td>{x.cur.fullest ? x.cur.fullest.pct + "%" : dash}</td><td>{stayWords(x.cur.stay)}</td><td>{x.cur.online}%</td></> : <td colSpan="6" className="ow-note">No Camera Data</td>}
+                </tr>
+              ))}</tbody>
+            </table></div>
+          </section>}
+          <section className="ow-panel">
+            <h2>Day By Day</h2>
             <div className="ow-scroll"><table>
               <thead><tr>{["Date", "Cars Parked", "Fullest", "Fullest Time", "Average Stay", "Cars Drove Past"].map((h) => <th key={h}><span>{h}</span></th>)}</tr></thead>
               <tbody>{[...rep.days].reverse().map((d) => <tr key={d.date}><td>{d.date}</td><td>{num(d.cars)}</td><td><Full pct={d.fullest} /></td><td>{d.fullestAt || dash}</td><td>{stayWords(d.stay)}</td><td>{num(d.passing)}</td></tr>)}</tbody>
             </table></div>
           </section>
-          {rep.sum.change != null && <p className="ow-note">The percent next to Cars Parked compares with the {period === "month" ? "30" : "7"} days before.</p>}
-        </>
+        </div>
       )}
     </>
   );

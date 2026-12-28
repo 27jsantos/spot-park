@@ -3,7 +3,9 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { supabase } from "./supabaseClient";
 import { loadOwnerStats } from "./ownerStats";
+import { loadUsual } from "./insights";
 import LotSetup from "./LotSetup";
+import OwnerWall from "./OwnerWall";
 import { Overview, Lots, Reports, Team, Billing } from "./OwnerPages";
 import "./ownerDesk.css";
 
@@ -22,6 +24,7 @@ function pageFromHash() {
   const h = window.location.hash;
   if (h.startsWith("#billing")) return "billing";
   const p = h.replace("#owner/", "");
+  if (p === "wall") return p; // the Wall Screen has no menu button of its own
   return PAGES.some(([k]) => k === p) ? p : "overview";
 }
 
@@ -29,12 +32,13 @@ export default function OwnerDesk({ user, name, onAddLot, adding, onStopAdding, 
   const [page, setPage] = useState(pageFromHash);
   const [lots, setLots] = useState(null); // null = still loading. "team: true" = another owner's lot shared with me
   const [stats, setStats] = useState(null);
+  const [usual, setUsual] = useState(null); // what a usual day looks like, per lot (see insights.js)
   const [error, setError] = useState("");
   const [setup, setSetup] = useState(null); // the lot whose Lot Setup is open
   const [focus, setFocus] = useState(null); // id of the lot on the Overview
 
   useEffect(() => {
-    const onHash = () => { setPage(pageFromHash()); setSetup(null); window.scrollTo(0, 0); };
+    const onHash = () => { const p = pageFromHash(); setPage(p); setSetup(null); if (p !== "wall" && document.fullscreenElement) document.exitFullscreen().catch(() => {}); window.scrollTo(0, 0); };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
@@ -67,6 +71,19 @@ export default function OwnerDesk({ user, name, onAddLot, adding, onStopAdding, 
     return () => clearInterval(t);
   }, [load, !!adding]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // The usual day only changes once a day, so load it when the lots or the date change.
+  const lotIds = (lots || []).map((l) => l.id).join();
+  const today = new Date().toDateString();
+  useEffect(() => {
+    if (!lotIds) return;
+    let alive = true;
+    loadUsual(lotIds.split(",").map((id) => ({ id }))).then((u) => { if (alive) setUsual(u); }).catch(() => {}); // without it, the comparisons are just left out
+    return () => { alive = false; };
+  }, [lotIds, today]);
+
+  const openWall = () => { document.documentElement.requestFullscreen?.().catch(() => {}); go("wall"); };
+  const closeWall = useCallback(() => { window.location.hash = "#owner/overview"; }, []);
+
   async function setOpen(lot, n) {
     const open = Math.max(0, Math.min(lot.total_spots || 0, Math.round(n)));
     const { error: e } = await supabase.from("parking_lots").update({ open_spots: open, updated_at: new Date().toISOString() }).eq("id", lot.id);
@@ -81,8 +98,9 @@ export default function OwnerDesk({ user, name, onAddLot, adding, onStopAdding, 
     return true;
   }
 
-  const shared = { user, lots, stats, onAddLot };
+  const shared = { user, lots, stats, usual, onAddLot };
   const show = adding || setup ? "" : page;
+  if (show === "wall") return <OwnerWall {...shared} error={error} onExit={closeWall} />;
   return (
     <div className="ow">
       <aside className="ow-side">
@@ -99,7 +117,7 @@ export default function OwnerDesk({ user, name, onAddLot, adding, onStopAdding, 
       <main className="ow-main">
         {adding && <div className="ow-embed">{adding}</div>}
         {!adding && setup && <div className="ow-embed"><LotSetup lot={setup} onClose={(saved) => { setSetup(null); if (saved) load(); }} /></div>}
-        {show === "overview" && <Overview {...shared} error={error} focus={focus} setFocus={setFocus} />}
+        {show === "overview" && <Overview {...shared} error={error} focus={focus} setFocus={setFocus} onWall={openWall} />}
         {show === "lots" && <Lots {...shared} error={error} setOpen={setOpen} removeLot={removeLot} watch={(lot) => { setFocus(lot.id); go("overview"); }} setUp={setSetup} />}
         {show === "reports" && <Reports {...shared} error={error} />}
         {show === "team" && <Team {...shared} />}

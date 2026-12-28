@@ -170,7 +170,7 @@ export default function Login({ startSide = "owner", startMode = "login", onBack
         <div className="li-pane li-side">
           <div>
             <h2>Every open spot in your lot, live.</h2>
-            <img src="/landing/owner-overview.png" alt="Park Aura owner website with open spots, a chart by hour and a table of lots" />
+            <img src="/landing/owner-overview.webp" alt="Park Aura owner website with open spots, a chart by hour and a table of lots" />
             <p>Example lots and numbers</p>
           </div>
         </div>
