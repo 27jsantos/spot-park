@@ -8,6 +8,9 @@ export const demoUser = { id: "demo", email: "you@example.com" };
 const PHOTO = [[46, 290, 114, 335, 0], [88, 309, 128, 341, 1], [132, 314, 172, 344, 1], [176, 293, 244, 351, 0], [246, 303, 304, 358, 0], [308, 307, 366, 368, 0], [372, 324, 446, 380, 1], [448, 311, 507, 366, 0], [533, 309, 606, 371, 0], [608, 316, 677, 374, 0], [679, 324, 747, 379, 1]];
 // How full a normal lot is each hour of the day, in percent.
 const DAY = [4, 3, 3, 3, 4, 8, 18, 34, 48, 60, 71, 82, 91, 94, 88, 80, 72, 60, 44, 30, 20, 12, 8, 5];
+// Made-up spots around downtown Orlando, so the map has streets to show. They are not real lots.
+const PLACES = Object.fromEntries([[28.5438, -81.3754], [28.5422, -81.3766], [28.5412, -81.3736], [28.5405, -81.3774], [28.5428, -81.3724], [28.5397, -81.3746]].map(([latitude, longitude], i) => [i + 1, { latitude, longitude }]));
+
 const CAMS = [ // id, name, spots, rows, how busy, percent full now, minutes since the last scan
   { id: 1, name: "North Lot", n: 11, busy: 0.8, now: 64 },
   { id: 2, name: "Main Entrance", n: 48, rows: 4, busy: 1, now: 85 },
@@ -44,6 +47,8 @@ const stats = [], hours = [];
 CAMS.forEach((c) => {
   const end = start - (c.late || 0) * minute;
   let cars = 0, passed = 0;
+  // Two weeks of earlier days, only for the Insights page.
+  for (let t = midnight(start) - 14 * day; t < midnight(start); t += 15 * minute) { const taken = Math.round((percent(c, t) * c.n) / 100); stats.push({ lot_id: String(c.id), at: iso(t), open_spots: c.n - taken, taken_spots: taken }); }
   for (let t = midnight(start); t <= end; t += 15 * minute) {
     const taken = Math.round((percent(c, t) * c.n) / 100);
     cars += carsAnHour(c, t) / 4; passed += carsAnHour(c, t) * 0.7;
@@ -63,7 +68,7 @@ const db = {
   parking_lots: [
     ...CAMS.map((c) => ({ id: c.id, name: c.name, total_spots: c.n, open_spots: c.taken.filter((x) => !x).length, updated_at: iso(start) })),
     { id: 6, name: "Overflow Field", total_spots: 200, open_spots: 162, updated_at: iso(start - 95 * minute) },
-  ].map((l) => ({ ...l, owner_id: "demo", address: `${l.id * 100} Example Avenue`, price: 6, hours: "6 AM – 11 PM" })),
+  ].map((l) => ({ ...l, ...PLACES[l.id], owner_id: "demo", address: `${l.id * 100} Example Avenue`, price: 6, hours: "6 AM – 11 PM" })),
   lot_team: [
     ["manager", "Manager", 160], ["security", "Manager", 121], ["frontdesk", "Viewer", 88], ["valet", "Viewer", 40], ["events", "Viewer", 9],
   ].map(([name, role, days], i) => ({ id: i + 1, owner_id: "demo", email: `${name}@example.com`, role, created_at: iso(start - days * day) })),
@@ -118,6 +123,7 @@ function query(name) {
     ilike: (k, v) => { tests.push((r) => String(r[k]).toLowerCase() === v.toLowerCase()); return q; },
     in: (k, v) => { const set = new Set(v.map(String)); tests.push((r) => set.has(String(r[k]))); return q; },
     gte: (k, v) => { tests.push((r) => r[k] >= v); return q; },
+    lte: (k, v) => { tests.push((r) => r[k] <= v); return q; },
     or: (text) => { const ids = new Set([...text.matchAll(/lot_id\.eq\.([^,]+)/g)].map((m) => m[1])); tests.push((r) => ids.has(r.lot_id)); return q; },
     order: (k) => { sorts.push(k); return q; },
     range: (a, b) => { from = a; to = b; return q; },

@@ -14,7 +14,7 @@ const dash = "—";
 const tone = (p) => (p > 90 ? "#FF4D5E" : p > 70 ? "#FFB020" : "#2BF08A");
 const num = (v) => (v == null ? dash : v.toLocaleString());
 
-function Head({ title, error, children }) {
+export function Head({ title, error, children }) {
   return <><header className="ow-head"><h1>{title}</h1>{children}</header>{error && <div className="ow-err" role="alert">{error}</div>}</>;
 }
 // Numbers roll up to their new value. Anything that isn't a plain number (like "1h 25m") just shows.
@@ -53,7 +53,7 @@ function Status({ s }) {
   const [color, text] = !s ? ["#94A3B8", dash] : s.live ? ["#2BF08A", "Camera Live"] : s.cam === "on" ? ["#A9BCDD", "Camera On, Not Counting"] : s.open == null ? ["#FF4D5E", "Camera Offline"] : ["#94A3B8", "Updated By Hand"];
   return <span><i className="ow-dot" style={{ background: color }} />{text}</span>;
 }
-function LotPicker({ lots, value, onChange, all = true }) {
+export function LotPicker({ lots, value, onChange, all = true }) {
   return (
     <select className="ow-in" aria-label="Which lot" value={value} onChange={(e) => onChange(e.target.value)}>
       {all && <option value="all">All Lots</option>}
@@ -61,14 +61,14 @@ function LotPicker({ lots, value, onChange, all = true }) {
     </select>
   );
 }
-function NoLots({ user, onAddLot }) {
+export function NoLots({ user, onAddLot }) {
   return <div className="ow-panel ow-empty"><b>No Lots Yet</b>Add your first lot to start counting open spots. On a team? Ask the lot owner to invite {user.email}.<br /><button type="button" className="ow-btn main" onClick={onAddLot}>Add A New Lot</button></div>;
 }
 const shortDay = (d) => d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 const countedAt = (d) => (d.toDateString() === new Date().toDateString() ? lastSeenText(d) : shortDay(d)); // the time today, or the date
 // A number from the camera's last count, with its date, shown while the camera is off.
 const Old = ({ s, children }) => <span className="ow-old">{children}<small>{countedAt(s.last.at)}</small></span>;
-const Loading = () => <div className="ow-panel ow-empty">Loading…</div>;
+export const Loading = () => <div className="ow-panel ow-empty">Loading…</div>;
 
 // Every lot in one table. Click a column name to sort.
 function LotTable({ lots, stats, picked, onPick, hide = [] }) {

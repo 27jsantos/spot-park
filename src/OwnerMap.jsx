@@ -51,14 +51,24 @@ function FitAll({ places }) {
 
 export default function OwnerMap({ lots, stats, tone, picked, onPick }) {
   const places = useMemo(() => lots.filter((l) => l.latitude != null && l.longitude != null), [lots]);
+  const [satellite, setSatellite] = useState(false);
   const missing = lots.length - places.length;
   return (
     <section className="ow-panel ow-mapbox">
-      <div className="ow-bar"><h2>Map</h2>{missing > 0 && <span className="ow-note">{missing} {missing === 1 ? "Lot Has" : "Lots Have"} No Map Location</span>}</div>
+      <div className="ow-bar"><h2>Map</h2>{missing > 0 && <span className="ow-note">{missing} {missing === 1 ? "Lot Has" : "Lots Have"} No Map Location</span>}
+        {places.length > 0 && <div className="ow-seg" role="group" aria-label="Map style"><button type="button" aria-pressed={!satellite} onClick={() => setSatellite(false)}>Streets</button><button type="button" aria-pressed={satellite} onClick={() => setSatellite(true)}>Satellite</button></div>}
+      </div>
       {!places.length ? <div className="ow-empty">None of your lots have a map location yet.</div> : (
         <MapContainer className="ow-map" center={[places[0].latitude, places[0].longitude]} zoom={15} maxZoom={19} scrollWheelZoom={false}>
-          <TileLayer url={ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}"} attribution="Tiles &copy; Esri" maxZoom={19} />
-          <TileLayer url={ESRI + "Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}"} />
+          {satellite ? (
+            <>
+              <TileLayer key="sat" url={ESRI + "World_Imagery/MapServer/tile/{z}/{y}/{x}"} attribution="Tiles &copy; Esri" maxZoom={19} />
+              <TileLayer key="sat-roads" url={ESRI + "Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}"} maxZoom={19} />
+              <TileLayer key="sat-names" url={ESRI + "Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}"} maxZoom={19} />
+            </>
+          ) : (
+            <TileLayer key="map" url="https://tile.openstreetmap.org/{z}/{x}/{y}.png" attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' maxZoom={19} />
+          )}
           <Pins places={places} stats={stats} tone={tone} picked={picked} onPick={onPick} />
           <FitAll places={places} />{/* after Pins, so Pins hears the first zoom */}
         </MapContainer>

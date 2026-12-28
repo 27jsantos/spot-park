@@ -1,6 +1,7 @@
 // "Is this normal?" for the owner website: what a usual day looks like, and which lots need a look.
 import { loadHours, increases } from "./reports";
-import { rowsByLot } from "./fetchAll";
+import { supabase } from "./supabaseClient";
+import { everyRow, rowsByLot } from "./fetchAll";
 import { lastSeenText } from "./liveLot";
 
 const DAY = 86400000;
@@ -74,4 +75,49 @@ export function needsAttention(lots, stats, usual) {
     if (!s.cam && s.updated && Date.now() - s.updated.getTime() > DAY) add(5, "warn", "Old Count", `Last changed ${lastSeenText(s.updated)}. Update it on the Lots page.`);
   });
   return out.sort((a, b) => a.rank - b.rank);
+}
+
+export const DAYS_NEEDED = 7; // days of counting before Insights says anything
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+
+// Everything on the Insights page, for one lot. Uses whole days only, so it ends yesterday.
+export async function loadInsights(id, spots) {
+  const today = midnight(new Date()), from = addDays(today, -28), two = addDays(today, -14), one = addDays(today, -7);
+  // A lot counts as full when 2% or less is open. For a lot under 50 spots that means none.
+  const almost = Math.floor((spots || 0) * 0.02);
+  const [all, fullRows] = await Promise.all([
+    loadHours([String(id)], from),
+    everyRow(() => supabase.from("lot_stats").select("at,open_spots").eq("lot_id", String(id)).gte("at", two.toISOString()).gte("open_spots", 0).lte("open_spots", almost).order("at", { ascending: true })),
+  ]);
+  const rows = all.filter((r) => r.avg_full != null && new Date(r.hr) < today).map((r) => ({ at: new Date(r.hr), pct: Number(r.avg_full) * 100 }));
+  const daysIn = (list) => new Set(list.map((r) => midnight(r.at).getTime()));
+  const counted = daysIn(rows).size;
+  const daytime = rows.filter((r) => r.at.getHours() >= 8 && r.at.getHours() < 20);
+  if (counted < DAYS_NEEDED || !daytime.length) return { ready: false, counted };
+
+  // Average for each weekday and hour, then the best one of each weekday, so three different days are listed.
+  const top = (list, sign) => {
+    const cells = new Map();
+    list.forEach((r) => { const k = r.at.getDay() * 24 + r.at.getHours(); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(r.pct); });
+    const sorted = [...cells].map(([k, v]) => ({ day: Math.floor(k / 24), hour: k % 24, raw: average(v), pct: Math.round(average(v)) })).sort((a, b) => (b.raw - a.raw) * sign);
+    return sorted.filter((c, i) => sorted.findIndex((x) => x.day === c.day) === i).slice(0, 3);
+  };
+  const now = daytime.filter((r) => r.at >= one), before = daytime.filter((r) => r.at >= two && r.at < one);
+  const change = daysIn(now).size >= 5 && daysIn(before).size >= 5 ? { now: Math.round(average(now.map((r) => r.pct))), before: Math.round(average(before.map((r) => r.pct))) } : null;
+
+  // Counts come every 5 minutes. Full counts up to 16 minutes apart are the same full time, so one car leaving doesn't split it.
+  const seen = daysIn(rows), hourOf = (d) => d.getHours() + d.getMinutes() / 60;
+  const days = Array.from({ length: 14 }, (_, i) => ({ day: addDays(two, i) })).map((d) => {
+    const next = addDays(d.day, 1), full = [];
+    let last = 0;
+    fullRows.forEach((r) => {
+      const at = new Date(r.at);
+      if (at < d.day || at >= next) return;
+      const start = Math.round(hourOf(at) * 12) / 12, end = Math.min(24, start + 1 / 12);
+      if (full.length && at.getTime() - last <= 16 * 60000) full[full.length - 1].to = end; else full.push({ from: start, to: end });
+      last = at.getTime();
+    });
+    return { ...d, seen: seen.has(d.day.getTime()), full };
+  });
+  return { ready: true, counted, busy: top(rows, 1), slow: top(daytime, -1), change, days, almost };
 }
