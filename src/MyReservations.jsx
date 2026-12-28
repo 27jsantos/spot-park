@@ -329,7 +329,7 @@ export default function MyReservations({ onBack, onSwitch, onBookAgain }) {
               <div style={{ padding: 14 }}>
               <div style={{ textAlign: "center", fontSize: 16, fontWeight: 800, textDecoration: "underline" }}>{r.space_name}</div>
               <div style={{ textAlign: "center", fontSize: 13, fontWeight: 700, marginTop: 4 }}>Host: {hostOf(r, hostNames)}</div>
-              <DatesRow r={r} />
+              <DatesRow r={r} centered />
               <div style={{ display: "flex", gap: 8 }}>
                 {r.status === "confirmed" && payingId !== r.id && (
                   <button

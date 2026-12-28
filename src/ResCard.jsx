@@ -81,13 +81,14 @@ export function PhotoHeader({ urls, info, label }) {
   );
 }
 
-export function DatesRow({ r }) {
+// centered: the date, time and length sit in the middle of the card with the price under them (My Reservations).
+export function DatesRow({ r, centered }) {
   if (isHourly(r)) {
     const d = resStart(r);
-    const bub = { background: "#EEF2F7", borderRadius: 10, padding: "8px 10px", fontSize: 13, fontWeight: 700, whiteSpace: "nowrap" };
+    const bub = { background: "#EEF2F7", borderRadius: 10, padding: "8px 10px", fontSize: 13, fontWeight: 700, whiteSpace: "nowrap", textAlign: "center" };
     return (
-      <div style={{ display: "flex", alignItems: "center", gap: 8, margin: "12px 0", color: "#000000" }}>
-        <div style={{ flex: 1, minWidth: 0, display: "flex", gap: 6 }}>
+      <div style={{ display: "flex", flexDirection: centered ? "column" : "row", alignItems: "center", gap: centered ? 10 : 8, margin: "12px 0", color: "#000000" }}>
+        <div style={centered ? { display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 6 } : { flex: 1, minWidth: 0, display: "flex", gap: 6 }}>
           {d && <span style={bub}>{d.toLocaleDateString([], { month: "short", day: "numeric" })}</span>}
           {d && <span style={bub}>{d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span>}
           {!!resLength(r) && <span style={bub}>{resLength(r)}</span>}
