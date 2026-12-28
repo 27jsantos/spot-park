@@ -109,7 +109,7 @@ export default function Landing({ onLogIn }) {
         <a href="#drivers">For Drivers</a>
         <a href="#how">How It Works</a>
         <a href="#pricing" style={{ color: priceColor }}>Pricing</a>
-        <a href="#login" onClick={(e) => { e.preventDefault(); onLogIn(); }}>Log In</a>
+        <a href="#login" onClick={(e) => { e.preventDefault(); onLogIn("owner"); }}>Log In</a>
       </div>
       <a className="lp-nav-price" href="#pricing" style={{ color: priceColor }}>Pricing</a>
       <a className="lp-btn" href="#demo" style={{ background: G, color: "#06213F" }}>Request A Demo</a>
@@ -143,7 +143,7 @@ export default function Landing({ onLogIn }) {
             <div style={{ display: "flex", gap: 12, marginTop: 26, flexWrap: "wrap" }}>
               <a className="lp-btn" href="#demo" style={{ background: G, color: "#06213F" }}>Request A Demo</a>
               <a className="lp-btn" href="#how" style={{ border: "1.5px solid #fff", color: "#fff" }}>See How It Works</a>
-              <button type="button" className="lp-btn" onClick={onLogIn} style={{ background: "transparent", color: "#fff", textDecoration: "underline" }}>Log In</button>
+              <button type="button" className="lp-btn" onClick={() => onLogIn("owner")} style={{ background: "transparent", color: "#fff", textDecoration: "underline" }}>Log In</button>
             </div>
           </div>
         </div>
@@ -213,7 +213,7 @@ export default function Landing({ onLogIn }) {
             ))}
             <div style={{ display: "flex", gap: 12, marginTop: 18, flexWrap: "wrap" }}>
               <span className="lp-btn" style={{ background: "#000", color: "#fff" }}>App Store · Coming Soon</span>
-              <button type="button" className="lp-btn" onClick={onLogIn} style={{ background: "#3B6FE0", color: "#fff" }}>Use It On The Web</button>
+              <button type="button" className="lp-btn" onClick={() => onLogIn("driver")} style={{ background: "#3B6FE0", color: "#fff" }}>Use It On The Web</button>
             </div>
           </div>
         </div>

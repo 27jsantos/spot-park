@@ -7,7 +7,8 @@ import SpaceDetail from "./SpaceDetail";
 import { unreadSummary, loadHostReviews, requestCounts, onUnreadChange } from "./unread";
 import AddressInput from "./AddressInput";
 import VehicleProfile from "./VehicleProfile";
-import Auth from "./Auth";
+import Login from "./Login";
+import OwnerHome from "./OwnerHome";
 import Landing from "./Landing";
 import AddSpace from "./AddSpace";
 import HostDashboard from "./HostDashboard";
@@ -19,7 +20,7 @@ import AdminDashboard from "./AdminDashboard";
 import PhotoCarousel from "./PhotoCarousel";
 import PrivacyPolicy from "./PrivacyPolicy";
 import TermsOfService from "./TermsOfService";
-import { supabase } from "./supabaseClient";
+import { supabase, cameFromReset, badEmailLink } from "./supabaseClient";
 
 const ADMIN_USER_ID = "95827d6e-d632-4807-bb8e-90c693998120";
 
@@ -180,7 +181,26 @@ export default function App() {
   const myNames = useNames([user && user.id]);
   const shownName = myName || (user && myNames[user.id]) || (user && user.user_metadata && user.user_metadata.first_name) || "";
   const [checkingSession, setCheckingSession] = useState(true);
-  const [showLanding, setShowLanding] = useState(() => window.location.hash !== "#login");
+  const [showLanding, setShowLanding] = useState(() => window.location.hash !== "#login" && !badEmailLink);
+  const [pickingPassword, setPickingPassword] = useState(cameFromReset);
+  // Which side opens after login: "owner" (My Lots) or "driver" (the map). Remembered on this computer.
+  const [loginSide, setLoginSide] = useState("owner");
+  const [side, setSideState] = useState(() => {
+    try { return localStorage.getItem("park_aura_side") === "owner" ? "owner" : "driver"; } catch { return "driver"; }
+  });
+  function setSide(next) {
+    setSideState(next);
+    try { localStorage.setItem("park_aura_side", next); } catch { /* ignore */ }
+  }
+  function handleLoggedIn(u, next) {
+    setPickingPassword(false);
+    setSide(next);
+    setUser(u);
+    ensureMyProfile(u);
+    if (u.user_metadata?.vehicle) setVehicle(u.user_metadata.vehicle);
+    window.scrollTo(0, 0);
+  }
+  const logOut = () => supabase.auth.signOut().then(() => setUser(null));
   const [vehicle, setVehicle] = useState(DEFAULT_VEHICLE);
   const [selectedSpace, setSelectedSpace] = useState(null);
   const [bookAgain, setBookAgain] = useState(null);
@@ -355,13 +375,9 @@ export default function App() {
   }
 
   if (checkingSession) return null;
-  if (!user && showLanding) return <Landing onLogIn={() => { setShowLanding(false); window.scrollTo(0, 0); }} />;
-  if (!user) return (
-    <>
-      <button type="button" onClick={() => setShowLanding(true)} style={{ position: "fixed", top: 14, left: 14, zIndex: 50, background: "#3B4F73", color: "#FFFFFF", border: "none", borderRadius: 8, minHeight: 44, padding: "0 14px", fontSize: 14, cursor: "pointer" }}>← Back</button>
-      <Auth onLoggedIn={(u) => { setUser(u); ensureMyProfile(u); }} />
-    </>
-  );
+  if (user && pickingPassword) return <Login key="newpass" startSide={side} startMode="newpass" onLoggedIn={handleLoggedIn} />;
+  if (!user && showLanding) return <Landing onLogIn={(next) => { setLoginSide(next); setShowLanding(false); window.scrollTo(0, 0); }} />;
+  if (!user) return <Login startSide={loginSide} startMode={badEmailLink ? "reset" : "login"} onBack={() => setShowLanding(true)} onRemember={setSide} onLoggedIn={handleLoggedIn} />;
 
   if (addingSpace) {
     return (
@@ -375,6 +391,16 @@ export default function App() {
       />
     );
   }
+
+  if (side === "owner") return (
+    <OwnerHome
+      user={user}
+      name={shownName}
+      onAddLot={() => setAddingSpace("lot")}
+      onDriverSide={() => { setViewingDashboard(false); setSide("driver"); window.scrollTo(0, 0); }}
+      onLogOut={logOut}
+    />
+  );
 
   if (viewingNotifications) return <Notifications onBack={() => setViewingNotifications(false)} onOpenReservations={() => { setViewingNotifications(false); openDash("customer"); }} onOpenHost={() => { setViewingNotifications(false); openDash("host"); }} onOpenSpace={(sp) => { setViewingNotifications(false); setSelectedSpace(sp); }} />;
   if (viewingDashboard) return <HostDashboard onBack={() => setViewingDashboard(false)} onSwitch={() => openDash("customer")} onAddSpace={() => { setViewingDashboard(false); setAddingSpace(true); }} />;
@@ -669,7 +695,7 @@ export default function App() {
 
           <div style={{ textAlign: "center", paddingTop: 14 }}>
             <button
-              onClick={() => supabase.auth.signOut().then(() => setUser(null))}
+              onClick={logOut}
               style={{ background: "#FFFFFF", border: "none", color: "#000000", fontSize: 15, fontWeight: 700, minHeight: 44, minWidth: 160, borderRadius: 22, cursor: "pointer" }}
             >
               Log Out
