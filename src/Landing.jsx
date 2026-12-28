@@ -172,7 +172,10 @@ export default function Landing({ onLogIn }) {
             <h2 className="lp-h2">An Owner Dashboard your whole team can use.</h2>
             <p className="lp-p">Occupancy by hour, fullest times, average stay and weekly reports for every location, on phone or computer.</p>
           </div>
-          <img src="/landing/dashboard.jpg" alt="Park Aura Owner Dashboard" style={{ flex: 1.2, width: "100%", maxWidth: 620, borderRadius: 14, boxShadow: "0 20px 50px rgba(0,0,0,.4)" }} />
+          <div style={{ flex: 1.2, width: "100%", maxWidth: 620, textAlign: "center" }}>
+            <img src="/landing/dashboard.webp" alt="Park Aura owner website with the live camera, the lot from above and a gauge for each lot" style={{ display: "block", width: "100%", borderRadius: 6, boxShadow: "0 20px 50px rgba(0,0,0,.4)" }} />
+            <p style={{ margin: "12px 0 0", fontSize: 14, color: "#C7D5F0" }}>Example lots and numbers</p>
+          </div>
         </div>
       </section>
 

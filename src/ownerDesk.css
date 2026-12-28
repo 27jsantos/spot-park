@@ -91,6 +91,7 @@
 .ow-count{color:var(--good);font-weight:700}
 .ow-panel{margin-bottom:14px}
 .ow-gauges{display:flex;overflow-x:auto;padding:14px 8px}
+.ow-panel.ow-gauges::before{top:0;left:0}.ow-panel.ow-gauges::after{right:0;bottom:0} /* inside the edge, or they make scroll bars */
 .ow .ow-gauges button{flex:none;margin:0 auto;width:136px;padding:6px 4px;border:1px solid transparent;border-radius:3px;background:none;color:var(--ink);text-align:center;font-weight:600}
 .ow .ow-gauges button:hover{background:var(--hover)}
 .ow .ow-gauges button[aria-pressed=true]{border-color:var(--accent)}
