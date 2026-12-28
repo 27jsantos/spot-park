@@ -8,7 +8,7 @@ import { unreadSummary, loadHostReviews, requestCounts, onUnreadChange } from ".
 import AddressInput from "./AddressInput";
 import VehicleProfile from "./VehicleProfile";
 import Login from "./Login";
-import OwnerHome from "./OwnerHome";
+import OwnerDesk from "./OwnerDesk";
 import Landing from "./Landing";
 import AddSpace from "./AddSpace";
 import HostDashboard from "./HostDashboard";
@@ -393,7 +393,7 @@ export default function App() {
   }
 
   if (side === "owner") return (
-    <OwnerHome
+    <OwnerDesk
       user={user}
       name={shownName}
       onAddLot={() => setAddingSpace("lot")}

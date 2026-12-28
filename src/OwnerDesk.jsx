@@ -1,0 +1,109 @@
+// Website home for lot owners and their team, laid out like desktop software:
+// side menu on the left, one page at a time on the right (Overview, Lots, Reports, Team, Billing).
+import React, { useCallback, useEffect, useState } from "react";
+import { supabase } from "./supabaseClient";
+import { loadOwnerStats } from "./ownerStats";
+import LotMap from "./LotMap";
+import LotSetup from "./LotSetup";
+import { Overview, Lots, Reports, Team, Billing } from "./OwnerPages";
+import "./ownerDesk.css";
+
+const PAGES = [
+  ["overview", "Overview", <path d="M3 13h7V3H3zM14 21h7V11h-7zM3 21h7v-4H3zM14 7h7V3h-7z" />],
+  ["lots", "Lots", <path d="M3 5h18M3 12h18M3 19h18M8 5v14" />],
+  ["reports", "Reports", <path d="M4 20V10M10 20V4M16 20v-7M21 20H3" />],
+  ["team", "Team", <path d="M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2.5 20a6.5 6.5 0 0113 0M16 4.5a3.5 3.5 0 010 6M18 14.5a6.5 6.5 0 013.5 5.5" />],
+  ["billing", "Billing", <path d="M3 6h18v12H3zM3 10h18M7 15h4" />],
+];
+const Icon = ({ children }) => <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>;
+
+// Each page has its own address (like #owner/reports), so refresh and the browser's Back button work.
+// Stripe sends people back to "#billing" or "#billing-done".
+function pageFromHash() {
+  const h = window.location.hash;
+  if (h.startsWith("#billing")) return "billing";
+  const p = h.replace("#owner/", "");
+  return PAGES.some(([k]) => k === p) ? p : "overview";
+}
+
+export default function OwnerDesk({ user, name, onAddLot, onDriverSide, onLogOut }) {
+  const [page, setPage] = useState(pageFromHash);
+  const [lots, setLots] = useState(null); // null = still loading. "team: true" = another owner's lot shared with me
+  const [stats, setStats] = useState(null);
+  const [error, setError] = useState("");
+  const [full, setFull] = useState(null); // { lot, mode: "map" | "setup" } fills the whole screen
+
+  useEffect(() => {
+    const onHash = () => { setPage(pageFromHash()); setFull(null); window.scrollTo(0, 0); };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+  const go = (p) => { window.location.hash = "#owner/" + p; };
+  // Leave a clean address behind, so the front page and driver side don't open on an owner address.
+  const leave = (then) => () => { window.history.replaceState(null, "", window.location.pathname); then(); };
+
+  const load = useCallback(async () => {
+    const mine = await supabase.from("parking_lots").select("*").eq("owner_id", user.id).order("id", { ascending: true });
+    if (mine.error) { setError("Couldn't load your lots. Check your internet. We'll keep trying."); return; }
+    const { data: invites } = await supabase.from("lot_team").select("owner_id").ilike("email", user.email || "-");
+    const owners = [...new Set((invites || []).map((t) => t.owner_id))].filter((o) => o !== user.id);
+    let shared = [];
+    if (owners.length) {
+      const { data } = await supabase.from("parking_lots").select("*").in("owner_id", owners).order("id", { ascending: true });
+      shared = (data || []).map((l) => ({ ...l, team: true }));
+    }
+    const all = [...(mine.data || []), ...shared];
+    const numbers = await loadOwnerStats(all);
+    setStats(numbers);
+    setLots(all);
+    setError("");
+  }, [user.id, user.email]);
+
+  useEffect(() => {
+    const run = () => load().catch(() => setError("Couldn't load your lots. Check your internet. We'll keep trying."));
+    run();
+    const t = setInterval(run, 30000);
+    return () => clearInterval(t);
+  }, [load]);
+
+  async function setOpen(lot, n) {
+    const open = Math.max(0, Math.min(lot.total_spots || 0, Math.round(n)));
+    const { error: e } = await supabase.from("parking_lots").update({ open_spots: open, updated_at: new Date().toISOString() }).eq("id", lot.id);
+    if (e) alert("Couldn't update the lot. Try again.");
+    await load();
+  }
+  async function removeLot(lot) {
+    if (!window.confirm(`Remove ${lot.name}? It will no longer show on the Live Parking map.`)) return false;
+    const { error: e } = await supabase.from("parking_lots").delete().eq("id", lot.id);
+    if (e) { alert("Couldn't remove the lot. Try again."); return false; }
+    await load();
+    return true;
+  }
+
+  if (full?.mode === "map") return <LotMap lot={full.lot} canEdit={!full.lot.team} onBack={() => setFull(null)} onEdit={() => setFull({ lot: full.lot, mode: "setup" })} />;
+  if (full?.mode === "setup") return <LotSetup lot={full.lot} onClose={(saved) => { setFull(saved ? { lot: full.lot, mode: "map" } : null); if (saved) load(); }} />;
+
+  const shared = { user, lots, stats, onAddLot, go };
+  return (
+    <div className="ow">
+      <aside className="ow-side">
+        <div className="ow-brand">Park Aura</div>
+        <nav className="ow-nav" aria-label="Owner pages">
+          {PAGES.map(([k, label, icon]) => <button key={k} type="button" aria-current={page === k ? "page" : undefined} onClick={() => go(k)}><Icon>{icon}</Icon><span>{label}</span></button>)}
+        </nav>
+        <div className="ow-me">
+          <p title={user.email}>{name || user.email}</p>
+          <button type="button" onClick={leave(onDriverSide)}><Icon><path d="M7 7h13l-3-3M17 17H4l3 3" /></Icon><span>Driver Side</span></button>
+          <button type="button" onClick={leave(onLogOut)}><Icon><path d="M10 4H4v16h6M15 8l4 4-4 4M19 12H9" /></Icon><span>Log Out</span></button>
+        </div>
+      </aside>
+      <main className="ow-main">
+        {page === "overview" && <Overview {...shared} error={error} />}
+        {page === "lots" && <Lots {...shared} error={error} setOpen={setOpen} removeLot={removeLot} openFull={(lot, mode) => setFull({ lot, mode })} />}
+        {page === "reports" && <Reports {...shared} error={error} />}
+        {page === "team" && <Team {...shared} />}
+        {page === "billing" && <Billing {...shared} />}
+      </main>
+    </div>
+  );
+}

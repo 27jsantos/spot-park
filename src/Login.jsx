@@ -4,10 +4,9 @@ import React, { useState } from "react";
 import { supabase, badEmailLink } from "./supabaseClient";
 import TermsOfService from "./TermsOfService";
 import PrivacyPolicy from "./PrivacyPolicy";
-import LoginArt from "./LoginArt";
 
 const css = `
-.li{--bg:#0d2c64;--ink:#fff;--soft:#E6ECF8;--link:#6EE7A0;--line:#5577B5;--bad:#FFC9C9;min-height:100vh;min-height:100dvh;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Roboto,sans-serif;font-size:16px;line-height:1.45;letter-spacing:0;position:relative}
+.li{--bg:#fff;--ink:#0B2350;--soft:#4B5A78;--link:#0B6B32;--line:#B7C3D8;--bad:#B3261E;min-height:100vh;min-height:100dvh;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Roboto,sans-serif;font-size:16px;line-height:1.45;letter-spacing:0;position:relative}
 .li *{box-sizing:border-box}
 .li-form{width:100%;max-width:380px;margin:0 auto;text-align:center}
 .li-brand{font:italic 700 24px Georgia,serif;color:inherit}
@@ -15,7 +14,7 @@ const css = `
 .li-sub{color:var(--soft);margin:0 0 24px}
 .li-switch{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:12px;border:1.5px solid var(--line);margin-bottom:20px}
 .li-switch button{min-height:44px;border:0;border-radius:8px;font-family:inherit;font-weight:800;font-size:15px;line-height:1;color:var(--ink);cursor:pointer;box-shadow:none!important}
-.li-switch button[aria-pressed=true]{background:#fff;color:#0d2c64}
+.li-switch button[aria-pressed=true]{background:#0d2c64;color:#fff}
 .li form{display:grid;gap:16px}
 .li label{display:block;font-weight:700;font-size:15px}
 .li-in{display:block;width:100%;height:50px;margin-top:6px;padding:0 14px;border:1.5px solid var(--line);border-radius:10px;background:#fff;color:#0B2350;font-family:inherit;font-weight:400;font-size:16px;line-height:1;color-scheme:light}
@@ -32,16 +31,17 @@ const css = `
 .li-legal button{font-size:13px;min-height:32px;padding:0 2px}
 .li :focus-visible{outline:3px solid #F5B800;outline-offset:2px}
 .li-back{position:absolute;top:16px;left:16px;z-index:2;min-height:44px;padding:0 14px;border:0;border-radius:8px;background:#3B4F73;color:#fff;font-family:inherit;font-weight:700;font-size:15px;line-height:1;cursor:pointer}
-.li-split{display:grid;grid-template-columns:1fr 1fr;min-height:100vh;min-height:100dvh}
+.li-split{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(400px,1fr);min-height:100vh;min-height:100dvh}
 .li-pane{display:flex;align-items:center;justify-content:center;padding:76px 32px 40px}
-.li-side{background:#0B2350}
-.li-side>div{width:100%;max-width:460px}
+.li-side{background:#0d2c64;color:#fff;text-align:center}
+.li-side>div{width:100%;max-width:640px}
+.li-side h2{font-size:28px;line-height:1.2;font-weight:800;letter-spacing:0;margin:0 0 24px;color:#fff}
+.li-side img{display:block;width:100%;border-radius:8px;box-shadow:0 18px 44px rgba(0,0,0,.35)}
+.li-side p{margin:12px 0 0;font-size:13px;color:#E6ECF8}
 @media (max-width:820px){
-  .li-split{grid-template-columns:1fr;grid-template-rows:auto 1fr}
-  .li-side{padding:76px 20px 24px}
-  .li-side>div{max-width:380px}
-  .li-side .li-tall{height:112px;overflow:hidden}
-  .li-pane.li-main{padding:28px 20px 40px;align-items:flex-start}
+  .li-split{grid-template-columns:minmax(0,1fr)}
+  .li-side{display:none}
+  .li-main{padding:76px 20px 40px;align-items:flex-start}
 }`;
 
 const plain = (error) => {
@@ -166,7 +166,13 @@ export default function Login({ startSide = "owner", startMode = "login", onBack
       <style>{css}</style>
       {back}
       <div className="li-split">
-        <div className="li-pane li-side"><div className="li-tall"><LoginArt /></div></div>
+        <div className="li-pane li-side">
+          <div>
+            <h2>Every open spot in your lot, live.</h2>
+            <img src="/landing/owner-overview.png" alt="Park Aura owner website with open spots, a chart by hour and a table of lots" />
+            <p>Example lots and numbers</p>
+          </div>
+        </div>
         <div className="li-pane li-main">{form}</div>
       </div>
     </div>
