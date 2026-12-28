@@ -4,9 +4,9 @@ import { supabase } from "./supabaseClient";
 import { hourText, stayText, updatedText } from "./ownerStats";
 import { fetchLiveCams, camStatus, agoText, lastSeenText } from "./liveLot";
 import { CameraPicture, LotDiagram } from "./LiveViews";
-import { loadReport, lotDays, rowsToCsv, stayWords } from "./reports";
+import { loadReport, hoursOf, lotDays, rowsToCsv, stayWords } from "./reports";
 import { loadLastDay, needsAttention, usualCarsByNow, versusUsual } from "./insights";
-import { DayChart, DayBars, BusyTimes, busiestTime } from "./OwnerCharts";
+import { CountBars, DayChart, DayBars, BusyTimes, busiestTime } from "./OwnerCharts";
 import OwnerMap from "./OwnerMap";
 
 const dash = "—";
@@ -250,7 +250,8 @@ export function Overview({ user, lots, stats, usual, onAddLot, onWall, onExample
       <Stats items={[
         cur.last ? ["Open, Last Count", num(cur.last.open), `Of ${num(cur.last.spots)}, ${countedAt(cur.last.at)}`] : ["Open Now", cur.open == null ? dash : num(cur.open), cur.open == null ? null : `Of ${num(cur.spots)} Spots`],
         cur.last ? ["How Full, Last Count", cur.last.full + "%", countedAt(cur.last.at)] : ["How Full", cur.full == null ? dash : cur.full + "%"],
-        ...(old ? [["Cars In, Last Day", num(old.cars), oldDay], ["Average Stay, Last Day", stayText(old.stay), oldDay], ["Fullest, Last Day", old.fullest.pct + "%", `${oldDay} At ${hourText(old.fullest.hour)}`]] : [["Cars In Today", num(cur.carsIn), againstUsual(versusUsual(cur.carsIn, usualCarsByNow(normal)))],
+        ...(old ? [["Cars In, Last Day", num(old.cars), oldDay], ["Drove Past, Last Day", num(old.passing), oldDay], ["Average Stay, Last Day", stayText(old.stay), oldDay], ["Fullest, Last Day", old.fullest.pct + "%", `${oldDay} At ${hourText(old.fullest.hour)}`]] : [["Cars In Today", num(cur.carsIn), againstUsual(versusUsual(cur.carsIn, usualCarsByNow(normal)))],
+        ["Drove Past Today", cur.cam ? num(cur.passing) : dash],
         ["Average Stay", stayText(cur.stay)],
         ["Fullest Today", cur.fullest ? cur.fullest.pct + "%" : dash, cur.fullest ? `At ${hourText(cur.fullest.hour)}` : null]]),
       ]} />
@@ -363,6 +364,74 @@ export function Lots({ user, lots, stats, usual, onAddLot, error, setOpen, remov
       {lots.length > 1 && <Stats items={companyStats(lots, stats, usual)} />}
       {lot ? <div className="ow-split">{table}<LotDetail lot={lot} stat={stats.byLot[String(lot.id)]} setOpen={setOpen} removeLot={removeLot} watch={watch} setUp={setUp} onClose={() => setPicked(null)} /></div> : table}
       <CameraWall lots={shown} stats={stats} watch={watch} />
+    </>
+  );
+}
+
+const CountKeys = () => <span className="ow-legend ow-countkeys"><span><i />Parked</span><span><i className="past" />Drove Past</span></span>;
+
+// How many cars the cameras counted, by hour and by day. The two counts are never added together, because a car that drives in and parks can be in both.
+export function Count({ user, lots, stats, onAddLot, error }) {
+  const [sel, setSel] = useState("all");
+  const [rep, setRep] = useState(null); // the last 7 days, or { failed: true }
+  const which = !lots ? [] : sel === "all" ? lots : lots.filter((l) => String(l.id) === sel);
+  const ids = which.map((l) => l.id).join(",");
+  useEffect(() => {
+    if (!ids) return;
+    let alive = true;
+    setRep(null);
+    const pull = () => loadReport(which, "week", { orLast: true }).then((r) => { if (alive) setRep(r); }).catch(() => { if (alive) setRep((old) => old || { failed: true }); });
+    pull();
+    const t = setInterval(pull, 5 * 60000);
+    return () => { alive = false; clearInterval(t); };
+  }, [ids]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!lots) return <><Head title="Car Count" error={error} />{!error && <Loading />}</>;
+  if (!lots.length) return <><Head title="Car Count" error={error} /><NoLots user={user} onAddLot={onAddLot} /></>;
+
+  const now = which.map((l) => stats.byLot[String(l.id)]).filter(Boolean);
+  const sum = (k) => now.reduce((s, x) => s + x[k], 0), byHour = (k) => Array.from({ length: 24 }, (_, h) => now.reduce((s, x) => s + x[k][h], 0));
+  // Cameras off and nothing counted today: use the last day they counted, with its date.
+  const lastDay = rep?.past ? rep.days[rep.days.length - 1] : null;
+  const hours = lastDay ? hoursOf(rep, lastDay.day) : { parked: byHour("hours"), passed: byHour("passHours") };
+  const parked = lastDay ? lastDay.cars : sum("carsIn"), passed = lastDay ? lastDay.passing : sum("passing");
+  const when = lastDay ? shortDay(lastDay.day) : "Today";
+  const most = Math.max(...hours.parked);
+  const name = which.length === 1 ? which[0].name : "All Lots";
+  const ready = rep && !rep.failed && !rep.empty;
+  return (
+    <>
+      <Head title="Car Count" error={error}>{lots.length > 1 && <LotPicker lots={lots} value={sel} onChange={setSel} />}</Head>
+      {!rep ? <Loading /> : rep.failed ? <div className="ow-err" role="alert">Couldn't load the car count. Check your internet, then refresh the page.</div> : rep.empty ? <div className="ow-panel ow-empty"><b>No Cars Counted Yet</b>Cars are counted while a camera is running.</div> : (
+        <>
+          <div className="ow-sub"><h2>{name}, {when}</h2></div>
+          {lastDay && <p className="ow-past">The camera is off, so this is the last day it counted cars.</p>}
+          <Stats items={[
+            ["Parked", num(parked), lastDay ? when : "So Far Today"],
+            ["Drove Past", num(passed), lastDay ? when : "So Far Today"],
+            ["Most Cars Parked", most > 0 ? hourText(hours.parked.indexOf(most)) : dash, most > 0 ? `${num(most)} That Hour` : null],
+            ["Parked, 7 Days", num(rep.cars), rep.change == null ? null : `${plusMinus(rep.change)} vs 7 Days Before`],
+            ["Drove Past, 7 Days", num(rep.passing), rep.range],
+          ]} />
+          <section className="ow-panel">
+            <div className="ow-bar"><h2>Cars Each Hour, {when}</h2><CountKeys /></div>
+            <CountBars label={`Cars each hour, ${when}`} items={hours.parked.map((p, h) => ({ key: h, name: hourText(h), tick: h % 6 === 0 ? hourText(h) : "", parked: p, passed: hours.passed[h] }))} />
+          </section>
+          <div className="ow-duo">
+            <section className="ow-panel">
+              <div className="ow-bar"><h2>Cars Each Day, {rep.range}</h2><CountKeys /></div>
+              <CountBars label="Cars each day" items={rep.days.map((d) => ({ key: d.date, name: d.date, tick: d.day.toLocaleDateString("en-US", { weekday: "short" }), parked: d.cars, passed: d.passing }))} />
+            </section>
+            <section className="ow-panel">
+              <div className="ow-bar"><h2>Each Lot, 7 Days</h2></div>
+              <div className="ow-scroll ow-tall"><table>
+                <thead><tr>{["Lot", "Parked", "Drove Past"].map((h) => <th key={h}><span>{h}</span></th>)}</tr></thead>
+                <tbody>{[...rep.lots].sort((a, b) => (b.cur?.cars ?? -1) - (a.cur?.cars ?? -1)).map((x) => <tr key={x.lot.id}><td>{x.lot.name}</td><td>{num(x.cur?.cars)}</td><td>{num(x.cur?.passing)}</td></tr>)}</tbody>
+              </table></div>
+            </section>
+          </div>
+        </>
+      )}
+      {ready && <p className="ow-note">Parked is a car that stopped in a spot. Drove past is a car the camera saw moving, so a car that drives in and parks can be in both. Lots without a camera don't count cars.</p>}
     </>
   );
 }

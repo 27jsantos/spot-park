@@ -15,13 +15,23 @@ export function stayWords(min) {
 function dayStart(d) { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; }
 function short(d) { return d.toLocaleDateString([], { month: "short", day: "numeric" }); }
 
-// Running totals restart when the Lot Box restarts: count only the increases.
+// How much a running total went up since the last one: [cars to add, total to compare with next].
+// A big drop means the Lot Box restarted, so it counts from zero again. A small drop is the camera fixing its own count,
+// so nothing is added until it passes the old total.
+export function grew(before, now) {
+  if (before == null) return [0, now];
+  if (now >= before) return [now - before, now];
+  return before >= 10 && now >= before * 0.7 ? [0, before] : [now, now];
+}
+
 export function increases(rows, a, b) {
   let prev = null, total = 0;
   rows.forEach((r) => {
-    const f = r[a], l = r[b];
-    if (f != null) { if (prev != null) total += f >= prev ? f - prev : f; prev = f; }
-    if (f != null && l != null) { total += l >= f ? l - f : l; prev = l; }
+    if (r[a] == null) return;
+    for (const v of r[b] == null ? [r[a]] : [r[a], r[b]]) {
+      const [add, next] = grew(prev, v);
+      total += add; prev = next;
+    }
   });
   return total;
 }
@@ -145,6 +155,20 @@ function dailyRows(byLot, from, days) {
     });
   }
   return out;
+}
+
+// Cars counted in each hour of one day, for all lots in the report: { parked, passed }, 24 numbers each.
+export function hoursOf(report, day) {
+  const parked = Array(24).fill(0), passed = Array(24).fill(0);
+  report.lots.forEach((x) => {
+    const rows = x.rows.filter((r) => dayStart(r.hr).getTime() === day.getTime());
+    rows.forEach((r, i) => {
+      const two = i ? [rows[i - 1], r] : [r], h = new Date(r.hr).getHours();
+      const more = (a, b) => increases(two, a, b) - (i ? increases([rows[i - 1]], a, b) : 0);
+      parked[h] += more("first_in", "last_in"); passed[h] += more("first_pass", "last_pass");
+    });
+  });
+  return { parked, passed };
 }
 
 // Daily rows for one lot, for the Excel download.

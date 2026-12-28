@@ -7,12 +7,13 @@ import { loadUsual } from "./insights";
 import LotSetup from "./LotSetup";
 import OwnerWall from "./OwnerWall";
 import ExampleDesk from "./ExampleDesk";
-import { Overview, Lots, Reports, Team, Billing } from "./OwnerPages";
+import { Overview, Lots, Count, Reports, Team, Billing } from "./OwnerPages";
 import "./ownerDesk.css";
 
 const PAGES = [
   ["overview", "Overview", <path d="M3 13h7V3H3zM14 21h7V11h-7zM3 21h7v-4H3zM14 7h7V3h-7z" />],
   ["lots", "Lots", <path d="M3 5h18M3 12h18M3 19h18M8 5v14" />],
+  ["count", "Car Count", <path d="M4 16v-4l2-5h12l2 5v4zM4 12h16M6 16v3M18 16v3M7.5 14h.01M16.5 14h.01" />],
   ["reports", "Reports", <path d="M4 20V10M10 20V4M16 20v-7M21 20H3" />],
   ["team", "Team", <path d="M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2.5 20a6.5 6.5 0 0113 0M16 4.5a3.5 3.5 0 010 6M18 14.5a6.5 6.5 0 013.5 5.5" />],
   ["billing", "Billing", <path d="M3 6h18v12H3zM3 10h18M7 15h4" />],
@@ -145,6 +146,7 @@ export default function OwnerDesk({ user, name, onAddLot, adding, onStopAdding, 
         {!adding && setup && <div className="ow-embed"><LotSetup lot={setup} onClose={(saved) => { setSetup(null); if (saved) load(); }} /></div>}
         {show === "overview" && <Overview {...shared} error={error} focus={focus} setFocus={setFocus} onWall={openWall} onExample={() => setExample(true)} />}
         {show === "lots" && <Lots {...shared} error={error} setOpen={setOpen} removeLot={removeLot} watch={(lot) => { setFocus(lot.id); go("overview"); }} setUp={setSetup} />}
+        {show === "count" && <Count {...shared} error={error} />}
         {show === "reports" && <Reports {...shared} error={error} />}
         {show === "team" && <Team {...shared} />}
         {show === "billing" && <Billing {...shared} />}

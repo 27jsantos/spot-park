@@ -171,6 +171,15 @@
 .ow-plot{position:relative;touch-action:pan-y}
 .ow-tip{position:absolute;top:8px;background:#0F2550;border:1px solid var(--line);border-radius:3px;padding:7px 11px;font-size:13px;color:var(--soft);white-space:nowrap;pointer-events:none}
 .ow-tip b{color:var(--ink);font-size:15px}
+.ow{--parked:#1BA3C6;--past:#8B7BFF}
+.ow-countkeys i{width:11px;height:11px;border:0;border-radius:2px;background:var(--parked);vertical-align:-1px}
+.ow-countkeys i.past{background:var(--past)}
+.ow-counts .ow-plot{display:flex;height:170px;background:linear-gradient(#1E3B73,#1E3B73) 0 0/100% 1px no-repeat,linear-gradient(#1E3B73,#1E3B73) 0 50%/100% 1px no-repeat,linear-gradient(#1E3B73,#1E3B73) 0 100%/100% 1px no-repeat}
+.ow-counts .ow-plot>div:not(.ow-tip){flex:1;min-width:0;display:flex;align-items:flex-end;justify-content:center;gap:2px}
+.ow-counts .ow-plot>.on{background:rgba(92,225,255,.09)}
+.ow-counts .ow-plot i{width:min(18px,40%);border-radius:4px 4px 0 0;background:var(--parked)}
+.ow-counts .ow-plot i.past{background:var(--past)}
+.ow-counts .ow-x span{min-width:0;display:flex;justify-content:center;white-space:nowrap}
 .ow-bars{display:flex;align-items:stretch;gap:2px;height:210px;padding:14px 16px 10px}
 .ow-bars>div{flex:1;min-width:0;display:grid;grid-template-rows:22px minmax(0,1fr) 24px;justify-items:center;text-align:center}
 .ow-bars b,.ow-bars span{white-space:nowrap;font-size:13px;width:0;display:flex;justify-content:center}
@@ -249,7 +258,7 @@
   .ow-embed [style*="position: fixed"]{left:0!important}
   .ow-side{position:static;height:auto;padding:14px 16px 10px;border-right:0;border-bottom:1px solid var(--line)}
   .ow-brand{padding:0 0 10px;text-align:center}
-  .ow-nav{flex-direction:row;overflow-x:auto;scrollbar-width:none}
+  .ow-nav{flex-direction:row;flex-wrap:wrap;justify-content:center}
   .ow-side button{width:auto;min-height:44px;white-space:nowrap;flex:none;justify-content:center}
   .ow-side svg{display:none}
   .ow-me{display:flex;justify-content:center;margin-top:8px;padding-top:6px}

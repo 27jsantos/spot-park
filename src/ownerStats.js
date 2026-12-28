@@ -1,6 +1,7 @@
 // Owner Dashboard numbers. Reads what the Lot Box camera saves:
 //   lot_stats = a row every 5 minutes (running totals), lot_live = the newest scan.
 import { supabase } from "./supabaseClient";
+import { grew } from "./reports";
 import { everyRow, inGroups, rowsByLot } from "./fetchAll";
 
 const FRESH_MS = 5 * 60 * 1000; // no scan for 5 minutes = camera is offline
@@ -19,19 +20,17 @@ export function stayText(min) {
   return Math.floor(m / 60) + "h " + String(m % 60).padStart(2, "0") + "m";
 }
 
-// Running totals reset when the Lot Box restarts, so count only the increases.
+// Adds up the increases of a running total, per hour (see "grew" in reports.js).
 function addUp(rows, liveIn, field = "cars_in") {
   const hours = Array(24).fill(0);
   let total = 0;
   let prev = null;
   const step = (val, at) => {
     if (val == null) return;
-    if (prev != null) {
-      const d = val >= prev ? val - prev : val;
-      total += d;
-      hours[new Date(at).getHours()] += d;
-    }
-    prev = val;
+    const [d, next] = grew(prev, val);
+    total += d;
+    hours[new Date(at).getHours()] += d;
+    prev = next;
   };
   rows.forEach((r) => step(r[field], r.at));
   if (liveIn) step(liveIn.value, liveIn.at);
@@ -63,7 +62,7 @@ export async function loadOwnerStats(lots) {
   const statsOf = rowsByLot(stats);
   const liveOf = rowsByLot(live.map((r) => ({ ...r, cam: r.lot_id, lot_id: String(r.lot_id).split(":")[0] })));
   const byLot = {};
-  const allHours = Array(24).fill(0);
+  const allHours = Array(24).fill(0), allPassHours = Array(24).fill(0);
   const isOn = (r) => r.updated_at && Date.now() - Date.parse(r.updated_at) < FRESH_MS;
   let anyCount = false;
   let allIn = 0, allPass = 0, allOpen = 0, allTotal = 0, staySum = 0, stayW = 0, lastUpdate = null;
@@ -97,7 +96,7 @@ export async function loadOwnerStats(lots) {
     } : null;
     const { hours, total } = addUp(rows, fresh && Date.parse(lv.updated_at) >= start.getTime() ? { value: lv.cars_in, at: lv.updated_at } : null);
     const today = fresh && Date.parse(lv.updated_at) >= start.getTime();
-    const passing = addUp(rows, today ? { value: lv.passing_cars, at: lv.updated_at } : null, "passing_cars").total;
+    const { hours: passHours, total: passing } = addUp(rows, today ? { value: lv.passing_cars, at: lv.updated_at } : null, "passing_cars");
     let open, spots;
     if (fresh) { open = lv.open_spots || 0; spots = (lv.open_spots || 0) + (lv.taken_spots || 0); }
     else if (hasCams) { open = null; spots = null; } // camera offline or too dark: no number
@@ -117,15 +116,16 @@ export async function loadOwnerStats(lots) {
     });
     const fp = fullHours.filter((v) => v != null);
     const fullest = fp.length ? { hour: fullHours.indexOf(Math.max(...fp)), pct: Math.max(...fp) } : null;
-    byLot[id] = { lot, carsIn: total, passing, hours, busiest: best, stay, open, spots, full, live: !!fresh, cam, cams: cams.length, camsOff, updated: upd, fullHours, fullest, last };
+    byLot[id] = { lot, carsIn: total, passing, hours, passHours, busiest: best, stay, open, spots, full, live: !!fresh, cam, cams: cams.length, camsOff, updated: upd, fullHours, fullest, last };
     hours.forEach((v, i) => (allHours[i] += v));
+    passHours.forEach((v, i) => (allPassHours[i] += v));
     allIn += total; allPass += passing; if (open != null) { allOpen += open; allTotal += spots; anyCount = true; }
     if (stay != null) { stayW += Math.max(1, total); staySum += stay * Math.max(1, total); }
     if (upd && (!lastUpdate || upd > lastUpdate)) lastUpdate = upd;
   });
 
   const all = {
-    carsIn: allIn, passing: allPass, hours: allHours,
+    carsIn: allIn, passing: allPass, hours: allHours, passHours: allPassHours,
     busiest: allIn > 0 ? allHours.indexOf(Math.max(...allHours)) : null,
     stay: stayW ? staySum / stayW : null,
     open: anyCount ? allOpen : null, spots: anyCount ? allTotal : null,

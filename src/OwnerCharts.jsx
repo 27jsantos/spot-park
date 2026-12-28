@@ -90,3 +90,27 @@ export function busiestTime(week) {
   week.forEach((day, d) => day.forEach((p, h) => { if (p != null && (!best || p > best.p)) best = { d, h, p }; }));
   return best && `${DAYS[best.d]} Around ${hourText(best.h)} (${best.p}% Full)`;
 }
+
+// Two kinds of cars side by side: parked in the lot, and drove past the camera. items: [{ key, name, tick, parked, passed }]
+export function CountBars({ items, label }) {
+  const [at, setAt] = useState(null);
+  const highest = Math.max(1, ...items.map((d) => Math.max(d.parked, d.passed)));
+  // Round the top of the chart up to an easy number, like 200 or 2,500.
+  const ten = 10 ** Math.floor(Math.log10(highest)), top = Math.max(2, (highest > 20 ? [1, 2, 2.5, 3, 4, 5, 6, 8, 10] : [1, 2, 4, 6, 8, 10]).map((k) => k * ten).find((v) => v >= highest));
+  return (
+    <div className="ow-chart ow-counts">
+      <div className="ow-y"><span>{top.toLocaleString()}</span><span>{(top / 2).toLocaleString()}</span><span>0</span></div>
+      <div className="ow-plot" role="img" aria-label={`${label}. ` + items.map((d) => `${d.name}: ${d.parked} parked, ${d.passed} drove past`).join(". ")} onPointerLeave={() => setAt(null)}>
+        {items.map((d, i) => (
+          <div key={d.key} className={at === i ? "on" : ""} onPointerEnter={() => setAt(i)}><i style={{ height: `${(d.parked / top) * 100}%` }} /><i className="past" style={{ height: `${(d.passed / top) * 100}%` }} /></div>
+        ))}
+        {at != null && (
+          <div className="ow-tip" style={at < items.length / 2 ? { left: `calc(${((at + 1) / items.length) * 100}% + 6px)` } : { right: `calc(${(1 - at / items.length) * 100}% + 6px)` }}>
+            <span>{items[at].name}</span><div><b>{items[at].parked.toLocaleString()}</b> Parked</div><div><b>{items[at].passed.toLocaleString()}</b> Drove Past</div>
+          </div>
+        )}
+      </div>
+      <div className="ow-x">{items.map((d) => <span key={d.key}>{d.tick}</span>)}</div>
+    </div>
+  );
+}

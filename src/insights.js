@@ -39,7 +39,7 @@ export async function loadLastDay(id) {
   const full = Array(24).fill(null);
   mine.forEach((r) => { full[new Date(r.hr).getHours()] = Math.round(Number(r.max_full) * 100); });
   const pct = Math.max(...full.filter((p) => p != null)), stays = mine.filter((r) => r.avg_stay != null).map((r) => Number(r.avg_stay));
-  return { day, full, cars: increases(mine, "first_in", "last_in"), stay: stays.length ? average(stays) : null, fullest: { pct, hour: full.indexOf(pct) } };
+  return { day, full, cars: increases(mine, "first_in", "last_in"), passing: increases(mine, "first_pass", "last_pass"), stay: stays.length ? average(stays) : null, fullest: { pct, hour: full.indexOf(pct) } };
 }
 
 // Cars usually parked by this time of day, to compare fairly with today so far.
