@@ -65,8 +65,9 @@ function NoLots({ user, onAddLot }) {
   return <div className="ow-panel ow-empty"><b>No Lots Yet</b>Add your first lot to start counting open spots. On a team? Ask the lot owner to invite {user.email}.<br /><button type="button" className="ow-btn main" onClick={onAddLot}>Add A New Lot</button></div>;
 }
 const shortDay = (d) => d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+const countedAt = (d) => (d.toDateString() === new Date().toDateString() ? lastSeenText(d) : shortDay(d)); // the time today, or the date
 // A number from the camera's last count, with its date, shown while the camera is off.
-const Old = ({ s, children }) => <span className="ow-old">{children}<small>{shortDay(s.last.at)}</small></span>;
+const Old = ({ s, children }) => <span className="ow-old">{children}<small>{countedAt(s.last.at)}</small></span>;
 const Loading = () => <div className="ow-panel ow-empty">Loading…</div>;
 
 // Every lot in one table. Click a column name to sort.
@@ -247,8 +248,8 @@ export function Overview({ user, lots, stats, usual, onAddLot, onWall, onExample
       </div>
       <LiveScreens lot={lot} />
       <Stats items={[
-        cur.last ? ["Open, Last Count", num(cur.last.open), `Of ${num(cur.last.spots)}, ${shortDay(cur.last.at)}`] : ["Open Now", cur.open == null ? dash : num(cur.open), cur.open == null ? null : `Of ${num(cur.spots)} Spots`],
-        cur.last ? ["How Full, Last Count", cur.last.full + "%", shortDay(cur.last.at)] : ["How Full", cur.full == null ? dash : cur.full + "%"],
+        cur.last ? ["Open, Last Count", num(cur.last.open), `Of ${num(cur.last.spots)}, ${countedAt(cur.last.at)}`] : ["Open Now", cur.open == null ? dash : num(cur.open), cur.open == null ? null : `Of ${num(cur.spots)} Spots`],
+        cur.last ? ["How Full, Last Count", cur.last.full + "%", countedAt(cur.last.at)] : ["How Full", cur.full == null ? dash : cur.full + "%"],
         ...(old ? [["Cars In, Last Day", num(old.cars), oldDay], ["Average Stay, Last Day", stayText(old.stay), oldDay], ["Fullest, Last Day", old.fullest.pct + "%", `${oldDay} At ${hourText(old.fullest.hour)}`]] : [["Cars In Today", num(cur.carsIn), againstUsual(versusUsual(cur.carsIn, usualCarsByNow(normal)))],
         ["Average Stay", stayText(cur.stay)],
         ["Fullest Today", cur.fullest ? cur.fullest.pct + "%" : dash, cur.fullest ? `At ${hourText(cur.fullest.hour)}` : null]]),
@@ -307,7 +308,39 @@ function LotDetail({ lot, stat, setOpen, removeLot, watch, setUp, onClose }) {
   );
 }
 
-export function Lots({ user, lots, stats, onAddLot, error, setOpen, removeLot, watch, setUp }) {
+// A small camera picture for each lot with a camera, fullest first. Click one to open it on the Overview.
+function CameraWall({ lots, stats, watch, most = 6 }) {
+  const of = (l) => stats.byLot[String(l.id)] || {};
+  const full = (l) => of(l).full ?? -1;
+  const withCam = lots.filter((l) => of(l).cam).sort((a, b) => full(b) - full(a));
+  const shown = withCam.slice(0, most), ids = shown.map((l) => l.id).sort().join();
+  const [cams, setCams] = useState({}); // lot id -> its first camera
+  useEffect(() => {
+    if (!ids) return;
+    let alive = true;
+    const pull = () => ids.split(",").forEach((id) => fetchLiveCams(id).then((c) => { if (alive && c[0]) setCams((old) => ({ ...old, [id]: c[0] })); }));
+    pull();
+    const t = setInterval(pull, 30000);
+    return () => { alive = false; clearInterval(t); };
+  }, [ids]);
+  if (!shown.length) return null;
+  return (
+    <section className="ow-panel">
+      <div className="ow-bar"><h2>Cameras</h2><span className="ow-note">{withCam.length > most ? `The ${most} Fullest Lots` : "Click One To Open It"}</span></div>
+      <div className="ow-cards">{shown.map((l) => {
+        const s = of(l), cam = cams[String(l.id)], n = s.live ? s : s.last;
+        return (
+          <button key={l.id} type="button" onClick={() => watch(l)} aria-label={`Open ${l.name}`}>
+            <div className="ow-view">{cam ? <CameraPicture cam={cam} plain /> : <span className="ow-empty">Loading…</span>}<span className="ow-tag"><i className="ow-dot" style={{ background: s.live ? "#2BF08A" : s.cam === "on" ? "#A9BCDD" : "#FF4D5E" }} />{s.live ? "Live" : s.cam === "on" ? "Not Counting" : "Offline"}</span></div>
+            <div className="ow-cardtext"><b>{l.name}</b>{n && <span style={{ color: s.live ? tone(s.full) : undefined }}>{num(n.open)} of {num(n.spots)} Open{s.live ? "" : `, ${countedAt(s.last.at)}`}</span>}</div>
+          </button>
+        );
+      })}</div>
+    </section>
+  );
+}
+
+export function Lots({ user, lots, stats, usual, onAddLot, error, setOpen, removeLot, watch, setUp }) {
   const [find, setFind] = useState("");
   const [picked, setPicked] = useState(null);
   if (!lots) return <><Head title="Lots" error={error} />{!error && <Loading />}</>;
@@ -327,7 +360,9 @@ export function Lots({ user, lots, stats, onAddLot, error, setOpen, removeLot, w
   return (
     <>
       <Head title="Lots" error={error}><button type="button" className="ow-btn main" onClick={onAddLot}>Add A New Lot</button></Head>
+      {lots.length > 1 && <Stats items={companyStats(lots, stats, usual)} />}
       {lot ? <div className="ow-split">{table}<LotDetail lot={lot} stat={stats.byLot[String(lot.id)]} setOpen={setOpen} removeLot={removeLot} watch={watch} setUp={setUp} onClose={() => setPicked(null)} /></div> : table}
+      <CameraWall lots={shown} stats={stats} watch={watch} />
     </>
   );
 }
@@ -419,8 +454,20 @@ export function Reports({ user, lots, onAddLot, error }) {
   );
 }
 
-export function Team({ user }) {
+const CAN = [ // what, owner, team
+  ["Watch the live cameras and open spots", true, true],
+  ["See reports, save PDFs and download for Excel", true, true],
+  ["Put the Wall Screen on a TV", true, true],
+  ["Change open spots by hand", true, false],
+  ["Set up or remove a lot", true, false],
+  ["Add or remove people", true, false],
+  ["Billing", true, false],
+];
+const Yes = ({ on }) => <span className={on ? "ow-yes" : "ow-no"}>{on ? "Yes" : "No"}</span>;
+
+export function Team({ user, lots, stats }) {
   const [team, setTeam] = useState(null);
+  const mine = (lots || []).filter((l) => !l.team);
   const [email, setEmail] = useState("");
   const [role, setRole] = useState("Viewer");
   const [msg, setMsg] = useState("");
@@ -450,6 +497,7 @@ export function Team({ user }) {
   return (
     <>
       <Head title="Team" error={msg} />
+      {team && lots && <Stats items={[["People", num(team.length + 1), "With You"], ["Managers", num(team.filter((m) => m.role === "Manager").length)], ["Viewers", num(team.filter((m) => m.role !== "Manager").length)], ["Lots They Can See", num(mine.length)]]} />}
       <section className="ow-panel">
         <form className="ow-bar" onSubmit={invite}>
           <span>People Who Can See Your Lots</span>
@@ -465,12 +513,28 @@ export function Team({ user }) {
           </tbody>
         </table></div>
       </section>
-      <p className="ow-note">We don't send an email yet, so tell them yourself. They create an account with this same email to see your lots and reports. Managers and Viewers see the same things for now, and nobody on the team can change billing.</p>
+      <p className="ow-note" style={{ marginBottom: 16 }}>We don't send an email yet, so tell them yourself. They create an account with this same email to see your lots and reports.</p>
+      <div className="ow-duo">
+        <section className="ow-panel">
+          <div className="ow-bar"><h2>What Each Person Can Do</h2><span className="ow-note">Managers And Viewers Are The Same For Now</span></div>
+          <div className="ow-scroll"><table>
+            <thead><tr>{["", "You", "Your Team"].map((h) => <th key={h}><span>{h}</span></th>)}</tr></thead>
+            <tbody>{CAN.map(([what, owner, others]) => <tr key={what}><td className="ow-wrap">{what}</td><td><Yes on={owner} /></td><td><Yes on={others} /></td></tr>)}</tbody>
+          </table></div>
+        </section>
+        <section className="ow-panel">
+          <div className="ow-bar"><h2>Lots They Can See</h2><span>{mine.length}</span></div>
+          {mine.length ? <div className="ow-scroll ow-tall"><table>
+            <thead><tr><th><span>Lot</span></th><th><span>Status</span></th></tr></thead>
+            <tbody>{mine.map((l) => <tr key={l.id}><td>{l.name}</td><td><Status s={stats.byLot[String(l.id)]} /></td></tr>)}</tbody>
+          </table></div> : <div className="ow-empty">You don't have your own lots yet.</div>}
+        </section>
+      </div>
     </>
   );
 }
 
-export function Billing({ user, lots }) {
+export function Billing({ user, lots, stats }) {
   const [info, setInfo] = useState(null);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
@@ -487,6 +551,19 @@ export function Billing({ user, lots }) {
     window.location.href = data.url;
   }
   const mine = (lots || []).filter((l) => !l.team);
+  const mineIds = mine.map((l) => l.id).join();
+  const [cars, setCars] = useState(null); // lot id -> cars parked in the last 30 days
+  useEffect(() => {
+    if (!mineIds) return;
+    let alive = true;
+    loadReport(mine, "month").then((r) => { if (alive) setCars(r.empty ? {} : Object.fromEntries(r.lots.map((x) => [x.lot.id, x.cur?.cars]))); }).catch(() => {}); // without it, those columns show a dash
+    return () => { alive = false; };
+  }, [mineIds]); // eslint-disable-line react-hooks/exhaustive-deps
+  const allCars = cars ? Object.values(cars).reduce((s, c) => s + (c || 0), 0) : 0;
+  const counted = mine.filter((l) => cars?.[l.id] > 0).length;
+  const spotsOf = (l) => stats?.byLot[String(l.id)]?.spots ?? stats?.byLot[String(l.id)]?.last?.spots ?? l.total_spots;
+  const spots = mine.reduce((s, l) => s + (spotsOf(l) || 0), 0);
+  const each = (money, n) => (n > 0 ? "$" + (money / n).toFixed(2) : dash);
   const price = info?.price || 149;
   const plan = info?.plan;
   const late = plan?.status === "past_due";
@@ -511,10 +588,23 @@ export function Billing({ user, lots }) {
           <section className="ow-panel">
             <h2>Lots On Your Plan</h2>
             {mine.length ? <div className="ow-scroll"><table>
-              <thead><tr><th><span>Lot</span></th><th><span>Price A Month</span></th></tr></thead>
-              <tbody>{mine.map((l) => <tr key={l.id}><td>{l.name}</td><td>${price}</td></tr>)}</tbody>
+              <thead><tr>{["Lot", "Spots", "Cars, Last 30 Days", "Price A Month", "Cost Per Car"].map((h) => <th key={h}><span>{h}</span></th>)}</tr></thead>
+              <tbody>
+                {mine.map((l) => <tr key={l.id}><td>{l.name}</td><td>{num(spotsOf(l))}</td><td>{num(cars?.[l.id])}</td><td>${price}</td><td>{each(price, cars?.[l.id])}</td></tr>)}
+                <tr className="ow-total"><td>Total</td><td>{num(spots)}</td><td>{allCars ? num(allCars) : dash}</td><td>${(price * mine.length).toLocaleString()}</td><td>{each(price * counted, allCars)}</td></tr>
+              </tbody>
             </table></div> : <div className="ow-empty">You don't have any lots yet.</div>}
           </section>
+          <div className="ow-duo">
+            <section className="ow-panel">
+              <h2>Included For Every Lot</h2>
+              <ul className="ow-list">{["Live count of open spots from the camera", "The lot drawn from above, spot by spot", "Reports with PDF and Excel downloads", "Wall Screen for a TV in your office", "Your whole team, at no extra cost", "Your open spots on the Park Aura map for drivers"].map((t) => <li key={t}>{t}</li>)}</ul>
+            </section>
+            <section className="ow-panel">
+              <h2>What It Works Out To</h2>
+              <Stats items={[["A Day For Each Lot", each(price * 12, 365)], ["A Month For Each Spot", each(price * mine.length, spots)], ["For Each Car Parked", each(price * counted, allCars), counted && allCars ? "Last 30 Days" : null]]} />
+            </section>
+          </div>
           <p className="ow-note">Add or remove a lot and your price updates on the next bill.{info.testMode ? " Test mode: no real charges." : ""}</p>
         </>
       )}

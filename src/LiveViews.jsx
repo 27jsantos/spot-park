@@ -18,7 +18,8 @@ function zoom(cam) {
   return `${inside(cx - w / 2, W - w)} ${inside(cy - h / 2, H - h)} ${w} ${h}`;
 }
 
-export function CameraPicture({ cam }) {
+// plain = a small picture without spot names.
+export function CameraPicture({ cam, plain }) {
   const names = spotNames(cam); // open spots carry the same name here and on the diagram
   const view = zoom(cam), smallest = view.split(" ")[2] / 50;
   return (
@@ -32,7 +33,7 @@ export function CameraPicture({ cam }) {
           <g key={i}>
             <rect x={x} y={y} width={p.w} height={p.h} fill={color} fillOpacity={p.empty ? 0.34 : 0.12} />
             <path d={`M${x} ${y + k}V${y}H${x + k}M${r - k} ${y}H${r}V${y + k}M${r} ${b - k}V${b}H${r - k}M${x + k} ${b}H${x}V${b - k}`} fill="none" stroke={color} strokeWidth="2.5" vectorEffect="non-scaling-stroke" />
-            {p.empty && <text x={p.x} y={p.y} dy=".36em" textAnchor="middle" fontSize={Math.max(smallest, Math.min(p.h * 0.5, p.w * 0.4))} fontWeight="700" fill="#fff" stroke="#03130A" strokeWidth="3" paintOrder="stroke" vectorEffect="non-scaling-stroke">{names[i]}</text>}
+            {p.empty && !plain && <text x={p.x} y={p.y} dy=".36em" textAnchor="middle" fontSize={Math.max(smallest, Math.min(p.h * 0.5, p.w * 0.4))} fontWeight="700" fill="#fff" stroke="#03130A" strokeWidth="3" paintOrder="stroke" vectorEffect="non-scaling-stroke">{names[i]}</text>}
           </g>
         );
       })}
