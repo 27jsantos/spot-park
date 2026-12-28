@@ -80,6 +80,12 @@ export async function loadOwnerStats(lots) {
     // "live" = counting, "on" = on but not counting (night), "offline" = nothing sent for 5 minutes, null = no camera
     const cam = !hasCams ? null : fresh ? "live" : camsOff < cams.length ? "on" : "offline";
     const lastScan = cams.map((r) => r.updated_at).filter(Boolean).sort().pop();
+    // While the cameras are off: the newest count they sent, from cameras that scanned around the same time.
+    const counted = cams.filter((r) => r.updated_at && r.open_spots >= 0 && r.open_spots + r.taken_spots > 0);
+    const newest = counted.length ? Math.max(...counted.map((r) => Date.parse(r.updated_at))) : null;
+    const lastRows = cam === "offline" && newest ? counted.filter((r) => newest - Date.parse(r.updated_at) < 60 * 60 * 1000) : [];
+    const lastOpen = lastRows.reduce((s, r) => s + r.open_spots, 0), lastSpots = lastOpen + lastRows.reduce((s, r) => s + r.taken_spots, 0);
+    const last = lastRows.length ? { open: lastOpen, spots: lastSpots, full: Math.round(((lastSpots - lastOpen) / lastSpots) * 100), at: new Date(newest) } : null;
     const stays = camRows.map((r) => r.avg_stay_min).filter((v) => v != null);
     const lv = fresh ? {
       open_spots: camRows.reduce((s, r) => s + (r.open_spots || 0), 0),
@@ -111,7 +117,7 @@ export async function loadOwnerStats(lots) {
     });
     const fp = fullHours.filter((v) => v != null);
     const fullest = fp.length ? { hour: fullHours.indexOf(Math.max(...fp)), pct: Math.max(...fp) } : null;
-    byLot[id] = { lot, carsIn: total, passing, hours, busiest: best, stay, open, spots, full, live: !!fresh, cam, cams: cams.length, camsOff, updated: upd, fullHours, fullest };
+    byLot[id] = { lot, carsIn: total, passing, hours, busiest: best, stay, open, spots, full, live: !!fresh, cam, cams: cams.length, camsOff, updated: upd, fullHours, fullest, last };
     hours.forEach((v, i) => (allHours[i] += v));
     allIn += total; allPass += passing; if (open != null) { allOpen += open; allTotal += spots; anyCount = true; }
     if (stay != null) { stayW += Math.max(1, total); staySum += stay * Math.max(1, total); }

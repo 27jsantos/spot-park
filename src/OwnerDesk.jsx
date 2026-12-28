@@ -46,7 +46,15 @@ export default function OwnerDesk({ user, name, onAddLot, adding, onStopAdding, 
   }, []);
   const go = (p) => { if (adding) onStopAdding(); setSetup(null); window.location.hash = "#owner/" + p; };
   // Remembered on the account, so every page stays filled with examples, also after logging in again.
-  const setExample = (on) => { setExampleState(on); supabase.auth.updateUser({ data: { example_lots: on } }).catch(() => {}); };
+  const picked = useRef(false);
+  const setExample = (on) => { picked.current = true; setExampleState(on); supabase.auth.updateUser({ data: { example_lots: on } }).catch(() => {}); };
+  // This computer may hold an older copy of the account, so ask for the newest choice (a demo account opens on the examples).
+  useEffect(() => {
+    if (inExample) return;
+    let alive = true;
+    supabase.auth.getUser().then(({ data }) => { if (alive && data?.user && !picked.current) setExampleState(!!data.user.user_metadata?.example_lots); }).catch(() => {});
+    return () => { alive = false; };
+  }, [user.id, inExample]);
   // Leave a clean address behind, so the front page and driver side don't open on an owner address.
   const leave = (then) => () => { window.history.replaceState(null, "", window.location.pathname); then(); };
 

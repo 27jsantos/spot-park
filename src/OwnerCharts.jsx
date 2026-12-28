@@ -5,7 +5,7 @@ import { hourText } from "./ownerStats";
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 // Today (blue area) against a usual day (gray dashes). Hours with no camera data leave a gap.
-export function DayChart({ today, usual }) {
+export function DayChart({ today, usual, name = "Today" }) {
   const [at, setAt] = useState(null);
   const v = today || [], u = usual || [];
   const x = (i) => ((i + 0.5) / 24) * 960, y = (p) => 170 - p * 1.7;
@@ -22,7 +22,7 @@ export function DayChart({ today, usual }) {
   return (
     <div className="ow-chart">
       <div className="ow-y"><span>100%</span><span>50%</span><span>0%</span></div>
-      <div className="ow-plot" tabIndex="0" role="img" aria-label={"How full today. " + v.map((p, i) => (p == null ? "" : `${hourText(i)}: ${p}%${u[i] == null ? "" : `, usually ${u[i]}%`}`)).filter(Boolean).join(". ")}
+      <div className="ow-plot" tabIndex="0" role="img" aria-label={`How full, ${name}. ` + v.map((p, i) => (p == null ? "" : `${hourText(i)}: ${p}%${u[i] == null ? "" : `, usually ${u[i]}%`}`)).filter(Boolean).join(". ")}
         onPointerMove={(e) => { const b = e.currentTarget.getBoundingClientRect(); setAt(Math.max(0, Math.min(23, Math.floor(((e.clientX - b.left) / b.width) * 24)))); }}
         onPointerLeave={() => setAt(null)} onBlur={() => setAt(null)}
         onKeyDown={(e) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); setAt(Math.max(0, Math.min(23, (at ?? new Date().getHours() - d) + d))); } }}>
@@ -36,7 +36,7 @@ export function DayChart({ today, usual }) {
         {newest >= 0 && <i className="ow-now" style={{ left: `${(x(newest) / 960) * 100}%`, top: y(v[newest]) }} />}
         {at != null && (
           <div className="ow-tip" style={at < 12 ? { left: `calc(${(x(at) / 960) * 100}% + 10px)` } : { right: `calc(${100 - (x(at) / 960) * 100}% + 10px)` }}>
-            <span>{hourText(at)}</span><div><b>{pct(v[at])}</b> Today</div>{usual && <div><b>{pct(u[at])}</b> Usual</div>}
+            <span>{hourText(at)}</span><div><b>{pct(v[at])}</b> {name}</div>{usual && <div><b>{pct(u[at])}</b> Usual</div>}
           </div>
         )}
       </div>

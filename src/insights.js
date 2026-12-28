@@ -30,6 +30,18 @@ export async function loadUsual(lots) {
   return out;
 }
 
+// The newest day (in the last 60) this lot's camera counted, for when there is nothing from today. null = none.
+export async function loadLastDay(id) {
+  const rows = (await loadHours([String(id)], midnight(new Date(Date.now() - 60 * DAY)))).filter((r) => r.max_full != null);
+  if (!rows.length) return null;
+  const day = midnight(rows[rows.length - 1].hr);
+  const mine = rows.filter((r) => midnight(r.hr).getTime() === day.getTime());
+  const full = Array(24).fill(null);
+  mine.forEach((r) => { full[new Date(r.hr).getHours()] = Math.round(Number(r.max_full) * 100); });
+  const pct = Math.max(...full.filter((p) => p != null)), stays = mine.filter((r) => r.avg_stay != null).map((r) => Number(r.avg_stay));
+  return { day, full, cars: increases(mine, "first_in", "last_in"), stay: stays.length ? average(stays) : null, fullest: { pct, hour: full.indexOf(pct) } };
+}
+
 // Cars usually parked by this time of day, to compare fairly with today so far.
 export function usualCarsByNow(usual) {
   if (!usual) return null;

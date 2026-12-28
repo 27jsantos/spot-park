@@ -5,7 +5,7 @@ import { hourText, stayText, updatedText } from "./ownerStats";
 import { fetchLiveCams, camStatus, agoText, lastSeenText } from "./liveLot";
 import { CameraPicture, LotDiagram } from "./LiveViews";
 import { loadReport, lotDays, rowsToCsv, stayWords } from "./reports";
-import { needsAttention, usualCarsByNow, versusUsual } from "./insights";
+import { loadLastDay, needsAttention, usualCarsByNow, versusUsual } from "./insights";
 import { DayChart, DayBars, BusyTimes, busiestTime } from "./OwnerCharts";
 import OwnerMap from "./OwnerMap";
 
@@ -64,6 +64,9 @@ function LotPicker({ lots, value, onChange, all = true }) {
 function NoLots({ user, onAddLot }) {
   return <div className="ow-panel ow-empty"><b>No Lots Yet</b>Add your first lot to start counting open spots. On a team? Ask the lot owner to invite {user.email}.<br /><button type="button" className="ow-btn main" onClick={onAddLot}>Add A New Lot</button></div>;
 }
+const shortDay = (d) => d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+// A number from the camera's last count, with its date, shown while the camera is off.
+const Old = ({ s, children }) => <span className="ow-old">{children}<small>{shortDay(s.last.at)}</small></span>;
 const Loading = () => <div className="ow-panel ow-empty">Loading…</div>;
 
 // Every lot in one table. Click a column name to sort.
@@ -72,13 +75,13 @@ function LotTable({ lots, stats, picked, onPick, hide = [] }) {
   const of = (l) => stats.byLot[String(l.id)] || {};
   const cols = [
     ["name", "Lot", (l) => l.name.toLowerCase(), (l) => <><button type="button" className="ow-link" onClick={(e) => { e.stopPropagation(); onPick(l); }}>{l.name}</button>{l.team && <span className="ow-note"> (Team)</span>}</>],
-    ["open", "Open", (l) => of(l).open, (l) => num(of(l).open)],
-    ["spots", "Spots", (l) => of(l).spots, (l) => num(of(l).spots)],
-    ["full", "How Full", (l) => of(l).full, (l) => <Full pct={of(l).full} />],
+    ["open", "Open", (l) => of(l).open, (l) => (of(l).last ? <Old s={of(l)}>{num(of(l).last.open)}</Old> : num(of(l).open))],
+    ["spots", "Spots", (l) => of(l).spots, (l) => num(of(l).spots ?? of(l).last?.spots)],
+    ["full", "How Full", (l) => of(l).full, (l) => (of(l).last ? <Old s={of(l)}><Full pct={of(l).last.full} /></Old> : <Full pct={of(l).full} />)],
     ["cars", "Cars In Today", (l) => of(l).carsIn, (l) => num(of(l).carsIn)],
     ["stay", "Average Stay", (l) => of(l).stay, (l) => stayText(of(l).stay)],
     ["status", "Status", (l) => (of(l).live ? 0 : of(l).open == null ? 1 : 2), (l) => <Status s={of(l)} />],
-    ["updated", "Last Update", (l) => of(l).updated?.getTime(), (l) => updatedText(of(l).updated).replace("Updated ", "")],
+    ["updated", "Last Update", (l) => of(l).updated?.getTime(), (l) => (Date.now() - of(l).updated?.getTime() > 86400000 ? lastSeenText(of(l).updated) : updatedText(of(l).updated).replace("Updated ", ""))],
   ].filter(([k]) => !hide.includes(k)); // hide columns where there is less room
   const value = (cols.find(([k]) => k === sort.key) || cols[0])[2];
   const rows = [...lots].sort((a, b) => {
@@ -208,11 +211,22 @@ export function LiveScreens({ lot }) {
 }
 
 export function Overview({ user, lots, stats, usual, onAddLot, onWall, onExample, error, focus, setFocus }) {
+  // Start on the lot you picked, or else the first one with a working camera.
+  const lot = lots && (lots.find((l) => l.id === focus) || lots.find((l) => stats.byLot[String(l.id)]?.live) || lots[0]);
+  const cur = lot && stats.byLot[String(lot.id)];
+  // Camera off and nothing from today: show the last day it counted, always with that day's date.
+  const quiet = !!cur && cur.cam === "offline" && !cur.fullest;
+  const [past, setPast] = useState(null); // { id, day, ... }
+  useEffect(() => {
+    if (!quiet) return;
+    let alive = true;
+    loadLastDay(lot.id).then((d) => { if (alive) setPast(d && { ...d, id: lot.id }); }).catch(() => {});
+    return () => { alive = false; };
+  }, [quiet, lot?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!lots) return <><Head title="Overview" error={error} />{!error && <Loading />}</>;
   if (!lots.length) return <><Head title="Overview" error={error} /><NoLots user={user} onAddLot={onAddLot} /></>;
-  // Start on the lot you picked, or else the first one with a working camera.
-  const lot = lots.find((l) => l.id === focus) || lots.find((l) => stats.byLot[String(l.id)]?.live) || lots[0];
-  const cur = stats.byLot[String(lot.id)], normal = usual?.[String(lot.id)];
+  const old = quiet && past?.id === lot.id ? past : null, oldDay = old && shortDay(old.day);
+  const normal = usual?.[String(lot.id)];
   const many = lots.length > 1;
   const attention = needsAttention(lots, stats, usual);
   const pick = (l) => setFocus(l.id);
@@ -233,17 +247,17 @@ export function Overview({ user, lots, stats, usual, onAddLot, onWall, onExample
       </div>
       <LiveScreens lot={lot} />
       <Stats items={[
-        ["Open Now", cur.open == null ? dash : num(cur.open), cur.open == null ? null : `Of ${num(cur.spots)} Spots`],
-        ["How Full", cur.full == null ? dash : cur.full + "%"],
-        ["Cars In Today", num(cur.carsIn), againstUsual(versusUsual(cur.carsIn, usualCarsByNow(normal)))],
+        cur.last ? ["Open, Last Count", num(cur.last.open), `Of ${num(cur.last.spots)}, ${shortDay(cur.last.at)}`] : ["Open Now", cur.open == null ? dash : num(cur.open), cur.open == null ? null : `Of ${num(cur.spots)} Spots`],
+        cur.last ? ["How Full, Last Count", cur.last.full + "%", shortDay(cur.last.at)] : ["How Full", cur.full == null ? dash : cur.full + "%"],
+        ...(old ? [["Cars In, Last Day", num(old.cars), oldDay], ["Average Stay, Last Day", stayText(old.stay), oldDay], ["Fullest, Last Day", old.fullest.pct + "%", `${oldDay} At ${hourText(old.fullest.hour)}`]] : [["Cars In Today", num(cur.carsIn), againstUsual(versusUsual(cur.carsIn, usualCarsByNow(normal)))],
         ["Average Stay", stayText(cur.stay)],
-        ["Fullest Today", cur.fullest ? cur.fullest.pct + "%" : dash, cur.fullest ? `At ${hourText(cur.fullest.hour)}` : null],
+        ["Fullest Today", cur.fullest ? cur.fullest.pct + "%" : dash, cur.fullest ? `At ${hourText(cur.fullest.hour)}` : null]]),
       ]} />
       {many && <Gauges lots={lots} stats={stats} picked={lot.id} onPick={pick} />}
       <div className="ow-duo">
         <section className="ow-panel">
-          <div className="ow-bar"><h2>How Full Today, {lot.name}</h2><span className="ow-legend"><span><i />Today</span>{normal && <span><i className="dash" />Usual Day</span>}</span></div>
-          <DayChart today={cur.fullHours} usual={normal?.full} />
+          <div className="ow-bar"><h2>{old ? "How Full, Last Day With A Camera" : `How Full Today, ${lot.name}`}</h2><span className="ow-legend"><span><i />{oldDay || "Today"}</span>{normal && <span><i className="dash" />Usual Day</span>}</span></div>
+          <DayChart today={old ? old.full : cur.fullHours} usual={normal?.full} name={oldDay || "Today"} />
         </section>
         <Attention items={attention} onPick={show} />
       </div>
@@ -329,7 +343,7 @@ export function Reports({ user, lots, onAddLot, error }) {
     if (!ids) return;
     let alive = true;
     setLoading(true);
-    loadReport(which, period).catch(() => ({ failed: true })).then((r) => { if (alive) { setRep(r); setLoading(false); } });
+    loadReport(which, period, { orLast: true }).catch(() => ({ failed: true })).then((r) => { if (alive) { setRep(r); setLoading(false); } });
     return () => { alive = false; };
   }, [ids, period]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!lots) return <><Head title="Reports" error={error} />{!error && <Loading />}</>;
@@ -365,6 +379,7 @@ export function Reports({ user, lots, onAddLot, error }) {
       {!rep ? <Loading /> : rep.failed ? <div className="ow-err" role="alert">Couldn't load the report. Check your internet, then refresh the page.</div> : rep.empty ? <div className="ow-panel ow-empty"><b>{rep.range}</b>No camera data in these days yet. Reports fill in while the camera is running.</div> : (
         <div style={{ opacity: loading ? 0.5 : 1 }} aria-busy={loading}>
           <div className="ow-sub"><h2>{name}, {rep.range}</h2></div>
+          {rep.past && <p className="ow-past">No camera data in the last {period === "month" ? "30" : "7"} days, so these are the last days it was running.</p>}
           <Stats items={[
             ["Cars Parked", num(rep.cars), rep.change == null ? null : `${plusMinus(rep.change)} vs ${rep.days.length} Days Before`],
             ["Fullest", rep.fullest ? rep.fullest.pct + "%" : dash, rep.fullest?.when],

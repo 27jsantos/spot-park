@@ -45,6 +45,9 @@
 .ow-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .ow-bar>:first-child{margin-right:auto}
 .ow-pad{padding:16px}
+.ow-old{color:var(--soft)}
+.ow-old small{margin-left:7px;font-size:12px}
+.ow-past{margin:0 0 14px;padding:10px 16px;border:1px solid var(--line);background:var(--panel);color:var(--soft)}
 .ow-note{color:var(--soft);margin:0;font-size:13px}
 .ow-empty{padding:36px 20px;text-align:center;color:var(--soft)}
 .ow-empty b{display:block;color:var(--ink);font-size:16px;margin-bottom:4px}

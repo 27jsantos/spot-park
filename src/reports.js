@@ -69,9 +69,11 @@ const mean = (v) => (v.length ? v.reduce((s, x) => s + x, 0) / v.length : null);
 
 // Everything on the Reports pages (website and driver side), from one load.
 // period: "week" (last 7 days) or "month" (last 30 days). Compares with the period before it.
-export async function loadReport(lots, period) {
+// "until" ends the report on an earlier day instead of today.
+// orLast: if there is nothing in these days, show the newest days that do have camera data (up to 60 days back).
+export async function loadReport(lots, period, { orLast = false, until = new Date() } = {}) {
   const days = period === "month" ? 30 : 7;
-  const to = addDays(dayStart(new Date()), 1), from = addDays(to, -days), before = addDays(from, -days);
+  const to = addDays(dayStart(until), 1), from = addDays(to, -days), before = addDays(from, -days);
   const range = short(from) + " – " + short(addDays(to, -1));
   const rows = rowsByLot(await loadHours(lots.map((l) => String(l.id)), before));
   const byLot = lots.map((lot) => {
@@ -81,6 +83,10 @@ export async function loadReport(lots, period) {
     return { lot, rows: now, cur, prev, change: percentChange(cur?.cars, prev?.cars), usualFull: mean(now.filter((r) => r.avg_full != null).map((r) => Number(r.avg_full) * 100)) };
   });
   const seen = byLot.filter((x) => x.cur);
+  if (!seen.length && orLast) {
+    const old = await loadHours(lots.map((l) => String(l.id)), addDays(dayStart(new Date()), -60));
+    if (old.length) return { ...(await loadReport(lots, period, { until: new Date(old[old.length - 1].hr) })), past: true };
+  }
   if (!seen.length) return { range, empty: true };
   const sum = (k) => seen.reduce((s, x) => s + x.cur[k], 0);
   // Compare only lots that were counting in both periods, so a new lot doesn't look like growth.
