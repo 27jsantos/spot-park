@@ -1,6 +1,6 @@
 // Website home for lot owners and their team, laid out like desktop software:
 // side menu on the left, one page at a time on the right (Overview, Lots, Reports, Team, Billing).
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "./supabaseClient";
 import { loadOwnerStats } from "./ownerStats";
 import { loadUsual } from "./insights";
@@ -29,22 +29,24 @@ function pageFromHash() {
   return PAGES.some(([k]) => k === p) ? p : "overview";
 }
 
-export default function OwnerDesk({ user, name, onAddLot, adding, onStopAdding, onDriverSide, onLogOut }) {
+export default function OwnerDesk({ user, name, onAddLot, adding, onStopAdding, onDriverSide, onLogOut, inExample }) {
   const [page, setPage] = useState(pageFromHash);
   const [lots, setLots] = useState(null); // null = still loading. "team: true" = another owner's lot shared with me
   const [stats, setStats] = useState(null);
   const [usual, setUsual] = useState(null); // what a usual day looks like, per lot (see insights.js)
   const [error, setError] = useState("");
   const [setup, setSetup] = useState(null); // the lot whose Lot Setup is open
-  const [example, setExample] = useState(false); // an owner with lots pressed "See Example Lots"
+  const [example, setExampleState] = useState(!!user.user_metadata?.example_lots); // an owner with lots pressed "See Example Lots"
   const [focus, setFocus] = useState(null); // id of the lot on the Overview
 
   useEffect(() => {
-    const onHash = () => { const p = pageFromHash(); setPage(p); setSetup(null); setExample(false); if (p !== "wall" && document.fullscreenElement) document.exitFullscreen().catch(() => {}); window.scrollTo(0, 0); };
+    const onHash = () => { const p = pageFromHash(); setPage(p); setSetup(null); if (p !== "wall" && document.fullscreenElement) document.exitFullscreen().catch(() => {}); window.scrollTo(0, 0); };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
   const go = (p) => { if (adding) onStopAdding(); setSetup(null); window.location.hash = "#owner/" + p; };
+  // Remembered on the account, so every page stays filled with examples, also after logging in again.
+  const setExample = (on) => { setExampleState(on); supabase.auth.updateUser({ data: { example_lots: on } }).catch(() => {}); };
   // Leave a clean address behind, so the front page and driver side don't open on an owner address.
   const leave = (then) => () => { window.history.replaceState(null, "", window.location.pathname); then(); };
 
@@ -83,6 +85,14 @@ export default function OwnerDesk({ user, name, onAddLot, adding, onStopAdding, 
     return () => { alive = false; };
   }, [lotIds, today]);
 
+  // Someone who just added a lot wants to see that one, not the examples.
+  const hadLots = useRef(null);
+  useEffect(() => {
+    if (!lots) return;
+    if (example && hadLots.current !== null && lots.length > hadLots.current) setExample(false);
+    hadLots.current = lots.length;
+  }, [lots]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const openWall = () => { document.documentElement.requestFullscreen?.().catch(() => {}); go("wall"); };
   const closeWall = useCallback(() => { window.location.hash = "#owner/overview"; }, []);
 
@@ -102,10 +112,10 @@ export default function OwnerDesk({ user, name, onAddLot, adding, onStopAdding, 
 
   const shared = { user, lots, stats, usual, onAddLot };
   const show = adding || setup ? "" : page;
-  // No lots yet: show example lots, except on Team and Billing, which are always the real ones.
-  if (lots && (!lots.length || example) && ["overview", "lots", "reports", "wall"].includes(show)) return (
+  // No lots yet, or "See Example Lots" is on: every page shows the examples. Coming back from paying (Stripe) always shows the real bill.
+  if (lots && !inExample && (!lots.length || example) && show && !window.location.hash.startsWith("#billing")) return (
     <ExampleDesk page={show} name={name} email={user.email} onAddLot={onAddLot} onBack={lots.length ? () => { setExample(false); go("overview"); } : null} onDriverSide={leave(onDriverSide)} onLogOut={leave(onLogOut)}
-      onPage={(p) => { if (p === "team" || p === "billing") go(p); else if (pageFromHash() !== p) window.history.replaceState(null, "", "#owner/" + p); }} />
+      onPage={(p) => { if (pageFromHash() !== p) window.history.replaceState(null, "", "#owner/" + p); }} />
   );
   if (show === "wall") return <OwnerWall {...shared} error={error} onExit={closeWall} />;
   return (
@@ -117,6 +127,7 @@ export default function OwnerDesk({ user, name, onAddLot, adding, onStopAdding, 
         </nav>
         <div className="ow-me">
           <p title={user.email}>{name || user.email}</p>
+          {!inExample && <button type="button" onClick={() => { if (adding) onStopAdding(); setSetup(null); setExample(true); }}><Icon><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 100-6 3 3 0 000 6z" /></Icon><span>Example Lots</span></button>}
           <button type="button" onClick={leave(onDriverSide)}><Icon><path d="M7 7h13l-3-3M17 17H4l3 3" /></Icon><span>Driver Side</span></button>
           <button type="button" onClick={leave(onLogOut)}><Icon><path d="M10 4H4v16h6M15 8l4 4-4 4M19 12H9" /></Icon><span>Log Out</span></button>
         </div>

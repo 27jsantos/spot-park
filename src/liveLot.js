@@ -116,27 +116,74 @@ export function agoText(date) {
 // ---------- Diagram built from the camera ----------
 // Groups the spots the AI found into rows (back of the lot first), left to right,
 // so the diagram always shows the same spots as the camera.
+// Spots in one row stand on the same line, so rows are matched by the bottom of each box: boxes on open spots are much shorter than boxes on cars.
+// It follows each row from one spot to the next, because rows often slope or curve in the photo.
 export function diagramRows(cam) {
-  const items = cam.preds.map((p, i) => ({ i, cx: p.x, cy: p.y, h: p.h, w: p.w, empty: p.empty }));
-  items.sort((a, b) => a.cy - b.cy);
-  const rows = [];
-  items.forEach((it) => {
-    const r = rows[rows.length - 1];
-    if (r && it.cy - r.cy < 0.6 * Math.min(it.h, r.h)) {
-      r.items.push(it);
-      const n = r.items.length;
-      r.cy = (r.cy * (n - 1) + it.cy) / n;
-      r.h = Math.max(r.h, it.h);
-    } else rows.push({ items: [it], cy: it.cy, h: it.h });
-  });
-  while (rows.length > 1) {
-    const k = rows.findIndex((r) => r.items.length < 3);
-    if (k < 0) break;
-    const j = k > 0 ? k - 1 : 1;
-    rows[j].items.push(...rows[k].items);
-    rows.splice(k, 1);
+  const items = cam.preds.map((p, i) => ({ i, cx: p.x, cy: p.y + p.h / 2, h: p.h, w: p.w, empty: p.empty }));
+  const links = [];
+  for (const a of items) for (const b of items) {
+    const dx = b.cx - a.cx, dy = Math.abs(b.cy - a.cy), h = Math.max(a.h, b.h), w = (a.w + b.w) / 2;
+    if (dx > 0.25 * w && dx < 4 * w && dy < 0.45 * h) links.push({ a, b, cost: dx / w + (3 * dy) / h });
   }
-  return rows.map((r) => r.items.sort((a, b) => a.cx - b.cx));
+  links.sort((x, y) => x.cost - y.cost);
+  const right = new Map(), left = new Map();
+  for (const { a, b } of links) if (!right.has(a) && !left.has(b)) { right.set(a, b); left.set(b, a); }
+  let rows = items.filter((it) => !left.has(it)).map((it) => { const r = []; for (let x = it; x; x = right.get(x)) r.push(x); return r; });
+  // A lone spot or two joins the row it sits beside, unless that row already has a spot there.
+  const heightAt = (row, x) => row.reduce((n, it) => (Math.abs(it.cx - x) < Math.abs(n.cx - x) ? it : n));
+  rows.sort((a, b) => b.length - a.length);
+  const kept = [];
+  for (const row of rows) {
+    const home = row.length < 3 && kept.map((k) => ({ k, off: Math.max(...row.map((it) => { const n = heightAt(k, it.cx); return Math.abs(n.cx - it.cx) < 0.5 * Math.min(n.w, it.w) ? Infinity : Math.abs(n.cy - it.cy) / Math.max(n.h, it.h); })) })).sort((a, b) => a.off - b.off)[0];
+    if (home && home.off < 0.7) home.k.push(...row); else kept.push([...row]);
+  }
+  const middle = (r) => r.reduce((s, it) => s + it.cy, 0) / r.length;
+  return kept.sort((a, b) => middle(a) - middle(b)).map((r) => r.sort((a, b) => a.cx - b.cx));
+}
+
+const median = (list) => { const s = [...list].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+
+// The lot from straight above, worked out from the photo. Everything is measured in spots:
+// "at" is how far a spot is from the left edge, so an empty stretch in the photo is a gap here too.
+// "lane" says if cars drive between this row and the next one, or if the two rows touch.
+export function lotPlan(cam) {
+  const rows = diagramRows(cam).map((spots) => {
+    const steps = spots.slice(1).map((s, k) => s.cx - spots[k].cx);
+    // Spots look smaller far away, so each step is compared with the steps around it.
+    const usual = (k) => (steps.length > 2 ? median([...steps.slice(Math.max(0, k - 2), k), ...steps.slice(k + 1, k + 3)]) : median(spots.map((s) => s.w)) * 1.05);
+    const pitch = steps.length > 2 ? median(steps) : usual(0);
+    let at = Math.round((spots[0].cx - cam.width / 2) / pitch); // whole spots, so rows line up
+    const placed = spots.map((s, k) => {
+      if (k) { const step = steps[k - 1] / usual(k - 1); at += step >= 1.5 ? Math.min(Math.round(step), 5) : 1; }
+      return { ...s, at };
+    });
+    return { spots: placed, cy: spots.reduce((t, s) => t + s.cy, 0) / spots.length, h: Math.max(median(spots.map((s) => s.h)), median((spots.some((s) => !s.empty) ? spots.filter((s) => !s.empty) : spots).map((s) => s.h))) };
+  });
+  // The longest row sets how wide the lot is. A short row far away slides in to fit.
+  const end = (r) => r.spots[r.spots.length - 1].at;
+  const long = Math.max(0, ...rows.map((r) => r.spots.length)) / 2;
+  const main = rows.filter((r) => r.spots.length >= long).sort((a, b) => end(b) - b.spots[0].at - end(a) + a.spots[0].at)[0];
+  rows.forEach((r) => {
+    const by = r.spots[0].at < main.spots[0].at ? main.spots[0].at - r.spots[0].at : Math.min(0, Math.max(end(main) - end(r), main.spots[0].at - r.spots[0].at));
+    r.spots.forEach((s) => { s.at += by; });
+  });
+  const first = Math.min(...rows.map((r) => r.spots[0].at));
+  let joined = false; // never more than two rows touching: cars have to get out
+  rows.forEach((r, k) => {
+    r.spots.forEach((s) => { s.at -= first; });
+    const next = rows[k + 1];
+    r.lane = !next || joined || (next.cy - r.cy) / ((r.h + next.h) / 2) > 1.35;
+    joined = !r.lane;
+    // An island that cuts through two touching rows is the same size in both.
+    const gap = (row) => row.spots.findIndex((s, i) => i > 0 && s.at - row.spots[i - 1].at > 1);
+    const a = gap(r), b = joined ? gap(next) : -1;
+    if (a > 0 && b > 0) {
+      const extra = (r.spots[a].at - r.spots[a - 1].at) - (next.spots[b].at - next.spots[b - 1].at);
+      const wide = extra > 0 ? r.spots.slice(a) : next.spots.slice(b);
+      if (Math.abs(extra) === 1) wide.forEach((s) => { s.at -= 1; });
+    }
+  });
+  return { rows, width: Math.max(...rows.map(end)) + 1 };
 }
 
 // Where each box goes in a diagram row of width `inner` (keeps left/right position, no overlaps).

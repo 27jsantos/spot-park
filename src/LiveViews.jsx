@@ -1,7 +1,7 @@
 // The two live pictures on the owner website: the camera photo with the AI's boxes,
 // and the lot drawn from straight above. Both come from the same scan, so the spots always match.
 import React from "react";
-import { diagramRows, ROW_LETTERS } from "./liveLot";
+import { lotPlan, spotNames, ROW_LETTERS } from "./liveLot";
 
 // Zoom in on the parking spots instead of the sky. The picture area is twice as wide as it is tall.
 function zoom(cam) {
@@ -19,8 +19,10 @@ function zoom(cam) {
 }
 
 export function CameraPicture({ cam }) {
+  const names = spotNames(cam); // open spots carry the same name here and on the diagram
+  const view = zoom(cam), smallest = view.split(" ")[2] / 50;
   return (
-    <svg className="ow-cam" viewBox={zoom(cam)} preserveAspectRatio="xMidYMid slice" role="img" aria-label={`${cam.name} photo with ${cam.preds.filter((p) => p.empty).length} open spots in green`}>
+    <svg className="ow-cam" viewBox={view} preserveAspectRatio="xMidYMid slice" role="img" aria-label={`${cam.name} photo with ${cam.preds.filter((p) => p.empty).length} open spots in green`}>
       <defs><filter id="ow-tint"><feColorMatrix values=".30 .35 .10 0 0  .30 .42 .14 0 .02  .34 .48 .22 0 .06  0 0 0 1 0" /></filter></defs>
       <image filter="url(#ow-tint)" href={cam.uri} width={cam.width} height={cam.height} preserveAspectRatio="none" />
       {cam.preds.map((p, i) => {
@@ -30,6 +32,7 @@ export function CameraPicture({ cam }) {
           <g key={i}>
             <rect x={x} y={y} width={p.w} height={p.h} fill={color} fillOpacity={p.empty ? 0.34 : 0.12} />
             <path d={`M${x} ${y + k}V${y}H${x + k}M${r - k} ${y}H${r}V${y + k}M${r} ${b - k}V${b}H${r - k}M${x + k} ${b}H${x}V${b - k}`} fill="none" stroke={color} strokeWidth="2.5" vectorEffect="non-scaling-stroke" />
+            {p.empty && <text x={p.x} y={p.y} dy=".36em" textAnchor="middle" fontSize={Math.max(smallest, Math.min(p.h * 0.5, p.w * 0.4))} fontWeight="700" fill="#fff" stroke="#03130A" strokeWidth="3" paintOrder="stroke" vectorEffect="non-scaling-stroke">{names[i]}</text>}
           </g>
         );
       })}
@@ -52,42 +55,45 @@ function Car() {
   );
 }
 
-// Rows run straight across, back of the lot on top (row A). Open spots are green and show their name.
+// The same rows, spots, gaps and driving lanes as the photo, drawn straight. Back of the lot on top (row A).
 export function LotDiagram({ cam }) {
-  const rows = diagramRows(cam);
-  const W = 46, H = 78, LANE = 34, SIDE = 34;
-  const most = Math.max(1, ...rows.map((r) => r.length));
-  const width = most * W + SIDE * 2, height = rows.length * (H + LANE) + 14;
+  const plan = lotPlan(cam), names = spotNames(cam);
+  const W = 46, H = 78, LANE = 40, SIDE = 34, TOUCH = 4;
+  const width = plan.width * W + SIDE * 2;
+  // When the first two rows touch, cars reach the back row from a lane above it.
+  let y = plan.rows[0].lane ? 12 : LANE;
+  const rows = plan.rows.map((r, k) => {
+    const top = y;
+    y += H + (r.lane ? LANE : TOUCH);
+    return { ...r, top, opensUp: !r.lane, letter: ROW_LETTERS[k] || "Z" };
+  });
+  const lane = (at) => <path key={"lane" + at} d={`M14 ${at}H${width - 14}`} stroke="#35569A" strokeWidth="1.5" strokeDasharray="12 10" />;
   return (
-    <svg className="ow-diagram" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`Lot from above, ${cam.preds.filter((p) => p.empty).length} of ${cam.preds.length} spots open`}>
+    <svg className="ow-diagram" viewBox={`0 0 ${width} ${y}`} role="img" aria-label={`Lot from above, ${cam.preds.filter((p) => p.empty).length} of ${cam.preds.length} spots open`}>
       <defs>
         <linearGradient id="ow-body"><stop stopColor="#5878B4" /><stop offset=".5" stopColor="#8FACE2" /><stop offset="1" stopColor="#5878B4" /></linearGradient>
         <linearGradient id="ow-free" x2="0" y2="1"><stop stopColor="#5BFFAB" /><stop offset="1" stopColor="#17C96C" /></linearGradient>
       </defs>
-      <rect width={width} height={height} rx="6" fill="#0D1D40" stroke="#1E3B73" />
-      {rows.map((items, r) => {
-        const left = (width - items.length * W) / 2, top = 12 + r * (H + LANE);
-        const letter = ROW_LETTERS[r] || "Z";
-        return (
-          <g key={r}>
-            <path d={`M14 ${top + H + LANE / 2}H${width - 14}`} stroke="#35569A" strokeWidth="1.5" strokeDasharray="12 10" />
-            <g transform={`translate(${left} ${top})`}>
-              <text x="-16" y={H / 2 + 6} textAnchor="middle" fontSize="17" fontWeight="700" fill="#5CE1FF">{letter}</text>
-              {items.map((it, i) => (
-                <g key={it.i} transform={`translate(${i * W} 0)`}>
-                  <path d={`M0 ${H}V0H${W}V${H}`} fill="none" stroke="#7FA2E6" strokeWidth="1.5" />
-                  {it.empty ? (
-                    <g className="ow-spot">
-                      <rect className="ow-open" x="5" y="5" width={W - 10} height={H - 9} rx="3" fill="url(#ow-free)" />
-                      <text x={W / 2} y={H / 2 + 6} textAnchor="middle" fontSize="15" fontWeight="700" fill="#03130A">{letter + (i + 1)}</text>
-                    </g>
-                  ) : <g className="ow-spot"><Car /></g>}
+      <rect width={width} height={y} rx="6" fill="#0D1D40" stroke="#1E3B73" />
+      {rows[0].opensUp && lane(LANE / 2)}
+      {rows.map((r) => (
+        <g key={r.letter + r.top}>
+          {r.lane && lane(r.top + H + LANE / 2)}
+          <text x="17" y={r.top + H / 2 + 6} textAnchor="middle" fontSize="17" fontWeight="700" fill="#5CE1FF">{r.letter}</text>
+          {r.spots.map((s) => (
+            <g key={s.i} transform={`translate(${SIDE + s.at * W} ${r.top})`}>
+              {!s.empty && <rect x="2" y="2" width={W - 4} height={H - 4} rx="3" fill="#FF4D5E" fillOpacity=".2" />}
+              <path d={r.opensUp ? `M0 0V${H}H${W}V0` : `M0 ${H}V0H${W}V${H}`} fill="none" stroke="#7FA2E6" strokeWidth="1.5" />
+              {s.empty ? (
+                <g className="ow-spot">
+                  <rect className="ow-open" x="5" y="5" width={W - 10} height={H - 9} rx="3" fill="url(#ow-free)" />
+                  <text x={W / 2} y={H / 2 + 6} textAnchor="middle" fontSize="15" fontWeight="700" fill="#03130A">{names[s.i]}</text>
                 </g>
-              ))}
+              ) : <g className="ow-spot"><Car /></g>}
             </g>
-          </g>
-        );
-      })}
+          ))}
+        </g>
+      ))}
     </svg>
   );
 }

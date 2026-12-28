@@ -2,14 +2,14 @@
 const COLORS = ["#dfe4ea", "#2f3640", "#8d99a8", "#b33a3a", "#3c5a8c", "#59626d", "#f2f2ee", "#47515c"];
 export const WIDTH = 900, HEIGHT = 506;
 
-// Where every spot is: rows get bigger toward the camera.
+// Where every spot is: rows get bigger toward the camera. Rows touch in pairs, with a driving lane between pairs.
 export function spotBoxes(count, rows) {
   const out = [], per = Math.ceil(count / rows);
   let base = 268;
   for (let r = 0; r < rows; r++) {
     const near = rows === 1 ? 1 : r / (rows - 1), wide = 560 + near * 300;
     const w = wide / per, h = Math.min(w * 0.78, 44 + near * 22);
-    base += r ? h * 1.22 : 0;
+    base += r ? h * (r % 2 ? 1.1 : 1.75) : 0;
     for (let i = 0; i < Math.min(per, count - r * per); i++) out.push([450 - wide / 2 + i * w + w * 0.05, base - h, 450 - wide / 2 + (i + 1) * w - w * 0.05, base]);
   }
   return out;

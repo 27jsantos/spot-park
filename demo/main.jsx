@@ -13,7 +13,7 @@ window.confirm = () => true;
 let owner = null;
 try { owner = window.frameElement?.dataset.owner ?? null; } catch { /* another site's frame */ }
 const tell = (parkAura, page) => window.parent.postMessage({ parkAura, page }, window.location.origin);
-const REAL = { "Add A New Lot": ["add"], "Driver Side": ["driver"], "Log Out": ["logout"], Team: ["page", "team"], Billing: ["page", "billing"] };
+const REAL = { "Add A New Lot": ["add"], "Driver Side": ["driver"], "Log Out": ["logout"] };
 
 // Buttons that need the real site just say so here.
 const SKIP = {
@@ -49,7 +49,7 @@ function Demo() {
   const box = { position: "fixed", zIndex: 50, background: "#5CE1FF", color: "#06152F", font: '600 14px/1.4 "Chakra Petch",sans-serif', borderRadius: 3, pointerEvents: "none" };
   return (
     <>
-      <OwnerDesk user={demoUser} name={owner || "Demo Owner"} adding={null} onAddLot={() => {}} onStopAdding={() => {}} onDriverSide={() => {}} onLogOut={() => {}} />
+      <OwnerDesk inExample user={demoUser} name={owner || "Demo Owner"} adding={null} onAddLot={() => {}} onStopAdding={() => {}} onDriverSide={() => {}} onLogOut={() => {}} />
       {!owner && <div style={{ ...box, right: 10, bottom: 10, padding: "4px 10px", opacity: 0.92 }}>Demo: Example Lots And Numbers</div>}
       <div role="status" style={note ? { ...box, left: "50%", bottom: 56, transform: "translateX(-50%)", width: "max-content", maxWidth: "calc(100vw - 32px)", padding: "12px 18px", fontSize: 16, textAlign: "center" } : undefined}>{note}</div>
     </>
