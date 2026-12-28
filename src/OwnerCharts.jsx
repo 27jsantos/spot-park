@@ -65,22 +65,34 @@ export function DayBars({ days }) {
 }
 
 // Average percent full for each weekday and hour. Brighter = fuller.
+// Soft traffic light colors: blue is quiet, green has room, orange is filling up, red is almost full.
+const LEVELS = [
+  { name: "Quiet", range: "0–40%", upTo: 40, bg: "#15304F", ink: "#F2F7FF" },
+  { name: "Plenty Of Room", range: "41–70%", upTo: 70, bg: "#1F8577", ink: "#F2F7FF" },
+  { name: "Filling Up", range: "71–90%", upTo: 90, bg: "#E0A03C", ink: "#04101F" },
+  { name: "Almost Full", range: "91–100%", upTo: 100, bg: "#D8464D", ink: "#FFFFFF" },
+];
+const levelOf = (p) => LEVELS.find((l) => p <= l.upTo) || LEVELS[3];
+
 export function BusyTimes({ week }) {
   // Leave out the hours at the start and end of the day that never have any data.
   const used = Array.from({ length: 24 }, (_, h) => h).filter((h) => week.some((d) => d[h] != null));
   const hours = used.length ? Array.from({ length: used[used.length - 1] - used[0] + 1 }, (_, i) => used[0] + i) : [];
   return (
+    <>
+      <div className="ow-levels">{LEVELS.map((l) => <span key={l.name}><i style={{ background: l.bg }} />{l.name} <small>{l.range}</small></span>)}</div>
     <div className="ow-scroll">
       <table className="ow-heat">
         <thead><tr><th scope="col">Day</th>{hours.map((h) => <th key={h} scope="col" aria-label={hourText(h)}>{h % 3 === 0 ? hourText(h) : ""}</th>)}</tr></thead>
         <tbody>{[1, 2, 3, 4, 5, 6, 0].map((d) => (
           <tr key={d}><th scope="row">{DAYS[d]}</th>{hours.map((h) => {
             const p = week[d][h];
-            return <td key={h} title={`${DAYS[d]}, ${hourText(h)}: ${p == null ? "No Data" : p + "% Full"}`} style={p == null ? undefined : { background: `color-mix(in oklab, #5CE1FF ${p}%, #132C5E)`, color: p > 45 ? "#06152F" : "#E8F1FF" }}>{p ?? ""}</td>;
+            return <td key={h} title={`${DAYS[d]}, ${hourText(h)}: ${p == null ? "No Data" : p + "% Full"}`} style={p == null ? undefined : { background: levelOf(p).bg, color: levelOf(p).ink }}>{p == null ? "" : p + "%"}</td>;
           })}</tr>
         ))}</tbody>
       </table>
     </div>
+    </>
   );
 }
 

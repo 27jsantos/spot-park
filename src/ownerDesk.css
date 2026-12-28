@@ -186,11 +186,15 @@
 .ow-bars span{color:var(--soft);align-items:end}
 .ow-bars i{align-self:end;width:min(24px,80%);background:var(--accent);border-radius:4px 4px 0 0}
 .ow-bars .on i{background:#B8F2FF}
-.ow table.ow-heat{table-layout:fixed;border-collapse:separate;border-spacing:2px;padding:10px 14px 14px;min-width:820px}
+.ow table.ow-heat{table-layout:fixed;border-collapse:separate;border-spacing:2px;padding:10px 14px 14px;min-width:920px}
+@media (max-width:1330px){.ow-heat td{letter-spacing:-.3px}}
+.ow-levels{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 24px;padding:14px 16px 4px;font-size:14px}
+.ow-levels i{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:8px;vertical-align:-2px}
+.ow-levels small{color:var(--soft);font-size:13px;margin-left:4px}
 .ow-heat th,.ow-heat td,.ow-heat th:first-child{border:0;padding:0;text-align:center;font-size:13px}
 .ow-heat th{overflow:visible}
 .ow-heat th:first-child{width:92px;text-align:left}
-.ow-heat td,.ow-heat td:first-child{height:28px;padding:0;text-align:center;border-radius:2px;background:var(--bg)}
+.ow-heat td,.ow-heat td:first-child{height:28px;padding:0;text-align:center;border-radius:3px;background:var(--bg)}
 .ow-heat td{font-weight:600}
 .ow-heat td:hover{outline:2px solid var(--ink)}
 .ow-map{height:320px;background:#0B1B3D;font:inherit;z-index:0}
@@ -301,8 +305,9 @@
   .ow-panel:last-child{break-inside:auto}
   .ow tr{break-inside:avoid}
   .ow-scroll{overflow:visible}
-  .ow td,.ow td:first-child{padding:6px 8px}
-  .ow th>*,.ow th:first-child>*{padding:6px 8px}
+  .ow td,.ow td:first-child{padding:6px 5px}
+  .ow th>*,.ow th:first-child>*{padding:6px 5px}
+  .ow th{font-size:12px}
   .ow th{vertical-align:bottom}
   .ow-fill i{width:50px}
   .ow table.ow-heat{min-width:0;padding:8px}
