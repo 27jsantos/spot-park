@@ -158,7 +158,13 @@ Deno.serve(async (req) => {
     }
     if (user.email) params.set("receipt_email", user.email);
     if (space.owner_id) params.set("metadata[owner_id]", String(space.owner_id));
-    if (space.owner_email) params.set("metadata[owner_email]", String(space.owner_email));
+    // The host's email is not kept on the listing, because listings are public
+    let ownerEmail = space.owner_email || "";
+    if (!ownerEmail && space.owner_id) {
+      const ownerRes = await fetch(`${supabaseUrl}/auth/v1/admin/users/${encodeURIComponent(space.owner_id)}`, { headers: dbHeaders });
+      if (ownerRes.ok) ownerEmail = (await ownerRes.json()).email || "";
+    }
+    if (ownerEmail) params.set("metadata[owner_email]", String(ownerEmail));
 
     const stripeRes = await fetch("https://api.stripe.com/v1/payment_intents", {
       method: "POST",

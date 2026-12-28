@@ -170,7 +170,6 @@ function LongTermRequest({ space, onSubmitted }) {
       booking_type: "long_term",
       status: "pending",
       owner_id: space.owner_id,
-      owner_email: space.owner_email,
     });
 
     setSaving(false);
@@ -178,13 +177,13 @@ function LongTermRequest({ space, onSubmitted }) {
       setError("Something went wrong sending your request.");
       console.error(dbError);
     } else {
-      if (space.owner_email) {
+      if (space.owner_id) {
         supabase.auth.getSession().then(({ data: { session } }) => {
           fetch("https://ppywqlxnjiiufxjhxjah.supabase.co/functions/v1/send-notification", {
             method: "POST",
             headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
             body: JSON.stringify({
-              email: space.owner_email,
+              user_id: space.owner_id,
               subject: "New long-term request on Park Aura",
               message: `Someone requested a long-term stay at "${space.name}". Log in to Park Aura and open My Dashboard, switch to Host, and approve or decline.`,
             }),

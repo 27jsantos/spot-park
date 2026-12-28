@@ -152,7 +152,7 @@ export default function MessageThread({ spaceId, driverId, driverEmail, recipien
       alert("Something went wrong sending your message.");
       console.error(error);
     } else {
-      if (recipientEmail) {
+      if (recipientId) {
         supabase.auth.getSession().then(({ data: { session } }) => {
           fetch("https://ppywqlxnjiiufxjhxjah.supabase.co/functions/v1/send-notification", {
             method: "POST",
@@ -161,7 +161,7 @@ export default function MessageThread({ spaceId, driverId, driverEmail, recipien
               Authorization: `Bearer ${session.access_token}`,
             },
             body: JSON.stringify({
-              email: recipientEmail,
+              user_id: recipientId,
               subject: "New message on Park Aura",
               message: `You have a new message about a parking space: "${text.trim()}". Log in to Park Aura to reply.`,
             }),
