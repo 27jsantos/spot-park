@@ -3,7 +3,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { supabase } from "./supabaseClient";
 import { loadOwnerStats } from "./ownerStats";
-import LotMap from "./LotMap";
 import LotSetup from "./LotSetup";
 import { Overview, Lots, Reports, Team, Billing } from "./OwnerPages";
 import "./ownerDesk.css";
@@ -26,19 +25,20 @@ function pageFromHash() {
   return PAGES.some(([k]) => k === p) ? p : "overview";
 }
 
-export default function OwnerDesk({ user, name, onAddLot, onDriverSide, onLogOut }) {
+export default function OwnerDesk({ user, name, onAddLot, adding, onStopAdding, onDriverSide, onLogOut }) {
   const [page, setPage] = useState(pageFromHash);
   const [lots, setLots] = useState(null); // null = still loading. "team: true" = another owner's lot shared with me
   const [stats, setStats] = useState(null);
   const [error, setError] = useState("");
-  const [full, setFull] = useState(null); // { lot, mode: "map" | "setup" } fills the whole screen
+  const [setup, setSetup] = useState(null); // the lot whose Lot Setup is open
+  const [focus, setFocus] = useState(null); // id of the lot on the Overview
 
   useEffect(() => {
-    const onHash = () => { setPage(pageFromHash()); setFull(null); window.scrollTo(0, 0); };
+    const onHash = () => { setPage(pageFromHash()); setSetup(null); window.scrollTo(0, 0); };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
-  const go = (p) => { window.location.hash = "#owner/" + p; };
+  const go = (p) => { if (adding) onStopAdding(); setSetup(null); window.location.hash = "#owner/" + p; };
   // Leave a clean address behind, so the front page and driver side don't open on an owner address.
   const leave = (then) => () => { window.history.replaceState(null, "", window.location.pathname); then(); };
 
@@ -60,11 +60,12 @@ export default function OwnerDesk({ user, name, onAddLot, onDriverSide, onLogOut
   }, [user.id, user.email]);
 
   useEffect(() => {
+    if (adding) return; // reload once the new lot is saved
     const run = () => load().catch(() => setError("Couldn't load your lots. Check your internet. We'll keep trying."));
     run();
     const t = setInterval(run, 30000);
     return () => clearInterval(t);
-  }, [load]);
+  }, [load, !!adding]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function setOpen(lot, n) {
     const open = Math.max(0, Math.min(lot.total_spots || 0, Math.round(n)));
@@ -80,16 +81,14 @@ export default function OwnerDesk({ user, name, onAddLot, onDriverSide, onLogOut
     return true;
   }
 
-  if (full?.mode === "map") return <LotMap lot={full.lot} canEdit={!full.lot.team} onBack={() => setFull(null)} onEdit={() => setFull({ lot: full.lot, mode: "setup" })} />;
-  if (full?.mode === "setup") return <LotSetup lot={full.lot} onClose={(saved) => { setFull(saved ? { lot: full.lot, mode: "map" } : null); if (saved) load(); }} />;
-
-  const shared = { user, lots, stats, onAddLot, go };
+  const shared = { user, lots, stats, onAddLot };
+  const show = adding || setup ? "" : page;
   return (
     <div className="ow">
       <aside className="ow-side">
         <div className="ow-brand">Park Aura</div>
         <nav className="ow-nav" aria-label="Owner pages">
-          {PAGES.map(([k, label, icon]) => <button key={k} type="button" aria-current={page === k ? "page" : undefined} onClick={() => go(k)}><Icon>{icon}</Icon><span>{label}</span></button>)}
+          {PAGES.map(([k, label, icon]) => <button key={k} type="button" aria-current={!adding && page === k ? "page" : undefined} onClick={() => go(k)}><Icon>{icon}</Icon><span>{label}</span></button>)}
         </nav>
         <div className="ow-me">
           <p title={user.email}>{name || user.email}</p>
@@ -98,11 +97,13 @@ export default function OwnerDesk({ user, name, onAddLot, onDriverSide, onLogOut
         </div>
       </aside>
       <main className="ow-main">
-        {page === "overview" && <Overview {...shared} error={error} />}
-        {page === "lots" && <Lots {...shared} error={error} setOpen={setOpen} removeLot={removeLot} openFull={(lot, mode) => setFull({ lot, mode })} />}
-        {page === "reports" && <Reports {...shared} error={error} />}
-        {page === "team" && <Team {...shared} />}
-        {page === "billing" && <Billing {...shared} />}
+        {adding && <div className="ow-embed">{adding}</div>}
+        {!adding && setup && <div className="ow-embed"><LotSetup lot={setup} onClose={(saved) => { setSetup(null); if (saved) load(); }} /></div>}
+        {show === "overview" && <Overview {...shared} error={error} focus={focus} setFocus={setFocus} />}
+        {show === "lots" && <Lots {...shared} error={error} setOpen={setOpen} removeLot={removeLot} watch={(lot) => { setFocus(lot.id); go("overview"); }} setUp={setSetup} />}
+        {show === "reports" && <Reports {...shared} error={error} />}
+        {show === "team" && <Team {...shared} />}
+        {show === "billing" && <Billing {...shared} />}
       </main>
     </div>
   );

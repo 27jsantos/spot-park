@@ -379,28 +379,28 @@ export default function App() {
   if (!user && showLanding) return <Landing onLogIn={(next) => { setLoginSide(next); setShowLanding(false); window.scrollTo(0, 0); }} />;
   if (!user) return <Login startSide={loginSide} startMode={badEmailLink ? "reset" : "login"} onBack={() => setShowLanding(true)} onRemember={setSide} onLoggedIn={handleLoggedIn} />;
 
-  if (addingSpace) {
-    return (
-      <AddSpace
-        initialKind={addingSpace === "lot" ? "lot" : "space"}
-        onBack={() => setAddingSpace(false)}
-        onSaved={() => {
-          setAddingSpace(false);
-          loadSpaces();
-        }}
-      />
-    );
-  }
-
+  const addPage = addingSpace && (
+    <AddSpace
+      initialKind={addingSpace === "lot" ? "lot" : "space"}
+      onBack={() => setAddingSpace(false)}
+      onSaved={() => {
+        setAddingSpace(false);
+        loadSpaces();
+      }}
+    />
+  );
   if (side === "owner") return (
     <OwnerDesk
       user={user}
       name={shownName}
-      onAddLot={() => setAddingSpace("lot")}
-      onDriverSide={() => { setViewingDashboard(false); setSide("driver"); window.scrollTo(0, 0); }}
-      onLogOut={logOut}
+      adding={addPage}
+      onAddLot={() => { setAddingSpace("lot"); window.scrollTo(0, 0); }}
+      onStopAdding={() => setAddingSpace(false)}
+      onDriverSide={() => { setAddingSpace(false); setViewingDashboard(false); setSide("driver"); window.scrollTo(0, 0); }}
+      onLogOut={() => { setAddingSpace(false); logOut(); }}
     />
   );
+  if (addPage) return addPage;
 
   if (viewingNotifications) return <Notifications onBack={() => setViewingNotifications(false)} onOpenReservations={() => { setViewingNotifications(false); openDash("customer"); }} onOpenHost={() => { setViewingNotifications(false); openDash("host"); }} onOpenSpace={(sp) => { setViewingNotifications(false); setSelectedSpace(sp); }} />;
   if (viewingDashboard) return <HostDashboard onBack={() => setViewingDashboard(false)} onSwitch={() => openDash("customer")} onAddSpace={() => { setViewingDashboard(false); setAddingSpace(true); }} />;

@@ -1,10 +1,14 @@
 // The pages inside the owner website (see OwnerDesk.jsx).
 import React, { useEffect, useState } from "react";
 import { supabase } from "./supabaseClient";
-import { hourText, stayText, updatedText, fullColor } from "./ownerStats";
+import { hourText, stayText, updatedText } from "./ownerStats";
+import { fetchLiveCams, camStatus, agoText, lastSeenText } from "./liveLot";
+import { CameraPicture, LotDiagram } from "./LiveViews";
 import { loadReport, loadDailyRows, rowsToCsv, stayWords } from "./reports";
 
 const dash = "—";
+// Green = has room, yellow = over 70% full, red = over 90%.
+const tone = (p) => (p > 90 ? "#FF4D5E" : p > 70 ? "#FFB020" : "#2BF08A");
 const num = (v) => (v == null ? dash : v.toLocaleString());
 
 function Head({ title, error, children }) {
@@ -15,17 +19,17 @@ function Stats({ items }) {
 }
 function Full({ pct }) {
   if (pct == null) return dash;
-  return <span className="ow-fill"><i><i style={{ width: pct + "%", background: fullColor(pct) }} /></i><span>{pct}%</span></span>;
+  return <span className="ow-fill"><i><i style={{ width: pct + "%", background: tone(pct) }} /></i><span>{pct}%</span></span>;
 }
 // A camera sent a scan lately, a camera went quiet, or the owner types the count in.
 function Status({ s }) {
-  const [color, text] = !s ? ["#94A3B8", dash] : s.live ? ["#16A34A", "Camera Live"] : s.open == null ? ["#DC2626", "Camera Offline"] : ["#94A3B8", "Updated By Hand"];
+  const [color, text] = !s ? ["#94A3B8", dash] : s.live ? ["#2BF08A", "Camera Live"] : s.open == null ? ["#FF4D5E", "Camera Offline"] : ["#94A3B8", "Updated By Hand"];
   return <span><i className="ow-dot" style={{ background: color }} />{text}</span>;
 }
-function LotPicker({ lots, value, onChange }) {
+function LotPicker({ lots, value, onChange, all = true }) {
   return (
     <select className="ow-in" aria-label="Which lot" value={value} onChange={(e) => onChange(e.target.value)}>
-      <option value="all">All Lots</option>
+      {all && <option value="all">All Lots</option>}
       {lots.map((l) => <option key={l.id} value={String(l.id)}>{l.name}</option>)}
     </select>
   );
@@ -36,7 +40,7 @@ function NoLots({ user, onAddLot }) {
 const Loading = () => <div className="ow-panel ow-empty">Loading…</div>;
 
 // Every lot in one table. Click a column name to sort.
-function LotTable({ lots, stats, picked, onPick, brief }) {
+function LotTable({ lots, stats, picked, onPick, hide = [] }) {
   const [sort, setSort] = useState({ key: "name", up: true });
   const of = (l) => stats.byLot[String(l.id)] || {};
   const cols = [
@@ -48,7 +52,7 @@ function LotTable({ lots, stats, picked, onPick, brief }) {
     ["stay", "Average Stay", (l) => of(l).stay, (l) => stayText(of(l).stay)],
     ["status", "Status", (l) => (of(l).live ? 0 : of(l).open == null ? 1 : 2), (l) => <Status s={of(l)} />],
     ["updated", "Last Update", (l) => of(l).updated?.getTime(), (l) => updatedText(of(l).updated).replace("Updated ", "")],
-  ].filter(([k]) => !brief || !["cars", "stay", "updated"].includes(k)); // brief = the lot panel is open beside it
+  ].filter(([k]) => !hide.includes(k)); // hide columns where there is less room
   const value = (cols.find(([k]) => k === sort.key) || cols[0])[2];
   const rows = [...lots].sort((a, b) => {
     const x = value(a), y = value(b);
@@ -71,23 +75,28 @@ function LotTable({ lots, stats, picked, onPick, brief }) {
   );
 }
 
-// One lot: how full each hour. All lots: cars in each hour.
-function HourChart({ data, one }) {
-  const values = one ? data.fullHours : data.hours;
-  const has = values.some((v) => (one ? v != null : v > 0));
-  const top = one ? 100 : Math.max(2, Math.ceil(Math.max(...values) / 2) * 2);
+// How full one lot got each hour today. Hours with no camera data leave a gap.
+function FullToday({ stat }) {
+  const v = stat.fullHours || [];
+  const at = (i) => `${((i + 0.5) / 24) * 960} ${170 - v[i] * 1.7}`;
+  const runs = [];
+  v.forEach((p, i) => { if (p == null) return; if (i > 0 && v[i - 1] != null) runs[runs.length - 1].push(i); else runs.push([i]); });
   return (
     <section className="ow-panel">
-      <div className="ow-bar">
-        <span>{one ? "How Full By Hour, Today" : "Cars In By Hour, Today"}</span>
-        {one && has && <span className="ow-key"><span><i style={{ background: "#16A34A" }} />Has Room</span><span><i style={{ background: "#D97706" }} />Over 70%</span><span><i style={{ background: "#DC2626" }} />Over 90%</span></span>}
-      </div>
-      {!has ? <div className="ow-empty">No camera data yet today.</div> : (
+      <h2>How Full Today</h2>
+      {!runs.length ? <div className="ow-empty">No camera data yet today.</div> : (
         <div className="ow-chart">
-          <div className="ow-y">{[top, top / 2, 0].map((v) => <span key={v}>{one ? v + "%" : v}</span>)}</div>
-          <div className="ow-plot" role="img" aria-label={values.map((v, i) => (v ? `${hourText(i)}: ${v}${one ? "% full" : " cars"}` : "")).filter(Boolean).join(", ")}>
-            {values.map((v, i) => <div key={i} title={`${hourText(i)}: ${v == null ? "No Data" : one ? v + "% Full" : v + " Cars"}`} style={{ height: ((v || 0) / top) * 100 + "%", background: one ? fullColor(v) : "#3B6FE0" }} />)}
-          </div>
+          <div className="ow-y"><span>100%</span><span>50%</span><span>0%</span></div>
+          <svg viewBox="0 0 960 170" preserveAspectRatio="none" role="img" aria-label={v.map((p, i) => (p == null ? "" : `${hourText(i)}: ${p}% full`)).filter(Boolean).join(", ")}>
+            <defs><linearGradient id="ow-fade" x2="0" y2="1"><stop stopColor="#5CE1FF" stopOpacity=".45" /><stop offset="1" stopColor="#5CE1FF" stopOpacity="0" /></linearGradient></defs>
+            {[0, 42.5, 85, 127.5, 170].map((y) => <path key={y} d={`M0 ${y}H960`} stroke="#1E3B73" vectorEffect="non-scaling-stroke" />)}
+            {runs.map((r) => {
+              const line = r.length > 1 ? r.map(at).join("L") : `${(r[0] / 24) * 960} ${170 - v[r[0]] * 1.7}H${((r[0] + 1) / 24) * 960}`;
+              const from = r.length > 1 ? r[0] + 0.5 : r[0];
+              return <g key={r[0]}><path d={`M${line}V170H${from * 40}Z`} fill="url(#ow-fade)" /><path d={`M${line}`} fill="none" stroke="#5CE1FF" strokeWidth="2.5" vectorEffect="non-scaling-stroke" /></g>;
+            })}
+            {v.map((p, i) => <rect key={i} x={i * 40} width="40" height="170" fill="transparent"><title>{`${hourText(i)}: ${p == null ? "No Data" : p + "% Full"}`}</title></rect>)}
+          </svg>
           <div className="ow-x">{["12 AM", "6 AM", "12 PM", "6 PM"].map((t) => <span key={t}>{t}</span>)}</div>
         </div>
       )}
@@ -95,37 +104,101 @@ function HourChart({ data, one }) {
   );
 }
 
-export function Overview({ user, lots, stats, onAddLot, error }) {
-  const [sel, setSel] = useState("all");
+// One ring per lot: the ring is how full, the number is open spots. Click one to put it on the screens above.
+function Gauges({ lots, stats, picked, onPick }) {
+  return (
+    <section className="ow-panel ow-gauges" aria-label="Open spots in every lot">
+      {lots.map((l) => {
+        const s = stats.byLot[String(l.id)] || {};
+        const text = s.open == null ? dash : num(s.open);
+        return (
+          <button key={l.id} type="button" aria-pressed={picked === l.id} onClick={() => onPick(l)} aria-label={`${l.name}: ${s.open == null ? "camera offline" : text + " open"}`}>
+            <svg viewBox="0 0 120 120" aria-hidden="true">
+              <circle cx="60" cy="60" r="50" fill="none" stroke="#1B2F5C" strokeWidth="9" />
+              {s.full > 0 && <circle cx="60" cy="60" r="50" fill="none" stroke={tone(s.full)} strokeWidth="9" pathLength="100" strokeDasharray={`${s.full} 100`} transform="rotate(-90 60 60)" />}
+              <text x="60" y="69" textAnchor="middle" fill="currentColor" fontSize={text.length > 4 ? 22 : 28} fontWeight="700">{text}</text>
+            </svg>
+            <span>{l.name}</span>
+          </button>
+        );
+      })}
+    </section>
+  );
+}
+
+// The live camera and the lot from above, for the lot that is picked.
+function LiveScreens({ lot }) {
+  const [cams, setCams] = useState(null);
+  const [key, setKey] = useState("");
+  useEffect(() => {
+    let alive = true;
+    setCams(null);
+    const pull = () => fetchLiveCams(lot.id).then((c) => { if (alive) setCams(c); });
+    pull();
+    const t = setInterval(pull, 15000);
+    return () => { alive = false; clearInterval(t); };
+  }, [lot.id]);
+  if (!cams) return <div className="ow-duo"><div className="ow-panel wide"><div className="ow-view ow-empty">Loading the camera…</div></div></div>;
+  if (!cams.length) return <div className="ow-duo"><div className="ow-panel wide"><h2>Live Camera</h2><div className="ow-empty"><b>No Camera On {lot.name} Yet</b>The open spots here are the number you type in on the Lots page.</div></div></div>;
+  const cam = cams.find((c) => c.key === key) || cams[0];
+  const status = camStatus([cam]);
+  const when = status === "offline" ? `Offline Since ${lastSeenText(cam.time)}` : status === "dark" ? "Too Dark To See" : `Live, ${agoText(cam.time)}`;
+  const open = cam.preds.filter((p) => p.empty).length;
+  return (
+    <div className="ow-duo">
+      <section className="ow-panel">
+        <div className="ow-bar" style={{ color: "var(--accent)" }}>
+          <span>{status === "live" ? "Live Camera" : "Last Photo"}</span>
+          {cams.length > 1 && <div className="ow-seg" role="group" aria-label="Which camera">{cams.map((c) => <button key={c.key} type="button" aria-pressed={c.key === cam.key} onClick={() => setKey(c.key)}>{c.name}</button>)}</div>}
+        </div>
+        <div className="ow-view">
+          <CameraPicture cam={cam} />
+          <span className="ow-tag"><i className="ow-dot" style={{ background: status === "live" ? "#2BF08A" : "#FF4D5E" }} />{when}</span>
+          <span className="ow-keys"><span><i style={{ background: "#2BF08A" }} />Open</span><span><i style={{ background: "#FF4D5E" }} />Taken</span></span>
+        </div>
+      </section>
+      <section className="ow-panel">
+        <div className="ow-bar" style={{ color: "var(--accent)" }}><span>Lot From Above</span>{status === "live" ? <span className="ow-count">{open} of {cam.preds.length} Open</span> : <span className="ow-note">From The Last Photo</span>}</div>
+        {cam.preds.length ? <div className="ow-view"><LotDiagram cam={cam} /></div> : <div className="ow-empty">No spots found yet.</div>}
+      </section>
+    </div>
+  );
+}
+
+export function Overview({ user, lots, stats, onAddLot, error, focus, setFocus }) {
   if (!lots) return <><Head title="Overview" error={error} />{!error && <Loading />}</>;
   if (!lots.length) return <><Head title="Overview" error={error} /><NoLots user={user} onAddLot={onAddLot} /></>;
-  // One lot needs no "All Lots" view: open straight on it.
-  const id = lots.length === 1 ? String(lots[0].id) : stats.byLot[sel] ? sel : "all";
-  const one = id !== "all";
-  const cur = one ? stats.byLot[id] : stats.all;
+  // Start on the lot you picked, or else the first one with a working camera.
+  const lot = lots.find((l) => l.id === focus) || lots.find((l) => stats.byLot[String(l.id)]?.live) || lots[0];
+  const cur = stats.byLot[String(lot.id)];
+  const pick = (l) => setFocus(l.id);
   return (
     <>
-      <Head title="Overview" error={error}>
-        {lots.length > 1 && <LotPicker lots={lots} value={id} onChange={setSel} />}
+      <Head title={lot.name} error={error}>
+        {lots.length > 1 && <LotPicker all={false} lots={lots} value={String(lot.id)} onChange={(id) => pick(lots.find((l) => String(l.id) === id))} />}
         <button type="button" className="ow-btn main" onClick={onAddLot}>Add A New Lot</button>
       </Head>
+      <LiveScreens lot={lot} />
       <Stats items={[
         ["Open Now", cur.open == null ? dash : `${num(cur.open)} of ${num(cur.spots)}`],
         ["How Full", cur.full == null ? dash : cur.full + "%"],
         ["Cars In Today", num(cur.carsIn)],
         ["Average Stay", stayText(cur.stay)],
-        one ? ["Fullest Today", cur.fullest ? `${cur.fullest.pct}% at ${hourText(cur.fullest.hour)}` : dash] : ["Busiest Hour", hourText(cur.busiest)],
+        ["Fullest Today", cur.fullest ? `${cur.fullest.pct}% at ${hourText(cur.fullest.hour)}` : dash],
       ]} />
-      <HourChart data={cur} one={one} />
-      <section className="ow-panel">
-        <h2>{lots.length === 1 ? "Your Lot" : "All Lots"}</h2>
-        <LotTable lots={lots} stats={stats} picked={one && lots.length > 1 ? Number(id) : null} onPick={(l) => setSel(String(l.id))} />
-      </section>
+      {lots.length > 1 && <Gauges lots={lots} stats={stats} picked={lot.id} onPick={pick} />}
+      <div className={lots.length > 1 ? "ow-duo" : ""}>
+        <FullToday stat={cur} />
+        {lots.length > 1 && <section className="ow-panel">
+          <div className="ow-bar" style={{ color: "var(--accent)" }}><span>All Lots</span>{stats.all.open != null && <span className="ow-count">{num(stats.all.open)} of {num(stats.all.spots)} Open</span>}</div>
+          <LotTable hide={["cars", "stay", "status", "updated"]} lots={lots} stats={stats} picked={lot.id} onPick={pick} />
+        </section>}
+      </div>
     </>
   );
 }
 
-function LotDetail({ lot, stat, setOpen, removeLot, openFull, onClose }) {
+function LotDetail({ lot, stat, setOpen, removeLot, watch, setUp, onClose }) {
   const [draft, setDraft] = useState(String(lot.open_spots ?? 0));
   const [busy, setBusy] = useState(false);
   useEffect(() => { setDraft(String(lot.open_spots ?? 0)); }, [lot.id, lot.open_spots]);
@@ -151,8 +224,8 @@ function LotDetail({ lot, stat, setOpen, removeLot, openFull, onClose }) {
           </form>
         )}
         <div className="ow-stack" style={{ gap: 8 }}>
-          <button type="button" className="ow-btn" onClick={() => openFull(lot, "map")}>View Lot Map</button>
-          {!lot.team && <button type="button" className="ow-btn" onClick={() => openFull(lot, "setup")}>Set Up Lot Map</button>}
+          <button type="button" className="ow-btn" onClick={() => watch(lot)}>Watch Live</button>
+          {!lot.team && <button type="button" className="ow-btn" onClick={() => setUp(lot)}>Set Up Lot Map</button>}
           {!lot.team && <button type="button" className="ow-btn bad" onClick={async () => { if (await removeLot(lot)) onClose(); }}>Remove Lot</button>}
         </div>
       </div>
@@ -160,7 +233,7 @@ function LotDetail({ lot, stat, setOpen, removeLot, openFull, onClose }) {
   );
 }
 
-export function Lots({ user, lots, stats, onAddLot, error, setOpen, removeLot, openFull }) {
+export function Lots({ user, lots, stats, onAddLot, error, setOpen, removeLot, watch, setUp }) {
   const [find, setFind] = useState("");
   const [picked, setPicked] = useState(null);
   if (!lots) return <><Head title="Lots" error={error} />{!error && <Loading />}</>;
@@ -174,13 +247,13 @@ export function Lots({ user, lots, stats, onAddLot, error, setOpen, removeLot, o
         <span>{shown.length} {shown.length === 1 ? "Lot" : "Lots"}</span>
         <input className="ow-in" type="search" placeholder="Search lots" aria-label="Search lots" value={find} onChange={(e) => setFind(e.target.value)} />
       </div>
-      {shown.length ? <LotTable lots={shown} stats={stats} picked={picked} brief={!!lot} onPick={(l) => setPicked(l.id)} /> : <div className="ow-empty">No lots match "{find}".</div>}
+      {shown.length ? <LotTable lots={shown} stats={stats} picked={picked} hide={lot ? ["cars", "stay", "updated"] : []} onPick={(l) => setPicked(l.id)} /> : <div className="ow-empty">No lots match "{find}".</div>}
     </section>
   );
   return (
     <>
       <Head title="Lots" error={error}><button type="button" className="ow-btn main" onClick={onAddLot}>Add A New Lot</button></Head>
-      {lot ? <div className="ow-split">{table}<LotDetail lot={lot} stat={stats.byLot[String(lot.id)]} setOpen={setOpen} removeLot={removeLot} openFull={openFull} onClose={() => setPicked(null)} /></div> : table}
+      {lot ? <div className="ow-split">{table}<LotDetail lot={lot} stat={stats.byLot[String(lot.id)]} setOpen={setOpen} removeLot={removeLot} watch={watch} setUp={setUp} onClose={() => setPicked(null)} /></div> : table}
     </>
   );
 }

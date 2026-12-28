@@ -4,24 +4,25 @@ import React, { useState } from "react";
 import { supabase, badEmailLink } from "./supabaseClient";
 import TermsOfService from "./TermsOfService";
 import PrivacyPolicy from "./PrivacyPolicy";
+import "./ownerDesk.css"; // brings in the font
 
 const css = `
-.li{--bg:#fff;--ink:#0B2350;--soft:#4B5A78;--link:#0B6B32;--line:#B7C3D8;--bad:#B3261E;min-height:100vh;min-height:100dvh;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Roboto,sans-serif;font-size:16px;line-height:1.45;letter-spacing:0;position:relative}
+.li{--bg:#070F24;--ink:#E8F1FF;--soft:#A9BCDD;--link:#5CE1FF;--line:#2C5296;--bad:#FF8A95;min-height:100vh;min-height:100dvh;background:var(--bg);color:var(--ink);font-family:"Chakra Petch",-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-weight:500;font-size:16px;line-height:1.45;letter-spacing:0;position:relative}
 .li *{box-sizing:border-box}
 .li-form{width:100%;max-width:380px;margin:0 auto;text-align:center}
 .li-brand{font:italic 700 24px Georgia,serif;color:inherit}
 .li h1{font-size:32px;line-height:1.15;font-weight:800;letter-spacing:0;margin:16px 0 8px;color:inherit}
 .li-sub{color:var(--soft);margin:0 0 24px}
-.li-switch{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:12px;border:1.5px solid var(--line);margin-bottom:20px}
-.li-switch button{min-height:44px;border:0;border-radius:8px;font-family:inherit;font-weight:800;font-size:15px;line-height:1;color:var(--ink);cursor:pointer;box-shadow:none!important}
-.li-switch button[aria-pressed=true]{background:#0d2c64;color:#fff}
+.li-switch{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:4px;border:1.5px solid var(--line);margin-bottom:20px}
+.li-switch button{min-height:44px;border:0;border-radius:2px;font-family:inherit;font-weight:800;font-size:15px;line-height:1;color:var(--ink);cursor:pointer;box-shadow:none!important}
+.li-switch button[aria-pressed=true]{background:#5CE1FF;color:#06152F}
 .li form{display:grid;gap:16px}
 .li label{display:block;font-weight:700;font-size:15px}
-.li-in{display:block;width:100%;height:50px;margin-top:6px;padding:0 14px;border:1.5px solid var(--line);border-radius:10px;background:#fff;color:#0B2350;font-family:inherit;font-weight:400;font-size:16px;line-height:1;color-scheme:light}
+.li-in{display:block;width:100%;height:50px;margin-top:6px;padding:0 14px;border:1.5px solid var(--line);border-radius:3px;background:#0A1630;color:#E8F1FF;font-family:inherit;font-weight:400;font-size:16px;line-height:1;color-scheme:dark}
 .li-pw{position:relative;display:block}
 .li-pw .li-in{padding-right:70px}
-.li-pw button{position:absolute;right:3px;top:3px;height:44px;padding:0 12px;border:0;font-family:inherit;font-weight:700;font-size:14px;line-height:1;color:#0d2c64;cursor:pointer}
-.li-go{min-height:52px;border:0;border-radius:10px;background:#22C55E;color:#06213F;font-family:inherit;font-weight:800;font-size:17px;line-height:1;cursor:pointer}
+.li-pw button{position:absolute;right:3px;top:3px;height:44px;padding:0 12px;border:0;font-family:inherit;font-weight:700;font-size:14px;line-height:1;color:#5CE1FF;cursor:pointer}
+.li-go{min-height:52px;border:0;border-radius:3px;background:#2BF08A;color:#03130A;font-family:inherit;font-weight:800;font-size:17px;line-height:1;cursor:pointer}
 .li-go:disabled{opacity:.65;cursor:default}
 .li-text{border:0;padding:0 6px;min-height:44px;color:var(--link);font-family:inherit;font-weight:700;font-size:15px;line-height:1.3;text-decoration:underline;cursor:pointer}
 .li-text,.li-pw button{box-shadow:none!important}
@@ -30,13 +31,13 @@ const css = `
 .li-legal{margin:12px 0 0;font-size:13px;color:var(--soft)}
 .li-legal button{font-size:13px;min-height:32px;padding:0 2px}
 .li :focus-visible{outline:3px solid #F5B800;outline-offset:2px}
-.li-back{position:absolute;top:16px;left:16px;z-index:2;min-height:44px;padding:0 14px;border:0;border-radius:8px;background:#3B4F73;color:#fff;font-family:inherit;font-weight:700;font-size:15px;line-height:1;cursor:pointer}
+.li-back{position:absolute;top:16px;left:16px;z-index:2;min-height:44px;padding:0 14px;border:0;border-radius:2px;background:#0F2550;color:#fff;font-family:inherit;font-weight:700;font-size:15px;line-height:1;cursor:pointer}
 .li-split{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(400px,1fr);min-height:100vh;min-height:100dvh}
 .li-pane{display:flex;align-items:center;justify-content:center;padding:76px 32px 40px}
-.li-side{background:#0d2c64;color:#fff;text-align:center}
+.li-side{background:#0A1630;border-right:1px solid #1E3B73;color:#fff;text-align:center}
 .li-side>div{width:100%;max-width:640px}
 .li-side h2{font-size:28px;line-height:1.2;font-weight:800;letter-spacing:0;margin:0 0 24px;color:#fff}
-.li-side img{display:block;width:100%;border-radius:8px;box-shadow:0 18px 44px rgba(0,0,0,.35)}
+.li-side img{display:block;width:100%;border:1px solid #1E3B73}
 .li-side p{margin:12px 0 0;font-size:13px;color:#E6ECF8}
 @media (max-width:820px){
   .li-split{grid-template-columns:minmax(0,1fr)}
