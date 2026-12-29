@@ -140,11 +140,12 @@ function query(name) {
 export const supabase = {
   from: query,
   rpc: (_, { p_lots, p_since }) => query("hours").source(hours).in("lot_id", p_lots).gte("hr", p_since),
-  storage: { from: () => ({ getPublicUrl: (path) => {
+  auth: { getSession: async () => ({ data: { session: { user: { id: "demo" } } } }) },
+  storage: { from: () => ({ createSignedUrls: async (paths) => ({ data: paths.map((path) => {
     const c = CAMS.find((x) => String(x.id) === path);
     if (c.rows && c.drawn !== (c.moved || 0)) { c.picture = scene(c.boxes, c.taken, c.id); c.drawn = c.moved || 0; }
-    return { data: { publicUrl: (c.rows ? c.picture : photo) + "#" } }; // "#" so the "?t=" added later is ignored
-  } }) },
+    return { path, error: null, signedUrl: c.rows ? c.picture : photo };
+  }) }) }) },
   functions: { invoke: async (_, { body }) => (body.action === "status"
     ? { data: { price: 149, testMode: false, plan: { status: "active", next_bill: iso(start + 17 * day), card_last4: "4242" } } }
     : { data: { error: "Not part of the demo. On the real site this opens your card and invoices." } }) },

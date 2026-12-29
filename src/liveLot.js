@@ -3,7 +3,6 @@
 // Camera 1 of lot 5 is saved as "5", camera 2 as "5:2", camera 3 as "5:3", and so on.
 import { supabase } from "./supabaseClient";
 
-const photoUrl = (path) => supabase.storage.from("lot-cams").getPublicUrl(path).data.publicUrl;
 const FRESH_MS = 5 * 60 * 1000; // no scan for 5 minutes = camera is offline
 
 // A camera that hasn't sent anything for 5 minutes is "offline": we still show its last picture.
@@ -17,12 +16,38 @@ function toCam(data) {
     key: data.lot_id,
     name: data.cam_name || "Camera " + (data.cam_order || 1),
     order: data.cam_order || 1,
-    uri: photoUrl(data.image_path) + "?t=" + t,
+    photo: data.image_path || "", uri: null, // see addPhotos
     width: data.width || 1, height: data.height || 1,
     preds: (data.boxes || []).map(([x1, y1, x2, y2, empty]) => ({ x: (x1 + x2) / 2, y: (y1 + y2) / 2, w: x2 - x1, h: y2 - y1, empty: !!empty })),
     time: new Date(t),
     carsIn: data.cars_in || 0, carsOut: data.cars_out || 0, avgStay: data.avg_stay_min,
   };
+}
+
+// Camera photos are private: only the lot's owner, their team and Park Aura get a link, and it stops working after an hour.
+// Everyone else (drivers, visitors) gets no photo, only the counts and the diagram.
+const links = new Map(); // account + photo + scan time -> { uri, until }, so the same photo isn't asked for twice
+async function addPhotos(cams) {
+  try {
+    const { data: me } = await supabase.auth.getSession();
+    if (!me || !me.session) { links.clear(); return cams; }
+    const keyOf = (c) => me.session.user.id + " " + c.photo + " " + c.time.getTime(); // links are never shared between accounts
+    const need = [];
+    for (const c of cams) {
+      const had = links.get(keyOf(c));
+      if (had && had.until > Date.now()) c.uri = had.uri; else if (c.photo) need.push(c);
+    }
+    if (need.length === 0) return cams;
+    const { data } = await supabase.storage.from("lot-cams").createSignedUrls(need.map((c) => c.photo), 3600);
+    if (links.size > 200) links.clear();
+    (data || []).forEach((d) => {
+      const c = need.find((x) => x.photo === d.path);
+      if (!c || d.error || !d.signedUrl) return;
+      c.uri = d.signedUrl;
+      links.set(keyOf(c), { uri: c.uri, until: Date.now() + 50 * 60 * 1000 });
+    });
+  } catch (e) {}
+  return cams;
 }
 
 // Every live camera of a lot, in camera order. Empty list = no camera is sending.
@@ -31,7 +56,7 @@ export async function fetchLiveCams(lotId) {
     const id = String(lotId);
     const { data, error } = await supabase.from("lot_live").select("*").or(`lot_id.eq.${id},lot_id.like.${id}:*`);
     if (error || !data) return [];
-    return data.map(toCam).filter(Boolean).sort((a, b) => a.order - b.order);
+    return addPhotos(data.map(toCam).filter(Boolean).sort((a, b) => a.order - b.order));
   } catch (e) {
     return [];
   }
