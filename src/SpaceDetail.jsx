@@ -165,13 +165,25 @@ function CheckoutForm({ total, onSuccess }) {
   );
 }
 
+// The date as picked on this device. toISOString() can give the day before or after.
+function localYmd(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+// Counts the picked dates themselves, first and last day included, the same way the database does.
+// (Clock times would add a day when the clocks change in the fall.)
+function countDays(start, end) {
+  const day = (d) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000;
+  return Math.max(1, day(end) - day(start) + 1);
+}
+
 function LongTermRequest({ space, onSubmitted }) {
   const [startDate, setStartDate] = useState(null);
   const [endDate, setEndDate] = useState(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  const days = startDate && endDate ? Math.max(1, Math.ceil((endDate - startDate) / (1000 * 60 * 60 * 24)) + 1) : 0;
+  const days = startDate && endDate ? countDays(startDate, endDate) : 0;
   const total = days * (space.daily_price || 0);
 
   async function handleRequest() {
@@ -189,8 +201,8 @@ function LongTermRequest({ space, onSubmitted }) {
       space_id: space.id,
       space_name: space.name,
       price: total,
-      start_date: startDate.toISOString().split("T")[0],
-      end_date: endDate.toISOString().split("T")[0],
+      start_date: localYmd(startDate),
+      end_date: localYmd(endDate),
       booking_type: "long_term",
       status: "pending",
       owner_id: space.owner_id,
@@ -226,7 +238,7 @@ function LongTermRequest({ space, onSubmitted }) {
           <DatePicker
             withPortal
             selected={startDate}
-            onChange={setStartDate}
+            onChange={(d) => { setStartDate(d); if (d && endDate && d > endDate) setEndDate(d); }}
             selectsStart
             startDate={startDate}
             endDate={endDate}
