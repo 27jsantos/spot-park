@@ -46,12 +46,11 @@ const css = `
 .lp-btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 20px;border-radius:10px;font-weight:800;font-size:15px;border:none;cursor:pointer;text-decoration:none;box-shadow:none!important}
 .lp-hero{position:relative;min-height:640px;overflow:hidden;background:${NAVY}}
 .lp-hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.lp-shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(9,30,72,.94) 0%,rgba(9,30,72,.72) 50%,rgba(9,30,72,.25) 100%)}
+.lp-shade{position:absolute;inset:0;background:radial-gradient(60% 90% at 50% 50%,rgba(9,30,72,.86) 0%,rgba(9,30,72,.7) 55%,rgba(9,30,72,.35) 100%)}
 .lp-h1{font-size:clamp(36px,5.2vw,58px);font-weight:800;line-height:1.06;margin:16px 0}
 .lp-h2{font-size:clamp(26px,3vw,34px);font-weight:800;line-height:1.15;margin:8px 0 22px}
 .lp-p{color:${MUTED};font-size:18px;line-height:1.55}
 .lp-grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
-.lp-split{display:flex;gap:48px;align-items:center}
 .lp-card{background:${CARD};border:1.5px solid ${LINE};border-radius:14px;padding:22px}
 .lp-two{max-width:1376px;margin:0 auto;padding:0 28px;display:grid;grid-template-columns:1.32fr 1fr;gap:24px}
 .lp-side{min-width:0;display:flex;flex-direction:column;align-items:center;text-align:center;border-radius:24px;padding:34px 26px 30px;scroll-margin-top:16px}
@@ -84,7 +83,6 @@ const css = `
   .lp-nav>.lp-btn{padding:0 12px;font-size:14px}
   .lp-nav-price{display:inline-flex;white-space:nowrap;align-items:center;min-height:46px;color:#fff;font-size:15px;font-weight:700;text-decoration:none}
   .lp-grid3{grid-template-columns:1fr}
-  .lp-split{flex-direction:column;gap:28px;align-items:stretch}
   .lp-two{padding:0 14px;gap:18px}
   .lp-side{padding:28px 16px 26px;border-radius:20px}
   .lp-drive .lp-show{gap:12px}
@@ -100,7 +98,7 @@ const css = `
 @media (max-width: 560px){
   .lp-host .lp-show{flex-direction:column}
   .lp-screen{flex:none;width:100%;margin:0;border-width:6px}
-  .lp-host .lp-phone{width:62%;margin-top:-26px}
+  .lp-host .lp-phone{width:62%;margin-top:18px}
   .lp-phone{border-width:5px;border-radius:24px}
 }
 @media (max-width: 359px){
@@ -174,11 +172,11 @@ export default function Landing({ onLogIn }) {
         <div className="lp-shade" />
         <div className="lp-wrap" style={{ position: "relative" }}>
           {nav}
-          <div style={{ maxWidth: 620, padding: "90px 0 80px" }}>
+          <div style={{ maxWidth: 680, margin: "0 auto", padding: "90px 0 80px", textAlign: "center" }}>
             <span style={{ background: "rgba(34,197,94,.18)", color: "#6EE7A0", borderRadius: 20, padding: "6px 12px", fontWeight: 800, fontSize: 13 }}>● LIVE CAMERA</span>
             <h1 className="lp-h1">Your lot, counted<br />every few seconds.</h1>
             <p className="lp-p">Green spots are open. Red spots are taken. Your team sees it in the dashboard. Drivers see the open spots in the app.</p>
-            <div style={{ display: "flex", gap: 12, marginTop: 26, flexWrap: "wrap" }}>
+            <div style={{ display: "flex", gap: 12, marginTop: 26, flexWrap: "wrap", justifyContent: "center" }}>
               <a className="lp-btn" href="#demo" style={{ background: G, color: "#06213F" }}>Request A Demo</a>
               <a className="lp-btn" href="#how" style={{ border: "1.5px solid #fff", color: "#fff" }}>See How It Works</a>
               <button type="button" className="lp-btn" onClick={() => onLogIn("owner")} style={{ background: "transparent", color: "#fff", textDecoration: "underline" }}>Log In</button>
@@ -188,7 +186,7 @@ export default function Landing({ onLogIn }) {
       </section>
 
       {/* For Businesses */}
-      <section id="business" className="lp-sec" style={{ background: DEEP }}>
+      <section id="business" className="lp-sec" style={{ background: DEEP, textAlign: "center" }}>
         <div className="lp-wrap">
           <div style={{ color: "#6EE7A0", fontWeight: 800, fontSize: 13, letterSpacing: 1 }}>FOR BUSINESSES</div>
           <h2 className="lp-h2">Everything your lots are doing, live.</h2>
@@ -253,13 +251,13 @@ export default function Landing({ onLogIn }) {
 
       {/* Request a demo */}
       <section id="demo" className="lp-sec">
-        <div className="lp-wrap lp-split" style={{ alignItems: "flex-start" }}>
-          <div style={{ flex: 1 }}>
+        <div className="lp-wrap" style={{ textAlign: "center" }}>
+          <div>
             <h2 className="lp-h2">Request A Demo</h2>
             <p className="lp-p">Tell us about your lots and we'll show you Park Aura on your own cameras.</p>
             <p className="lp-p" style={{ fontSize: 15 }}>Or email us: <a href={"mailto:" + EMAIL} style={{ color: "#6EE7A0" }}>{EMAIL}</a></p>
           </div>
-          <form onSubmit={sendDemo} style={{ flex: 1, display: "grid", gap: 10, width: "100%" }}>
+          <form onSubmit={sendDemo} style={{ display: "grid", gap: 10, width: "100%", maxWidth: 560, margin: "26px auto 0" }}>
             <input className="lp-input" required placeholder="Your Name" aria-label="Your Name" value={f.name} onChange={set("name")} />
             <input className="lp-input" placeholder="Company" aria-label="Company" value={f.company} onChange={set("company")} />
             <input className="lp-input" required type="email" placeholder="Work Email" aria-label="Work Email" value={f.email} onChange={set("email")} />

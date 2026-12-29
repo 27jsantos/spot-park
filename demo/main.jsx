@@ -25,6 +25,12 @@ const SKIP = {
   "Log Out": "This is a demo, so there is nothing to log out of.",
 };
 
+// The blue "Demo" line has its own row at the top, so it never covers anything.
+const BAR = `.demo-bar{position:sticky;top:0;z-index:1100;height:30px;display:flex;align-items:center;justify-content:center;background:#5CE1FF;color:#06152F;font:600 14px/1 "Chakra Petch",sans-serif}
+.ow{min-height:calc(100dvh - 30px)}
+@media (min-width:821px) and (min-height:561px){.ow-wall{height:calc(100dvh - 30px)}}
+@media (min-width:821px){.ow-side{top:30px;height:calc(100dvh - 30px)}}`;
+
 function Demo() {
   const [note, setNote] = useState("");
   useEffect(() => {
@@ -49,8 +55,8 @@ function Demo() {
   const box = { position: "fixed", zIndex: 50, background: "#5CE1FF", color: "#06152F", font: '600 14px/1.4 "Chakra Petch",sans-serif', borderRadius: 3, pointerEvents: "none" };
   return (
     <>
+      {!owner && <><style>{BAR}</style><div className="demo-bar">Demo: Example Lots And Numbers</div></>}
       <OwnerDesk inExample user={demoUser} name={owner || "Demo Owner"} adding={null} onAddLot={() => {}} onStopAdding={() => {}} onDriverSide={() => {}} onLogOut={() => {}} />
-      {!owner && <div style={{ ...box, right: 10, bottom: 10, padding: "4px 10px", opacity: 0.92 }}>Demo: Example Lots And Numbers</div>}
       <div role="status" style={note ? { ...box, left: "50%", bottom: 56, transform: "translateX(-50%)", width: "max-content", maxWidth: "calc(100vw - 32px)", padding: "12px 18px", fontSize: 16, textAlign: "center" } : undefined}>{note}</div>
     </>
   );
