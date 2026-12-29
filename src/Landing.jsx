@@ -56,14 +56,14 @@ const css = `
 .lp-side{min-width:0;display:flex;flex-direction:column;align-items:center;text-align:center;border-radius:24px;padding:34px 26px 30px;scroll-margin-top:16px}
 .lp-side h3{font-size:clamp(28px,3vw,36px);font-weight:800;line-height:1.1;margin:0}
 .lp-side>p{margin:10px 0 26px;font-size:17px;line-height:1.45;color:${MUTED}}
-.lp-host{background:radial-gradient(90% 60% at 50% 34%,#123B78 0%,#081A3E 62%,#061430 100%);border:1.5px solid #2B6C9E}
+.lp-host{background:radial-gradient(90% 60% at 50% 34%,#123B78 0%,#081A3E 62%,#061430 100%);border:2px solid #DCE9FF}
 .lp-host h3{color:#5CE1FF}
-.lp-drive{background:radial-gradient(90% 60% at 50% 38%,#4C82F2 0%,#2656BC 55%,#1B4396 100%);border:1.5px solid #7FA6F5}
+.lp-drive{background:radial-gradient(90% 60% at 50% 34%,#123B78 0%,#081A3E 62%,#061430 100%);border:2px solid #DCE9FF}
 .lp-drive h3{color:#FFD60A}
 .lp-show{width:100%;flex:1;display:flex;align-items:center;justify-content:center}
 .lp-show img{display:block;width:100%;height:auto}
-.lp-screen{flex:1;min-width:0;margin-right:-12px;border:9px solid #02091A;border-radius:14px;overflow:hidden;box-shadow:0 0 0 1px #2F5E94,0 24px 50px rgba(0,0,0,.5)}
-.lp-phone{position:relative;flex:none;border:7px solid #02091A;border-radius:32px;overflow:hidden;background:${NAVY};box-shadow:0 0 0 1px #5577B5,0 22px 44px rgba(0,0,0,.45)}
+.lp-screen{flex:1;min-width:0;margin-right:-12px;border:9px solid #02091A;border-radius:14px;overflow:hidden;box-shadow:0 0 0 1.5px #8FB4F5,0 0 40px rgba(76,130,242,.4),0 24px 50px rgba(0,0,0,.5)}
+.lp-phone{position:relative;flex:none;border:7px solid #02091A;border-radius:32px;overflow:hidden;background:${NAVY};box-shadow:0 0 0 1.5px #8FB4F5,0 0 40px rgba(76,130,242,.4),0 24px 50px rgba(0,0,0,.5)}
 .lp-host .lp-phone{width:32%}
 .lp-drive .lp-show{gap:18px}
 .lp-drive .lp-phone{width:calc(50% - 9px);max-width:270px}
