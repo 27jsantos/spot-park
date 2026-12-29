@@ -11,10 +11,10 @@ const PLACES = Object.fromEntries([[28.5438, -81.3754], [28.5422, -81.3766], [28
 
 const CAMS = [ // id, name, photo, how busy, minutes since the last scan
   { id: 1, name: "North Lot", busy: 0.76, ...PHOTOS.north },
-  { id: 2, name: "Main Entrance", busy: 1.02, ...PHOTOS.main },
+  { id: 2, name: "Main Entrance", busy: 1.06, ...PHOTOS.main },
   { id: 3, name: "Pool Deck", busy: 1.05, ...PHOTOS.pool },
   { id: 4, name: "Conference Center", busy: 0.8, ...PHOTOS.conference },
-  { id: 5, name: "Staff Lot", busy: 0.75, late: 48, ...PHOTOS.staff },
+  { id: 5, name: "Staff Lot", busy: 0.79, late: 48, ...PHOTOS.staff },
 ];
 const minute = 60000, hour = 60 * minute, day = 24 * hour;
 const iso = (t) => new Date(t).toISOString();
@@ -79,6 +79,7 @@ function liveRows() {
       updated_at: iso(c.late ? start - c.late * minute : start + turn * 20000 - 4000),
       boxes: c.spots.map((b) => b.slice(0, 5)),
       plan: c.spots.map((b) => b.slice(5)),
+      moving: c.moving,
     };
   });
 }

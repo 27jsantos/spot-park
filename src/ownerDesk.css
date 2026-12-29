@@ -223,12 +223,12 @@
 .ow-scan{position:absolute;inset:0 auto 0 0;width:22%;border-right:2px solid #5CE1FF;background:linear-gradient(90deg,transparent,rgba(92,225,255,.3));pointer-events:none;opacity:0}
 .ow-dot{box-shadow:0 0 8px currentColor}
 @media (prefers-reduced-motion:no-preference){
-  /* One sweep across the picture each time a new scan comes in. */
-  .ow-scan{animation:ow-scan 2.2s ease-in-out}
+  /* A calm sweep across every live picture, again and again. */
+  .ow-scan{animation:ow-scan 6s linear infinite}
   .ow-ring{animation:ow-ring .9s ease-out}
   .ow-spot{animation:ow-spot .5s ease-out}
 }
-@keyframes ow-scan{0%{transform:translateX(-100%);opacity:1}85%{opacity:1}100%{transform:translateX(455%);opacity:0}}
+@keyframes ow-scan{0%{transform:translateX(-100%);opacity:1}58%{opacity:1}66%,100%{transform:translateX(455%);opacity:0}}
 @keyframes ow-ring{from{stroke-dasharray:0 100}}
 @keyframes ow-spot{from{opacity:0}}
 

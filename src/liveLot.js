@@ -19,6 +19,7 @@ function toCam(data) {
     photo: data.image_path || "", uri: null, // see addPhotos
     width: data.width || 1, height: data.height || 1,
     preds: (data.boxes || []).map(([x1, y1, x2, y2, empty], i) => ({ x: (x1 + x2) / 2, y: (y1 + y2) / 2, w: x2 - x1, h: y2 - y1, empty: !!empty, plan: data.plan?.[i] })),
+    moving: data.moving || [], // cars driving by, [left, top, right, bottom]. Never counted as open or taken
     time: new Date(t),
     carsIn: data.cars_in || 0, carsOut: data.cars_out || 0, avgStay: data.avg_stay_min,
   };
