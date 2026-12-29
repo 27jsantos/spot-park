@@ -18,7 +18,7 @@ function toCam(data) {
     order: data.cam_order || 1,
     photo: data.image_path || "", uri: null, // see addPhotos
     width: data.width || 1, height: data.height || 1,
-    preds: (data.boxes || []).map(([x1, y1, x2, y2, empty]) => ({ x: (x1 + x2) / 2, y: (y1 + y2) / 2, w: x2 - x1, h: y2 - y1, empty: !!empty })),
+    preds: (data.boxes || []).map(([x1, y1, x2, y2, empty], i) => ({ x: (x1 + x2) / 2, y: (y1 + y2) / 2, w: x2 - x1, h: y2 - y1, empty: !!empty, plan: data.plan?.[i] })),
     time: new Date(t),
     carsIn: data.cars_in || 0, carsOut: data.cars_out || 0, avgStay: data.avg_stay_min,
   };
@@ -144,7 +144,8 @@ export function agoText(date) {
 // Spots in one row stand on the same line, so rows are matched by the bottom of each box: boxes on open spots are much shorter than boxes on cars.
 // It follows each row from one spot to the next, because rows often slope or curve in the photo.
 export function diagramRows(cam) {
-  const items = cam.preds.map((p, i) => ({ i, cx: p.x, cy: p.y + p.h / 2, h: p.h, w: p.w, empty: p.empty }));
+  // The example lots bring their own plan ([place, row] for each spot). The Lot Box never sends one.
+  const items = cam.preds.map((p, i) => (p.plan?.length ? { i, cx: p.plan[0] * 100, cy: p.plan[1] * 100, h: 100, w: 100, empty: p.empty } : { i, cx: p.x, cy: p.y + p.h / 2, h: p.h, w: p.w, empty: p.empty }));
   const links = [];
   for (const a of items) for (const b of items) {
     const dx = b.cx - a.cx, dy = Math.abs(b.cy - a.cy), h = Math.max(a.h, b.h), w = (a.w + b.w) / 2;

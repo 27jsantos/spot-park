@@ -31,6 +31,11 @@ const BAR = `.demo-bar{position:sticky;top:0;z-index:1100;height:30px;display:fl
 @media (min-width:821px) and (min-height:561px){.ow-wall{height:calc(100dvh - 30px)}}
 @media (min-width:821px){.ow-side{top:30px;height:calc(100dvh - 30px)}}`;
 
+// The photos of four example lots need this credit wherever they are shown.
+const CREDIT = `.demo-credit{margin:0;padding:14px 16px;background:#070F24;color:#A9BCDD;font:500 13px/1.6 "Chakra Petch",sans-serif;text-align:center}
+.demo-credit a{color:#5CE1FF;text-decoration:underline}
+@media (min-width:821px){.demo-credit{padding-left:236px}}`;
+
 function Demo() {
   const [note, setNote] = useState("");
   useEffect(() => {
@@ -57,6 +62,8 @@ function Demo() {
     <>
       {!owner && <><style>{BAR}</style><div className="demo-bar">Demo: Example Lots And Numbers</div></>}
       <OwnerDesk inExample user={demoUser} name={owner || "Demo Owner"} adding={null} onAddLot={() => {}} onStopAdding={() => {}} onDriverSide={() => {}} onLogOut={() => {}} />
+      <style>{CREDIT}</style>
+      <p className="demo-credit">Example lot photos: <a href="https://web.inf.ufpr.br/vri/databases/parking-lot-database/" target="_blank" rel="noopener noreferrer">PKLot dataset</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>, edited</p>
       <div role="status" style={note ? { ...box, left: "50%", bottom: 56, transform: "translateX(-50%)", width: "max-content", maxWidth: "calc(100vw - 32px)", padding: "12px 18px", fontSize: 16, textAlign: "center" } : undefined}>{note}</div>
     </>
   );
