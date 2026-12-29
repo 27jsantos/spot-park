@@ -157,7 +157,7 @@ export function Gauges({ lots: every, stats, picked, onPick, most = 8 }) {
           <button key={l.id} type="button" aria-pressed={picked === l.id} onClick={() => onPick(l)} aria-label={`${l.name}: ${s.open == null ? "camera offline" : text + " open"}`}>
             <svg viewBox="0 0 120 120" aria-hidden="true">
               <circle cx="60" cy="60" r="56" fill="none" stroke="#2C4A86" strokeWidth="3" pathLength="120" strokeDasharray=".5 2.5" />
-              <circle cx="60" cy="60" r="47" fill="none" stroke="#1B2F5C" strokeWidth="8" />
+              <circle cx="60" cy="60" r="47" fill="none" stroke="#2A437D" strokeWidth="8" />
               {s.full > 0 && <circle className="ow-ring" cx="60" cy="60" r="47" fill="none" stroke={tone(s.full)} strokeWidth="8" pathLength="100" strokeDasharray={`${s.full} 100`} transform="rotate(-90 60 60)" style={{ "--glow": tone(s.full) }} />}
               <text x="60" y="69" textAnchor="middle" fill="currentColor" fontSize={text.length > 4 ? 22 : 28} fontWeight="700">{text}</text>
             </svg>

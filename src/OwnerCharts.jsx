@@ -67,7 +67,7 @@ export function DayBars({ days }) {
 // Average percent full for each weekday and hour. Brighter = fuller.
 // Soft traffic light colors: blue is quiet, green has room, orange is filling up, red is almost full.
 const LEVELS = [
-  { name: "Quiet", range: "0–40%", upTo: 40, bg: "#15304F", ink: "#F2F7FF" },
+  { name: "Quiet", range: "0–40%", upTo: 40, bg: "#27496F", ink: "#F2F7FF" },
   { name: "Plenty Of Room", range: "41–70%", upTo: 70, bg: "#1F8577", ink: "#F2F7FF" },
   { name: "Filling Up", range: "71–90%", upTo: 90, bg: "#E0A03C", ink: "#04101F" },
   { name: "Almost Full", range: "91–100%", upTo: 100, bg: "#D8464D", ink: "#FFFFFF" },

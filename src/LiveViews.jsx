@@ -75,7 +75,7 @@ export function LotDiagram({ cam }) {
         <linearGradient id="ow-body"><stop stopColor="#5878B4" /><stop offset=".5" stopColor="#8FACE2" /><stop offset="1" stopColor="#5878B4" /></linearGradient>
         <linearGradient id="ow-free" x2="0" y2="1"><stop stopColor="#5BFFAB" /><stop offset="1" stopColor="#17C96C" /></linearGradient>
       </defs>
-      <rect width={width} height={y} rx="6" fill="#0D1D40" stroke="#1E3B73" />
+      <rect width={width} height={y} rx="6" fill="#0A1838" stroke="#1E3B73" />
       {rows[0].opensUp && lane(LANE / 2)}
       {rows.map((r) => (
         <g key={r.letter + r.top}>
