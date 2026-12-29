@@ -16,10 +16,16 @@ const BIZ = [
   ["Reports Your Team Uses", "Fullest times, average stay, cars in and passing traffic, by day, week and month."],
   ["Fill More Spaces", "Drivers see your open spots in the Park Aura app and go straight to them."],
 ];
+// The two sides of Park Aura. Hosts see their camera; drivers only ever get the counts and the drawing.
+const HOST = [
+  ["Live Cameras", "Your own lot, with open spots in green."],
+  ["All Your Numbers", "How full, cars in and average stay."],
+  ["Easy Reports", "Save them as a PDF or for Excel."],
+];
 const DRV = [
-  ["Every Lot On One Map", "Each lot shows how many spots are open right now, updated every few seconds."],
-  ["The Lot, Drawn Live", "Drivers see every spot on a drawing of your lot, open ones in green, before they even pull in."],
-  ["Take Me To A Spot", "One tap picks the closest open spot and gives directions to the lot."],
+  ["One Live Map", "See how many spots are open now."],
+  ["Spot By Spot", "Open spots are green on the drawing."],
+  ["Take Me To A Spot", "One tap picks the closest open spot."],
 ];
 const STEPS = [
   ["Camera", "Any standard security camera that can see the lot."],
@@ -47,13 +53,31 @@ const css = `
 .lp-grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
 .lp-split{display:flex;gap:48px;align-items:center}
 .lp-card{background:${CARD};border:1.5px solid ${LINE};border-radius:14px;padding:22px}
-.lp-shots{flex:1.9;min-width:0;text-align:center}
-.lp-phones{display:flex;align-items:flex-start;justify-content:center}
-.lp-phones img{display:block;min-width:0;height:auto}
-.lp-phones img:first-child{width:66.44%}
-.lp-phones img:last-child{width:33.56%}
+.lp-two{max-width:1376px;margin:0 auto;padding:0 28px;display:grid;grid-template-columns:1.32fr 1fr;gap:24px}
+.lp-side{min-width:0;display:flex;flex-direction:column;align-items:center;text-align:center;border-radius:24px;padding:34px 26px 30px;scroll-margin-top:16px}
+.lp-side h3{font-size:clamp(28px,3vw,36px);font-weight:800;line-height:1.1;margin:0}
+.lp-side>p{margin:10px 0 26px;font-size:17px;line-height:1.45;color:${MUTED}}
+.lp-host{background:radial-gradient(90% 60% at 50% 34%,#123B78 0%,#081A3E 62%,#061430 100%);border:1.5px solid #2B6C9E}
+.lp-host h3{color:#5CE1FF}
+.lp-drive{background:radial-gradient(90% 60% at 50% 38%,#4C82F2 0%,#2656BC 55%,#1B4396 100%);border:1.5px solid #7FA6F5}
+.lp-drive h3{color:#FFD60A}
+.lp-show{width:100%;flex:1;display:flex;align-items:center;justify-content:center}
+.lp-show img{display:block;width:100%;height:auto}
+.lp-screen{flex:1;min-width:0;margin-right:-12px;border:9px solid #02091A;border-radius:14px;overflow:hidden;box-shadow:0 0 0 1px #2F5E94,0 24px 50px rgba(0,0,0,.5)}
+.lp-phone{position:relative;flex:none;border:7px solid #02091A;border-radius:32px;overflow:hidden;background:${NAVY};box-shadow:0 0 0 1px #5577B5,0 22px 44px rgba(0,0,0,.45)}
+.lp-host .lp-phone{width:32%}
+.lp-drive .lp-show{gap:18px}
+.lp-drive .lp-phone{width:calc(50% - 9px);max-width:270px}
+.lp-eg{font-size:13px;color:#D5E1F7;margin:16px 0 0}
+.lp-points{width:100%;display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:22px}
+.lp-points b{display:block;font-size:clamp(14px,1.15vw,16px);margin-bottom:4px}
+.lp-points span{display:block;color:${MUTED};font-size:14px;line-height:1.45;text-wrap:balance}
+.lp-cta{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:24px}
 .lp-sec{padding:64px 0}
 .lp-input{width:100%;background:#fff;color:#000;border:none;border-radius:10px;padding:14px;font-size:16px}
+@media (max-width: 1080px){
+  .lp-two{grid-template-columns:1fr;max-width:760px}
+}
 @media (max-width: 820px){
   .lp-links{display:none}
   .lp-nav{gap:10px;margin:0 -8px}
@@ -61,13 +85,23 @@ const css = `
   .lp-nav-price{display:inline-flex;white-space:nowrap;align-items:center;min-height:46px;color:#fff;font-size:15px;font-weight:700;text-decoration:none}
   .lp-grid3{grid-template-columns:1fr}
   .lp-split{flex-direction:column;gap:28px;align-items:stretch}
-  .lp-phones{flex-direction:column;align-items:center;gap:14px}
-  .lp-phones img:first-child{width:100%;max-width:600px}
-  .lp-phones img:last-child{width:50.5%;max-width:303px}
+  .lp-two{padding:0 14px;gap:18px}
+  .lp-side{padding:28px 16px 26px;border-radius:20px}
+  .lp-drive .lp-show{gap:12px}
+  .lp-drive .lp-phone{width:calc(50% - 6px)}
+  .lp-points{grid-template-columns:1fr;gap:14px}
+  .lp-points b{font-size:17px}
+  .lp-points span{font-size:15px}
   .lp-hero{min-height:600px}
   .lp-shade{background:linear-gradient(180deg,rgba(9,30,72,.75) 0%,rgba(9,30,72,.92) 70%)}
   .lp-badge{display:none}
   .lp-foot{justify-content:center!important;text-align:center}
+}
+@media (max-width: 560px){
+  .lp-host .lp-show{flex-direction:column}
+  .lp-screen{flex:none;width:100%;margin:0;border-width:6px}
+  .lp-host .lp-phone{width:62%;margin-top:-26px}
+  .lp-phone{border-width:5px;border-radius:24px}
 }
 @media (max-width: 359px){
   .lp-nav>b{font-size:18px!important}
@@ -75,6 +109,10 @@ const css = `
   .lp-nav-price{font-size:13px}
   .lp-nav>.lp-btn{padding:0 9px;font-size:13px}
 }`;
+
+function Points({ list }) {
+  return <div className="lp-points">{list.map(([t, d]) => <div key={t}><b>{t}</b><span>{d}</span></div>)}</div>;
+}
 
 export default function Landing({ onLogIn }) {
   const [f, setF] = useState({ name: "", company: "", email: "", lots: "" });
@@ -165,16 +203,34 @@ export default function Landing({ onLogIn }) {
         </div>
       </section>
 
-      {/* Owner Dashboard */}
+      {/* The two sides: hosts and drivers */}
       <section className="lp-sec">
-        <div className="lp-wrap lp-split">
-          <div style={{ flex: 1 }}>
-            <h2 className="lp-h2">An Owner Dashboard your whole team can use.</h2>
-            <p className="lp-p">Occupancy by hour, fullest times, average stay and weekly reports for every location, on phone or computer.</p>
+        <h2 className="lp-h2" style={{ textAlign: "center", margin: "0 0 30px", padding: "0 20px" }}>One lot. Two easy views.</h2>
+        <div className="lp-two">
+          <div id="hosts" className="lp-side lp-host">
+            <h3>Host Dashboard</h3>
+            <p>Every lot and camera on one screen.</p>
+            <div className="lp-show">
+              <div className="lp-screen"><img src="/landing/host-dashboard.webp" width="1500" height="1270" loading="lazy" alt="Host dashboard on a computer: live camera, the lot from above, today's numbers and a gauge for each lot" /></div>
+              <div className="lp-phone"><img src="/landing/host-4-views.webp" width="720" height="1482" loading="lazy" alt="A host's phone with 4 views of one lot: three cameras and the drawing" /></div>
+            </div>
+            <div className="lp-eg">Example lots and numbers</div>
+            <Points list={HOST} />
+            <div className="lp-cta"><a className="lp-btn" href="#demo" style={{ background: G, color: "#06213F" }}>Request A Demo</a></div>
           </div>
-          <div style={{ flex: 1.2, width: "100%", maxWidth: 620, textAlign: "center" }}>
-            <img src="/landing/dashboard.webp" alt="Park Aura owner website with the live camera, the lot from above and a gauge for each lot" style={{ display: "block", width: "100%", borderRadius: 6, boxShadow: "0 20px 50px rgba(0,0,0,.4)" }} />
-            <p style={{ margin: "12px 0 0", fontSize: 14, color: "#C7D5F0" }}>Example lots and numbers</p>
+          <div id="drivers" className="lp-side lp-drive">
+            <h3>Drivers</h3>
+            <p>Find an open spot before you pull in.</p>
+            <div className="lp-show">
+              <div className="lp-phone"><img src="/landing/driver-map.webp" width="710" height="1463" loading="lazy" alt="Map of live lots with the number of open spots at each one" /></div>
+              <div className="lp-phone"><img src="/landing/driver-spots.webp" width="720" height="1483" loading="lazy" alt="Drawing of a lot with open spots in green and the driver's spot in yellow" /></div>
+            </div>
+            <div className="lp-eg">Example screens</div>
+            <Points list={DRV} />
+            <div className="lp-cta">
+              <span className="lp-btn" style={{ background: "#000", color: "#fff" }}>App Store · Coming Soon</span>
+              <button type="button" className="lp-btn" onClick={() => onLogIn("driver")} style={{ background: "#fff", color: "#0B2350" }}>Use It On The Web</button>
+            </div>
           </div>
         </div>
       </section>
@@ -195,35 +251,8 @@ export default function Landing({ onLogIn }) {
         </div>
       </section>
 
-      {/* For Drivers: the live lots */}
-      <section id="drivers" className="lp-sec">
-        <div className="lp-wrap lp-split">
-          <div className="lp-shots">
-            <div className="lp-phones">
-              <img src="/landing/phones-map-and-lot.png" alt="Two phones: the Live Parking Spots map, and Live Lot View with four parts of one lot drawn spot by spot" />
-              <img src="/landing/phone-booking.png" alt="Phone booking screen with vehicle fit, open hours, directions and price" />
-            </div>
-            <div style={{ color: MUTED, fontSize: 12, marginTop: 6 }}>Example screens</div>
-          </div>
-          <div style={{ flex: 1 }}>
-            <div style={{ color: "#F5B800", fontWeight: 800, fontSize: 13, letterSpacing: 1 }}>FOR DRIVERS</div>
-            <h2 className="lp-h2">Drivers see your open spots, live.</h2>
-            {DRV.map(([t, d]) => (
-              <div key={t} style={{ padding: "12px 0", borderTop: "1px solid " + LINE }}>
-                <b style={{ fontSize: 17 }}>{t}</b>
-                <div style={{ color: MUTED, fontSize: 15, marginTop: 2 }}>{d}</div>
-              </div>
-            ))}
-            <div style={{ display: "flex", gap: 12, marginTop: 18, flexWrap: "wrap" }}>
-              <span className="lp-btn" style={{ background: "#000", color: "#fff" }}>App Store · Coming Soon</span>
-              <button type="button" className="lp-btn" onClick={() => onLogIn("driver")} style={{ background: "#3B6FE0", color: "#fff" }}>Use It On The Web</button>
-            </div>
-          </div>
-        </div>
-      </section>
-
       {/* Request a demo */}
-      <section id="demo" className="lp-sec" style={{ background: DEEP }}>
+      <section id="demo" className="lp-sec">
         <div className="lp-wrap lp-split" style={{ alignItems: "flex-start" }}>
           <div style={{ flex: 1 }}>
             <h2 className="lp-h2">Request A Demo</h2>
