@@ -111,12 +111,13 @@ function CameraView({ cam, pick, onPick, small, dim }) {
 
 // Small "Diagram" box on the All tab: the real drawing of every camera, side by side.
 function MiniDiagram({ cams }) {
+  const cols = Math.ceil(Math.sqrt(cams.length));
   return (
-    <div style={{ background: "#4B5563", borderRadius: 8, padding: 6, boxSizing: "border-box", width: "100%", aspectRatio: "3 / 2", overflow: "hidden", display: "grid", gap: 6, gridTemplateColumns: `repeat(${Math.ceil(Math.sqrt(cams.length))}, minmax(0, 1fr))` }}>
-      {cams.map((c) => {
-        const d = lotDrawing(c);
+    <div style={{ background: "#4B5563", borderRadius: 8, padding: 6, boxSizing: "border-box", width: "100%", aspectRatio: "3 / 2", overflow: "hidden", display: "grid", gap: 6, gridAutoRows: "minmax(0, 1fr)", gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
+      {cams.map((c, n) => {
+        const d = lotDrawing(c), rest = n === cams.length - 1 ? cols - (n % cols) : 1; // the last camera fills its row
         return (
-          <svg key={c.key} viewBox={`0 0 ${d.width || 1} ${d.height || 1}`} style={{ width: "100%", height: "100%", minHeight: 0, display: "block" }} aria-hidden="true">
+          <svg key={c.key} viewBox={`0 0 ${d.width || 1} ${d.height || 1}`} style={{ gridColumn: `span ${rest}`, width: "100%", height: "100%", minHeight: 0, display: "block" }} aria-hidden="true">
             {d.spots.map((s) => <rect key={s.i} x={s.x + 3} y={s.y + 3} width={s.w - 6} height={s.h - 6} rx="6" fill={s.empty ? "#22C55E" : "#DC2626"} />)}
           </svg>
         );
