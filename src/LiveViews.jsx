@@ -1,7 +1,7 @@
 // The two live pictures on the owner website: the camera photo with the AI's boxes,
 // and the lot drawn from straight above. Both come from the same scan, so the spots always match.
 import React from "react";
-import { lotPlan, spotNames, ROW_LETTERS } from "./liveLot";
+import { lotDrawing, spotNames, DRAW } from "./liveLot";
 
 // Zoom in on the parking spots instead of the sky. The picture area is twice as wide as it is tall.
 function zoom(cam) {
@@ -66,43 +66,26 @@ function Car() {
   );
 }
 
-// The same rows, spots, gaps and driving lanes as the photo, drawn straight. Back of the lot on top (row A).
+// The same rows, spots, gaps and driving lanes as the photo, drawn straight and facing the same way as the photo.
 export function LotDiagram({ cam }) {
-  const plan = lotPlan(cam), names = spotNames(cam);
-  const W = 46, H = 78, LANE = 40, SIDE = 34, TOUCH = 4;
-  const width = plan.width * W + SIDE * 2;
-  // When the first two rows touch, cars reach the back row from a lane above it.
-  let y = plan.rows[0].lane ? 12 : LANE;
-  const rows = plan.rows.map((r, k) => {
-    const top = y;
-    y += H + (r.lane ? LANE : TOUCH);
-    return { ...r, top, opensUp: !r.lane, letter: ROW_LETTERS[k] || "Z" };
-  });
-  const lane = (at) => <path key={"lane" + at} d={`M14 ${at}H${width - 14}`} stroke="#35569A" strokeWidth="1.5" strokeDasharray="12 10" />;
+  const { width, height, turned, spots, letters, lanes } = lotDrawing(cam, 1.4);
+  const { W, H } = DRAW;
   return (
-    <svg className="ow-diagram" viewBox={`0 0 ${width} ${y}`} role="img" aria-label={`Lot from above, ${cam.preds.filter((p) => p.empty).length} of ${cam.preds.length} spots open`}>
+    <svg className="ow-diagram" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`Lot from above, ${cam.preds.filter((p) => p.empty).length} of ${cam.preds.length} spots open`}>
       <defs>
         <linearGradient id="ow-body"><stop stopColor="#5878B4" /><stop offset=".5" stopColor="#8FACE2" /><stop offset="1" stopColor="#5878B4" /></linearGradient>
         <linearGradient id="ow-free" x2="0" y2="1"><stop stopColor="#5BFFAB" /><stop offset="1" stopColor="#17C96C" /></linearGradient>
       </defs>
-      <rect width={width} height={y} rx="6" fill="#0A1838" stroke="#1E3B73" />
-      {rows[0].opensUp && lane(LANE / 2)}
-      {rows.map((r) => (
-        <g key={r.letter + r.top}>
-          {r.lane && lane(r.top + H + LANE / 2)}
-          <text x="17" y={r.top + H / 2 + 6} textAnchor="middle" fontSize="17" fontWeight="700" fill="#5CE1FF">{r.letter}</text>
-          {r.spots.map((s) => (
-            <g key={s.i} transform={`translate(${SIDE + s.at * W} ${r.top})`}>
-              {!s.empty && <rect x="2" y="2" width={W - 4} height={H - 4} rx="3" fill="#FF4D5E" fillOpacity=".2" />}
-              <path d={r.opensUp ? `M0 0V${H}H${W}V0` : `M0 ${H}V0H${W}V${H}`} fill="none" stroke="#7FA2E6" strokeWidth="1.5" />
-              {s.empty ? (
-                <g className="ow-spot">
-                  <rect className="ow-open" x="5" y="5" width={W - 10} height={H - 9} rx="3" fill="url(#ow-free)" />
-                  <text x={W / 2} y={H / 2 + 6} textAnchor="middle" fontSize="15" fontWeight="700" fill="#03130A">{names[s.i]}</text>
-                </g>
-              ) : <g className="ow-spot"><Car /></g>}
-            </g>
-          ))}
+      {lanes.map((l) => <path key={l.x1 + "-" + l.y1} d={`M${l.x1} ${l.y1}L${l.x2} ${l.y2}`} stroke="#35569A" strokeWidth="1.5" strokeDasharray="12 10" />)}
+      {letters.map((l) => <text key={l.letter + l.x + l.y} x={l.x} y={l.y + 6} textAnchor="middle" fontSize="17" fontWeight="700" fill="#5CE1FF">{l.letter}</text>)}
+      {spots.map((s) => (
+        <g key={s.i}>
+          <g transform={turned ? `matrix(0 1 1 0 ${s.x} ${s.y})` : `translate(${s.x} ${s.y})`}>
+            {!s.empty && <rect x="2" y="2" width={W - 4} height={H - 4} rx="3" fill="#FF4D5E" fillOpacity=".2" />}
+            <path d={s.open === "start" ? `M0 0V${H}H${W}V0` : `M0 ${H}V0H${W}V${H}`} fill="none" stroke="#7FA2E6" strokeWidth="1.5" />
+            {s.empty ? <g className="ow-spot"><rect className="ow-open" x="5" y="5" width={W - 10} height={H - 9} rx="3" fill="url(#ow-free)" /></g> : <g className="ow-spot"><Car /></g>}
+          </g>
+          {s.empty && <text x={s.x + s.w / 2} y={s.y + s.h / 2 + 5.5} textAnchor="middle" fontSize="15" fontWeight="700" fill="#03130A">{s.name}</text>}
         </g>
       ))}
     </svg>

@@ -99,7 +99,7 @@ export default function AddSpace({ onBack, onSaved, initialKind }) {
       update_mode: "manual",
     }).select("id").single();
     if (error) { setSaving(false); setError(error.message); return; }
-    if (lotSpots.spots && !(await saveLotSpots(made.id, lotSpots.typed, lotSpots.spots))) alert("Your lot is up, but the spots the AI found couldn't be saved. The total is right.");
+    if (lotSpots.spots && !(await saveLotSpots(made.id, lotSpots.typed, lotSpots.spots, lotSpots.photo?.ratio))) alert("Your lot is up, but the spots the AI found couldn't be saved. The total is right.");
     setSaving(false);
     onSaved();
   }

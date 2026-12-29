@@ -9,9 +9,12 @@ const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 
 export function defaultLayout(lot) {
   const total = (lot && lot.total_spots) || 96;
-  const perRow = clamp(Math.round(Math.sqrt(total * 1.5)), 4, 20);
+  const perRow = clamp(Math.max(Math.round(Math.sqrt(total * 1.5)), Math.ceil(total / 24)), 4, total > 480 ? 30 : 20);
   const rows = clamp(Math.ceil(total / perRow), 1, 24);
-  return { rows, perRow, lanes: Math.max(1, Math.ceil(rows / 2)), removed: [], cameras: Math.max(1, Math.min(8, Math.ceil(rows / 4))) };
+  // The drawing has exactly as many spots as the owner typed: the last row is shorter when they don't fill it.
+  const removed = [];
+  for (let k = total; k < rows * perRow; k++) removed.push(spotId(rows - 1, k - (rows - 1) * perRow));
+  return { rows, perRow, lanes: Math.max(1, Math.ceil(rows / 2)), removed, cameras: Math.max(1, Math.min(8, Math.ceil(rows / 4))) };
 }
 
 export function fixLayout(l) {

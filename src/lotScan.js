@@ -48,8 +48,9 @@ export function newSpot(spots, x, y) {
 export const dotAt = (s) => ({ x: Math.min(97.5, Math.max(2.5, ((s.box[0] + s.box[2]) / 2) * 100)), y: Math.min(97, Math.max(3, (s.box[1] + 0.6 * (s.box[3] - s.box[1])) * 100)) });
 
 // Saves the checked spots with the lot. Returns true when it worked.
-export async function saveLotSpots(lotId, typed, spots) {
-  const list = kept(spots).map((s, i) => ({ name: String(i + 1), box: s.box }));
+// ratio = how wide the photo is compared with its height, so the drawing can be lined up with it.
+export async function saveLotSpots(lotId, typed, spots, ratio) {
+  const list = kept(spots).map((s, i) => ({ name: String(i + 1), box: s.box, ...(ratio ? { ratio: Math.round(ratio * 1000) / 1000 } : {}) }));
   const { error } = await supabase.from("lot_spots").insert({ lot_id: lotId, typed_total: typed || null, spots: list });
   return !error;
 }

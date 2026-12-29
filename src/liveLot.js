@@ -18,7 +18,7 @@ function toCam(data) {
     order: data.cam_order || 1,
     photo: data.image_path || "", uri: null, // see addPhotos
     width: data.width || 1, height: data.height || 1,
-    preds: (data.boxes || []).map(([x1, y1, x2, y2, empty], i) => ({ x: (x1 + x2) / 2, y: (y1 + y2) / 2, w: x2 - x1, h: y2 - y1, empty: !!empty, plan: data.plan?.[i] })),
+    preds: (data.boxes || []).map(([x1, y1, x2, y2, empty], i) => ({ x: (x1 + x2) / 2, y: (y1 + y2) / 2, w: x2 - x1, h: y2 - y1, empty: !!empty, plan: data.plan?.length === data.boxes.length ? data.plan[i] : null })),
     moving: data.moving || [], // cars driving by, [left, top, right, bottom]. Never counted as open or taken
     time: new Date(t),
     carsIn: data.cars_in || 0, carsOut: data.cars_out || 0, avgStay: data.avg_stay_min,
@@ -58,6 +58,20 @@ export async function fetchLiveCams(lotId) {
     const { data, error } = await supabase.from("lot_live").select("*").or(`lot_id.eq.${id},lot_id.like.${id}:*`);
     if (error || !data) return [];
     return addPhotos(data.map(toCam).filter(Boolean).sort((a, b) => a.order - b.order));
+  } catch (e) {
+    return [];
+  }
+}
+
+// A new lot with no camera yet: the spots its owner approved on the photo, so the drawing matches that photo from day one.
+// Only the owner can read them. Nobody knows yet which ones are open.
+export async function fetchApprovedSpots(lotId) {
+  try {
+    const { data } = await supabase.from("lot_spots").select("cam_order, spots").eq("lot_id", lotId).order("cam_order");
+    return (data || []).filter((d) => d.spots && d.spots.length).map((d) => {
+      const height = 1000, width = height * (d.spots[0].ratio || 16 / 9);
+      return { key: "new" + d.cam_order, name: "Camera " + d.cam_order, width, height, moving: [], preds: d.spots.map(({ box: [x1, y1, x2, y2] }) => ({ x: ((x1 + x2) / 2) * width, y: ((y1 + y2) / 2) * height, w: (x2 - x1) * width, h: (y2 - y1) * height, empty: false, plan: null })) };
+    });
   } catch (e) {
     return [];
   }
@@ -140,13 +154,108 @@ export function agoText(date) {
 }
 
 // ---------- Diagram built from the camera ----------
+// With marked spots, the Lot Box sends a plan: [place in its row, row] for each spot, worked out once from the painted lines.
+// Then the drawing never changes when cars come and go. Without a plan, the rows are worked out from the boxes in the photo.
+// When the rows clearly run up the photo or on a slant, they are followed that way instead of left to right.
+const plans = new WeakMap(); // worked out once for each scan
+function planOf(cam) {
+  if (!plans.has(cam)) plans.set(cam, !cam.preds.length ? null : cam.preds.every((p) => p.plan?.length === 2) ? cam.preds.map((p) => p.plan) : steepPlan(cam));
+  return plans.get(cam);
+}
+
+// Rows that run up the photo or on a slant: [place in its row, row] for each spot, or null when the rows run left to right.
+// Row 0 is the one furthest left and place 0 is at the top, just like in the photo.
+function steepPlan(cam) {
+  const spots = cam.preds.map((p, i) => ({ i, x: p.x, y: p.y, w: p.w, s: Math.sqrt(p.w * p.h) }));
+  if (spots.length < 6) return null;
+  const apart = (a, b) => Math.hypot(b.x - a.x, b.y - a.y);
+  for (const a of spots) a.z = median([...spots].sort((b, c) => apart(a, b) - apart(a, c)).slice(0, 5).map((b) => b.s)); // how big a spot is around here
+  let best = null;
+  for (let turn = 25; turn <= 155; turn += 5) {
+    const links = [];
+    for (const a of spots) for (const b of spots) {
+      if (b.y <= a.y) continue;
+      const far = (2 * apart(a, b)) / (a.z + b.z), off = Math.abs((Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI - turn);
+      if (far < 3.5 && off < 40) links.push({ a, b, cost: far * (1 + (1.2 * off) / 40) });
+    }
+    links.sort((x, y) => x.cost - y.cost);
+    const next = new Map(), before = new Map();
+    let cost = 0;
+    for (const l of links) if (!next.has(l.a) && !before.has(l.b)) { next.set(l.a, l.b); before.set(l.b, l.a); cost += l.cost; }
+    const rows = spots.filter((a) => !before.has(a)).map((a) => { const row = []; for (let x = a; x; x = next.get(x)) row.push(x); return row; });
+    const score = rows.length + cost / Math.max(1, next.size);
+    if (!best || score < best.score) best = { score, rows, turn };
+  }
+  // Only when it explains the lot much better than rows from left to right.
+  if (best.rows.length > 0.7 * flatRows(cam).length) return null;
+  // Pieces of one row on both sides of a tree or an island belong together.
+  const rows = best.rows, dir = { x: Math.cos((best.turn * Math.PI) / 180), y: Math.sin((best.turn * Math.PI) / 180) };
+  const step = (row, end) => {
+    if (row.length < 2) return { x: dir.x * row[0].z, y: dir.y * row[0].z };
+    const k = end ? row.length - 1 : 0, j = end ? Math.max(0, k - 3) : Math.min(row.length - 1, 3), n = k - j;
+    return { x: (row[k].x - row[j].x) / n, y: (row[k].y - row[j].y) / n };
+  };
+  for (;;) {
+    let join = null;
+    for (const a of rows) for (const b of rows) {
+      if (a === b) continue;
+      const p = a[a.length - 1], q = b[0], u = a.length > 1 ? step(a, true) : step(b, false), long = Math.hypot(u.x, u.y);
+      const along = ((q.x - p.x) * u.x + (q.y - p.y) * u.y) / long / long, off = Math.abs((q.x - p.x) * u.y - (q.y - p.y) * u.x) / long / ((p.z + q.z) / 2);
+      if (along > 0.5 && along < 6 && off < 0.2 + 0.15 * along && (!join || off < join.off)) join = { a, b, off };
+    }
+    if (!join) break;
+    join.a.push(...join.b); rows.splice(rows.indexOf(join.b), 1);
+  }
+  const steps = rows.map((row) => row.slice(1).map((s, k) => apart(row[k], s)));
+  const parts = rows.map((row, r) => {
+    let at = 0;
+    row.forEach((s, k) => {
+      if (k) { const near = [...steps[r].slice(Math.max(0, k - 3), k - 1), ...steps[r].slice(k, k + 2)], much = near.length > 1 ? steps[r][k - 1] / median(near) : 1; at += much >= 1.6 ? Math.min(Math.round(much), 6) : 1; }
+      s.at = at;
+    });
+    return row;
+  });
+  // What a row has at one height of the photo. Past its ends, the row goes on the same way.
+  const level = (row, y, key) => {
+    if (row.length < 2) return key === "at" ? row[0].at + (y - row[0].y) / (dir.y * row[0].z) : row[0][key] + (key === "x" ? ((y - row[0].y) * dir.x) / dir.y : 0);
+    let k = row.findIndex((s) => s.y > y); k = Math.min(row.length - 1, Math.max(1, k < 0 ? row.length : k));
+    const a = row[k - 1], b = row[k], t = (y - a.y) / Math.max(1, b.y - a.y);
+    return a[key] + (key === "w" ? Math.min(1, Math.max(0, t)) : t) * (b[key] - a[key]);
+  };
+  const shared = (a, b) => { const lo = Math.max(a[0].y, b[0].y), hi = Math.min(a[a.length - 1].y, b[b.length - 1].y); return lo < hi ? [0.1, 0.3, 0.5, 0.7, 0.9].map((t) => lo + t * (hi - lo)) : [(lo + hi) / 2]; };
+  const middle = parts.reduce((t, r) => t + r.reduce((n, s) => n + s.y, 0), 0) / spots.length;
+  parts.sort((a, b) => level(a, middle, "x") - level(b, middle, "x"));
+  const plan = [];
+  let line = 0, shift = 0, joined = false;
+  parts.forEach((row, r) => {
+    if (r) {
+      const last = parts[r - 1], ys = shared(last, row);
+      shift += Math.round(median(ys.map((y) => level(last, y, "at") - level(row, y, "at"))));
+      joined = !joined && median(ys.map((y) => (level(row, y, "x") - level(last, y, "x")) / ((level(row, y, "w") + level(last, y, "w")) / 2))) < 1.35; // never more than two rows touching
+      line += joined ? 1 : 2;
+    }
+    row.forEach((s) => { plan[s.i] = [s.at + shift, line]; });
+  });
+  const first = Math.min(...plan.map((p) => p[0]));
+  return plan.map(([at, row]) => [at - first, row]);
+}
+
 // Groups the spots the AI found into rows (back of the lot first), left to right,
 // so the diagram always shows the same spots as the camera.
 // Spots in one row stand on the same line, so rows are matched by the bottom of each box: boxes on open spots are much shorter than boxes on cars.
 // It follows each row from one spot to the next, because rows often slope or curve in the photo.
+const spotItems = (cam) => cam.preds.map((p, i) => ({ i, cx: p.x, cy: p.y + p.h / 2, h: p.h, w: p.w, empty: p.empty }));
 export function diagramRows(cam) {
-  // The example lots bring their own plan ([place, row] for each spot). The Lot Box never sends one.
-  const items = cam.preds.map((p, i) => (p.plan?.length ? { i, cx: p.plan[0] * 100, cy: p.plan[1] * 100, h: 100, w: 100, empty: p.empty } : { i, cx: p.x, cy: p.y + p.h / 2, h: p.h, w: p.w, empty: p.empty }));
+  const plan = planOf(cam);
+  if (!plan) return flatRows(cam);
+  const rows = new Map();
+  spotItems(cam).forEach((it, i) => { const [at, row] = plan[i]; rows.set(row, [...(rows.get(row) || []), { ...it, at, row }]); });
+  return [...rows.keys()].sort((a, b) => a - b).map((r) => rows.get(r).sort((a, b) => a.at - b.at));
+}
+
+// Rows that run from left to right in the photo.
+function flatRows(cam) {
+  const items = spotItems(cam);
   const links = [];
   for (const a of items) for (const b of items) {
     const dx = b.cx - a.cx, dy = Math.abs(b.cy - a.cy), h = Math.max(a.h, b.h), w = (a.w + b.w) / 2;
@@ -174,6 +283,13 @@ const median = (list) => { const s = [...list].sort((a, b) => a - b), m = s.leng
 // "at" is how far a spot is from the left edge, so an empty stretch in the photo is a gap here too.
 // "lane" says if cars drive between this row and the next one, or if the two rows touch.
 export function lotPlan(cam) {
+  if (planOf(cam)) {
+    const rows = diagramRows(cam), first = Math.min(...rows.map((r) => r[0].at));
+    return {
+      rows: rows.map((r, k) => ({ spots: r.map((s) => ({ ...s, at: s.at - first })), lane: !rows[k + 1] || rows[k + 1][0].row - r[0].row > 1 })), // rows one apart touch
+      width: Math.max(...rows.map((r) => r[r.length - 1].at)) - first + 1,
+    };
+  }
   const rows = diagramRows(cam).map((spots) => {
     const steps = spots.slice(1).map((s, k) => s.cx - spots[k].cx);
     // Spots look smaller far away, so each step is compared with the steps around it.
@@ -213,22 +329,57 @@ export function lotPlan(cam) {
   return { rows, width: Math.max(...rows.map(end)) + 1 };
 }
 
-// Where each box goes in a diagram row of width `inner` (keeps left/right position, no overlaps).
-export function placeRow(items, camWidth, inner, gap = 3, maxW = 30) {
-  const n = items.length;
-  const w = Math.max(8, Math.min(maxW, (inner - (n - 1) * gap) / n));
-  let prev = -gap;
-  let xs = items.map((it) => {
-    const want = (it.cx / camWidth) * inner - w / 2;
-    const x = Math.max(want, prev + gap);
-    prev = x + w;
-    return x;
+// The finished drawing of the lot, the same for the owner page, the Wall Screen, the lot view and the app.
+// It is lined up with the photo next to it: rows that run up the photo run up here too, left stays left and top stays top.
+// It is always drawn straight. Sizes are in drawing units: a spot is 46 by 78.
+// shape: how wide the space for it is, compared with its height. Driving lanes get wider to fill it, up to their real width.
+export const DRAW = { W: 46, H: 78, LANE: 40, WIDE: 94, SIDE: 34, TOUCH: 4, EDGE: 12 };
+export function lotDrawing(cam, shape = 0) {
+  const { W, H, LANE, WIDE, SIDE, TOUCH, EDGE } = DRAW, plan = lotPlan(cam), names = spotNames(cam), n = plan.rows.length;
+  if (!n) return { width: 0, height: 0, turned: false, spots: [], letters: [], lanes: [] };
+  const face = facing(cam, plan);
+  // Each row keeps its letter, also when it is drawn from the other side.
+  let rows = plan.rows.map((r, k) => ({ spots: r.spots, touch: k < n - 1 && !r.lane, letter: ROW_LETTERS[k] || "Z" }));
+  if (face.rowsBack) rows = rows.map((r, k) => ({ ...rows[n - 1 - k], touch: k < n - 1 && rows[n - 2 - k].touch }));
+  const long = plan.width * W + SIDE * 2;
+  // Cars reach every row from a lane: between rows, and outside of two rows that touch.
+  const before = rows[0].touch, after = n === 1 || rows[n - 2].touch, pairs = rows.filter((r) => r.touch).length;
+  const count = n - 1 - pairs + (before ? 1 : 0) + (after ? 1 : 0), rest = n * H + pairs * TOUCH + (before ? 0 : EDGE) + (after ? 0 : EDGE);
+  const lane = shape ? Math.max(LANE, Math.min(WIDE, ((face.turned ? long * shape : long / shape) - rest) / count)) : LANE;
+  let deep = before ? lane : EDGE;
+  const lines = before ? [lane / 2] : [], spots = [], letters = [];
+  rows.forEach((r, k) => {
+    letters.push({ letter: r.letter, x: SIDE / 2, y: deep + H / 2 });
+    r.spots.forEach((s) => spots.push({ i: s.i, empty: s.empty, name: names[s.i], x: SIDE + (face.placesBack ? plan.width - 1 - s.at : s.at) * W, y: deep, w: W, h: H, open: r.touch ? "start" : "end" }));
+    deep += H;
+    if (r.touch) deep += TOUCH;
+    else if (k < n - 1 || after) { lines.push(deep + lane / 2); deep += lane; }
+    else deep += EDGE;
   });
-  const over = prev - inner;
-  if (over > 0) xs = xs.map((x) => x - over);
-  let lo = 0;
-  xs = xs.map((x) => { const v = Math.max(x, lo); lo = v + w + gap; return v; });
-  return items.map((it, k) => ({ ...it, x: xs[k], w }));
+  const lanes = lines.map((y) => ({ x1: 14, y1: y, x2: long - 14, y2: y }));
+  if (!face.turned) return { width: long, height: deep, turned: false, spots, letters, lanes };
+  return {
+    width: deep, height: long, turned: true,
+    spots: spots.map((s) => ({ ...s, x: s.y, y: s.x, w: H, h: W })),
+    letters: letters.map((l) => ({ ...l, x: l.y, y: l.x })),
+    lanes: lanes.map((l) => ({ x1: l.y1, y1: l.x1, x2: l.y2, y2: l.x2 })),
+  };
+}
+
+// Which way the drawing has to face to match the photo. It looks at how a spot moves in the photo
+// when you go one place along its row, and when you go one row further.
+function facing(cam, plan) {
+  const list = plan.rows.flatMap((r, k) => r.spots.map((s) => ({ x: cam.preds[s.i].x, y: cam.preds[s.i].y, at: s.at, row: k })));
+  const mean = (f) => list.reduce((t, s) => t + f(s), 0) / list.length;
+  const mid = { x: mean((s) => s.x), y: mean((s) => s.y), at: mean((s) => s.at), row: mean((s) => s.row) };
+  const both = (a, b) => mean((s) => (s[a] - mid[a]) * (s[b] - mid[b]));
+  const aa = both("at", "at"), rr = both("row", "row"), ar = both("at", "row"), det = aa * rr - ar * ar;
+  const unit = (v) => { const n = Math.hypot(v.x, v.y); return n ? { x: v.x / n, y: v.y / n } : { x: 0, y: 0 }; };
+  const slope = (p, q, pp, qq) => (det > 1e-6 ? (both(p, "@") * qq - both(q, "@") * ar) / det : pp > 0 ? both(p, "@") / pp : 0);
+  const solve = (key) => { list.forEach((s) => { s["@"] = s[key]; }); mid["@"] = mid[key]; return [slope("at", "row", aa, rr), slope("row", "at", rr, aa)]; };
+  const [ax, rx] = solve("x"), [ay, ry] = solve("y"), along = unit({ x: ax, y: ay }), across = unit({ x: rx, y: ry });
+  const turned = Math.abs(along.y) + Math.abs(across.x) > Math.abs(along.x) + Math.abs(across.y) + 0.1;
+  return { turned, placesBack: (turned ? along.y : along.x) < -1e-9, rowsBack: (turned ? across.x : across.y) < -1e-9 };
 }
 
 export const ROW_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ";

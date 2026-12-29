@@ -31,14 +31,6 @@ const BAR = `.demo-bar{position:sticky;top:0;z-index:1100;height:30px;display:fl
 @media (min-width:821px) and (min-height:561px){.ow-wall{height:calc(100dvh - 30px)}}
 @media (min-width:821px){.ow-side{top:30px;height:calc(100dvh - 30px)}}`;
 
-// The example photos show every car, so the labels sit under the picture instead of on top of it.
-const LABELS = `.ow-duo .ow-view:has(.ow-cam){display:grid;grid-template:minmax(0,1fr) auto/1fr auto;aspect-ratio:auto;align-items:center}
-.ow-duo .ow-view:has(.ow-cam) .ow-cam{position:relative;grid-area:1/1/2/3;height:auto;aspect-ratio:2/1}
-.ow-duo .ow-view .ow-scan{grid-area:1/1/2/3}
-.ow-duo .ow-view:has(.ow-cam) .ow-tag,.ow-duo .ow-view .ow-keys{position:static;background:none;padding:9px 14px}
-.ow-wall .ow-view:has(.ow-cam) .ow-cam{height:100%;aspect-ratio:auto}
-@media (max-width:600px){.ow-duo .ow-view:has(.ow-cam) .ow-tag,.ow-duo .ow-view .ow-keys{padding:9px 10px;font-size:12px;gap:10px;white-space:nowrap}}`;
-
 // The photos of the example lots need this credit wherever they are shown.
 const CREDIT = `.demo-credit{margin:0;padding:14px 16px;background:#070F24;color:#A9BCDD;font:500 13px/1.6 "Chakra Petch",sans-serif;text-align:center}
 .demo-credit a{color:#5CE1FF;text-decoration:underline}
@@ -70,7 +62,7 @@ function Demo() {
     <>
       {!owner && <><style>{BAR}</style><div className="demo-bar">Demo: Example Lots And Numbers</div></>}
       <OwnerDesk inExample user={demoUser} name={owner || "Demo Owner"} adding={null} onAddLot={() => {}} onStopAdding={() => {}} onDriverSide={() => {}} onLogOut={() => {}} />
-      <style>{LABELS + CREDIT}</style>
+      <style>{CREDIT}</style>
       <p className="demo-credit">Example lot photos: <a href="https://web.inf.ufpr.br/vri/databases/parking-lot-database/" target="_blank" rel="noopener noreferrer">PKLot dataset</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>, edited</p>
       <div role="status" style={note ? { ...box, left: "50%", bottom: 56, transform: "translateX(-50%)", width: "max-content", maxWidth: "calc(100vw - 32px)", padding: "12px 18px", fontSize: 16, textAlign: "center" } : undefined}>{note}</div>
     </>

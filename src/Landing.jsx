@@ -209,7 +209,7 @@ export default function Landing({ onLogIn }) {
             <h3>Host Dashboard</h3>
             <p>Every lot and camera on one screen.</p>
             <div className="lp-show">
-              <div className="lp-screen"><img src="/landing/host-dashboard.webp" width="1500" height="1270" loading="lazy" alt="Host dashboard on a computer: live camera, the lot from above, today's numbers and a gauge for each lot" /></div>
+              <div className="lp-screen"><img src="/landing/host-dashboard.webp" width="1500" height="1327" loading="lazy" alt="Host dashboard on a computer: live camera, the lot from above, today's numbers and a gauge for each lot" /></div>
               <div className="lp-phone"><img src="/landing/host-4-views.webp" width="720" height="1482" loading="lazy" alt="A host's phone with 4 views of one lot: three cameras and the drawing" /></div>
             </div>
             <div className="lp-eg">Example lots and numbers</div>
