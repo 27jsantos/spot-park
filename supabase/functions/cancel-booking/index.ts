@@ -10,26 +10,23 @@ function json(body: unknown, status = 200) {
   });
 }
 
-function getUser(req: Request) {
+// Ask Supabase who this login belongs to. A made-up or expired login is refused.
+async function getUser(req: Request) {
   const token = (req.headers.get("Authorization") || "").replace("Bearer ", "");
-  const part = token.split(".")[1];
-  if (!part) return null;
-  let b64 = part.replace(/-/g, "+").replace(/_/g, "/");
-  b64 = b64.padEnd(Math.ceil(b64.length / 4) * 4, "=");
-  try {
-    const payload = JSON.parse(atob(b64));
-    if (!payload.sub) return null;
-    return { id: payload.sub as string };
-  } catch {
-    return null;
-  }
+  if (!token) return null;
+  const res = await fetch(`${Deno.env.get("SUPABASE_URL")}/auth/v1/user`, {
+    headers: { apikey: Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) return null;
+  const user = await res.json();
+  return user && user.id ? { id: user.id as string, email: (user.email || "") as string } : null;
 }
 
 // Driver cancels their own booking. Full refund if the booking starts more than 24 hours from now.
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   try {
-    const user = getUser(req);
+    const user = await getUser(req);
     if (!user) throw new Error("Please log in again");
     const { reservation_id } = await req.json();
     if (!reservation_id) throw new Error("Missing booking");
