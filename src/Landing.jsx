@@ -18,7 +18,7 @@ const BIZ = [
 ];
 const DRV = [
   ["Every Lot On One Map", "Each lot shows how many spots are open right now, updated every few seconds."],
-  ["The Real Camera View", "Drivers see the lot with open spots in green before they even pull in."],
+  ["The Lot, Drawn Live", "Drivers see every spot on a drawing of your lot, open ones in green, before they even pull in."],
   ["Take Me To A Spot", "One tap picks the closest open spot and gives directions to the lot."],
 ];
 const STEPS = [
@@ -201,7 +201,7 @@ export default function Landing({ onLogIn }) {
           <div className="lp-shots">
             <div className="lp-phones">
               <img src="/landing/live-pair.png" alt="Live Parking Spots map and Live Lot View in the Park Aura app" />
-              <img src="/landing/live-four.png" alt="Live Lot View showing three cameras and the lot diagram together" />
+              <img src="/landing/live-four.png" alt="Live Lot View with a picked spot in yellow on the drawing of the lot" />
             </div>
             <div style={{ color: MUTED, fontSize: 12, marginTop: 6 }}>Example screens</div>
           </div>

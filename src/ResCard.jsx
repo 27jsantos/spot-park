@@ -21,7 +21,7 @@ export function resEnd(r) {
 }
 export function resLength(r) {
   if (!isHourly(r) && r.end_date) {
-    const n = Math.round((localDate(r.end_date) - localDate(r.start_date)) / 86400000);
+    const n = Math.round((localDate(r.end_date) - localDate(r.start_date)) / 86400000) + 1; // the last day counts too, same as the price
     return n > 0 ? `${n} Day${n === 1 ? "" : "s"}` : "";
   }
   if (r.hours) return `${r.hours} Hour${Number(r.hours) === 1 ? "" : "s"}`;

@@ -115,7 +115,11 @@
 .ow .ow-gauges button:hover{background:var(--hover)}
 .ow .ow-gauges button[aria-pressed=true]{border-color:var(--accent)}
 .ow-gauges svg{display:block;width:96px;margin:0 auto 4px}
-.ow-gauges span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ow-gauges span{display:block;line-height:1.2;overflow-wrap:break-word}
+.ow .ow-gauges button{display:flex;flex-direction:column;align-items:center;justify-content:flex-start}
+.ow-gauges button>svg{flex:none}
+.ow-gauges span{max-width:100%}
+.ow-wall .ow-gauges span{min-height:2.4em}
 
 /* Screens shared with the driver side (Add A New Lot, Lot Setup), opened inside the side menu. */
 .ow-embed{padding:20px 0}
@@ -244,8 +248,8 @@
 .ow-wall .ow-view:has(.ow-cam){flex:1;aspect-ratio:auto}
 .ow-wall .ow-view{min-height:0}
 .ow-wallrow{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px;margin-top:1.2vh;height:23vh}
-.ow-wall .ow-gauges{align-items:center;padding:0 .5vw;overflow:hidden}
-.ow-wall .ow-gauges button{flex:1 1 0;min-width:0;width:auto;margin:0}
+.ow-wall .ow-gauges{align-items:stretch;align-content:center;padding:0 .5vw;overflow:hidden}
+.ow-wall .ow-gauges button{align-self:center;flex:1 1 0;min-width:0;width:auto;margin:0}
 .ow-wall .ow-gauges svg{width:min(80%,14vh)}
 .ow-wall .ow-alerts{max-height:none;overflow:hidden}
 .ow-wall .ow-alerts button{padding:.7vh 1vw;font-size:.92em}

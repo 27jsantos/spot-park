@@ -134,15 +134,17 @@ export default function LiveParking({ onBack, onListLot, isAdmin }) {
   useEffect(() => {
     let alive = true;
     let t = null;
-    function start(pos) {
-      if (!alive) return;
-      if (pos) { setUserPos(pos); setTarget({ center: pos, zoom: 14 }); }
-      load(pos);
-      t = setInterval(() => load(pos), 15000); // refresh the live counts every 15 seconds
-    }
+    let here = null;
+    load(null); // show the lots right away, don't wait for the location question
+    t = setInterval(() => load(here), 15000); // refresh the live counts every 15 seconds
     if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition((p) => start([p.coords.latitude, p.coords.longitude]), () => start(null), { timeout: 8000 });
-    } else start(null);
+      navigator.geolocation.getCurrentPosition((p) => {
+        if (!alive) return;
+        here = [p.coords.latitude, p.coords.longitude];
+        setUserPos(here); setTarget({ center: here, zoom: 14 });
+        load(here);
+      }, () => {}, { timeout: 8000 });
+    }
     return () => { alive = false; if (t) clearInterval(t); };
   }, []);
 

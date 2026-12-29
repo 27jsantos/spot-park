@@ -316,7 +316,7 @@ export default function MessageThread({ spaceId, driverId, driverEmail, recipien
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder="Type a message..."
-          style={{ flex: 1, padding: "12px 16px", minHeight: 48, boxSizing: "border-box", border: "1px solid #C9D6EE", borderRadius: 22, fontSize: 16, color: "#000000" }}
+          style={{ flex: 1, padding: "12px 16px", minHeight: 48, boxSizing: "border-box", border: "1px solid #C9D6EE", borderRadius: 22, fontSize: 16, color: "#000000", background: "#FFFFFF" }}
         />
         <button
           type="submit"

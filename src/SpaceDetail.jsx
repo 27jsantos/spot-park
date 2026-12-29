@@ -99,6 +99,30 @@ function PhotoGallery({ space }) {
   );
 }
 
+// Open hours as minutes after midnight, from text like "5 PM – 11 PM" or "1pm-6pm".
+// Returns null when the space is open all day or the text can't be read.
+function openWindow(text) {
+  const v = String(text || "");
+  if (/24/.test(v)) return null;
+  const m = v.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*(?:[–\-]|to)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)/i);
+  if (!m) return null;
+  const mins = (h, mm, ap) => ((Number(h) % 12) + (ap.toLowerCase() === "pm" ? 12 : 0)) * 60 + Number(mm || 0);
+  let openAp = m[3] || m[6];
+  if (!m[3] && /pm/i.test(openAp) && (Number(m[1]) % 12) > (Number(m[4]) % 12)) openAp = "am"; // "11-3pm"
+  const open = mins(m[1], m[2], openAp);
+  let close = mins(m[4], m[5], m[6]);
+  if (close === open) return null;
+  if (close < open) close += 1440; // overnight, like 10 PM – 6 AM
+  return { open, close };
+}
+
+function fitsHours(win, start, hours) {
+  if (!win) return true;
+  let s = start.getHours() * 60 + start.getMinutes();
+  if (s < win.open) s += 1440;
+  return s >= win.open && s + hours * 60 <= win.close;
+}
+
 function CheckoutForm({ total, onSuccess }) {
   const stripe = useStripe();
   const elements = useElements();
@@ -298,6 +322,10 @@ export default function SpaceDetail({ space, vehicle, onBack, ratingInfo, prefil
     }
     if (startTime < new Date()) {
       setTimeError("Start time must be in the future.");
+      return;
+    }
+    if (!fitsHours(openWindow(space.hours), startTime, hours)) {
+      setTimeError(`This space is open ${space.hours}. Pick a start time and length that fit inside those hours.`);
       return;
     }
     setTimeError("");
