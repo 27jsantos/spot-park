@@ -46,7 +46,7 @@ const css = `
 .lp-btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 20px;border-radius:10px;font-weight:800;font-size:15px;border:none;cursor:pointer;text-decoration:none;box-shadow:none!important}
 .lp-hero{position:relative;min-height:640px;overflow:hidden;background:${NAVY}}
 .lp-hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.lp-shade{position:absolute;inset:0;background:radial-gradient(60% 90% at 50% 50%,rgba(9,30,72,.86) 0%,rgba(9,30,72,.7) 55%,rgba(9,30,72,.35) 100%)}
+.lp-shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(9,30,72,.94) 0%,rgba(9,30,72,.72) 50%,rgba(9,30,72,.25) 100%)}
 .lp-h1{font-size:clamp(36px,5.2vw,58px);font-weight:800;line-height:1.06;margin:16px 0}
 .lp-h2{font-size:clamp(26px,3vw,34px);font-weight:800;line-height:1.15;margin:8px 0 22px}
 .lp-p{color:${MUTED};font-size:18px;line-height:1.55}
@@ -172,11 +172,11 @@ export default function Landing({ onLogIn }) {
         <div className="lp-shade" />
         <div className="lp-wrap" style={{ position: "relative" }}>
           {nav}
-          <div style={{ maxWidth: 680, margin: "0 auto", padding: "90px 0 80px", textAlign: "center" }}>
+          <div style={{ maxWidth: 620, padding: "90px 0 80px" }}>
             <span style={{ background: "rgba(34,197,94,.18)", color: "#6EE7A0", borderRadius: 20, padding: "6px 12px", fontWeight: 800, fontSize: 13 }}>● LIVE CAMERA</span>
             <h1 className="lp-h1">Your lot, counted<br />every few seconds.</h1>
             <p className="lp-p">Green spots are open. Red spots are taken. Your team sees it in the dashboard. Drivers see the open spots in the app.</p>
-            <div style={{ display: "flex", gap: 12, marginTop: 26, flexWrap: "wrap", justifyContent: "center" }}>
+            <div style={{ display: "flex", gap: 12, marginTop: 26, flexWrap: "wrap" }}>
               <a className="lp-btn" href="#demo" style={{ background: G, color: "#06213F" }}>Request A Demo</a>
               <a className="lp-btn" href="#how" style={{ border: "1.5px solid #fff", color: "#fff" }}>See How It Works</a>
               <button type="button" className="lp-btn" onClick={() => onLogIn("owner")} style={{ background: "transparent", color: "#fff", textDecoration: "underline" }}>Log In</button>
