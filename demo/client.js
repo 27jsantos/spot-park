@@ -1,18 +1,16 @@
 // Stands in for the real database in the demo. Everything lives in memory: a refresh starts over.
-import photo from "./lot-photo.jpg?inline";
 import { PHOTOS } from "./photos";
 
 export const cameFromReset = false, badEmailLink = false;
 export const demoUser = { id: "demo", email: "you@example.com" };
 
-const PHOTO = [[102.0, 193.3, 158.2, 240.3, 0], [163.1, 191.9, 213.0, 240.3, 0], [293.2, 187.6, 345.9, 238.2, 0], [423.3, 187.6, 469.0, 237.5, 0], [606.1, 201.0, 640.5, 237.5, 0], [120.2, 253.0, 214.5, 331.7, 0], [215.9, 272.0, 289.0, 327.5, 0], [302.3, 264.2, 376.9, 328.9, 0], [396.6, 265.6, 462.0, 328.2, 0], [578.7, 262.8, 647.6, 333.8, 0], [826.2, 260.0, 899.3, 343.7, 0], [0.0, 318.4, 80.2, 405.5, 0], [66.8, 307.1, 168.0, 404.8, 0], [184.2, 314.8, 274.9, 402.7, 0], [288.3, 314.8, 364.2, 388.6, 0], [376.2, 302.2, 454.9, 404.1, 0], [476.0, 324.0, 554.8, 405.5, 0], [590.6, 302.2, 678.5, 409.7, 0], [783.3, 319.1, 885.9, 402.7, 0], [216.6, 220.0, 296.0, 247.4, 1], [345.2, 220.0, 414.8, 248.1, 1], [474.6, 220.7, 542.1, 248.8, 1], [534.4, 221.4, 606.8, 249.5, 1], [831.8, 226.3, 900.0, 250.9, 1], [40.1, 295.9, 132.9, 314.8, 1], [471.8, 298.7, 566.0, 346.5, 1], [0.0, 201.0, 44.3, 244.6, 0], [0.0, 263.5, 38.0, 324.7, 0]];
 // How full a normal lot is each hour of the day, in percent.
 const DAY = [4, 3, 3, 3, 4, 8, 18, 34, 48, 60, 71, 82, 91, 94, 88, 80, 72, 60, 44, 30, 20, 12, 8, 5];
 // Made-up spots around downtown Orlando, so the map has streets to show. They are not real lots.
 const PLACES = Object.fromEntries([[28.5438, -81.3754], [28.5422, -81.3766], [28.5412, -81.3736], [28.5405, -81.3774], [28.5428, -81.3724], [28.5397, -81.3746]].map(([latitude, longitude], i) => [i + 1, { latitude, longitude }]));
 
 const CAMS = [ // id, name, photo, how busy, minutes since the last scan
-  { id: 1, name: "North Lot", busy: 0.93, width: 900, height: 506, uri: photo, spots: PHOTO },
+  { id: 1, name: "North Lot", busy: 0.76, ...PHOTOS.north },
   { id: 2, name: "Main Entrance", busy: 1.02, ...PHOTOS.main },
   { id: 3, name: "Pool Deck", busy: 1.05, ...PHOTOS.pool },
   { id: 4, name: "Conference Center", busy: 0.8, ...PHOTOS.conference },
