@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 const here = path.dirname(fileURLToPath(import.meta.url)), at = (p) => path.join(here, "..", p);
 const load = async (file) => import("data:text/javascript;base64," + Buffer.from(fs.readFileSync(file, "utf8").replace(/^import .*supabaseClient.*$/m, "const supabase = globalThis.fakeDb;")).toString("base64"));
 const src = fs.existsSync(at("src/liveLot.js")) ? "src/" : "";
-const { lotDrawing, diagramRows, spotNames, camCounts } = await load(at(src + "liveLot.js"));
+const { lotDrawing, lotPlan, diagramRows, spotNames, camCounts } = await load(at(src + "liveLot.js"));
 const { defaultLayout, fixLayout, allSpots } = await load(at(src + "lotLayout.js"));
 const LOTS = JSON.parse(fs.readFileSync(path.join(here, "lots.json"), "utf8"));
 
@@ -38,6 +38,9 @@ function check(name, cam, straight) {
     if (n) must(Math.abs(Math.min(...d.spots.flatMap((s) => cornersOf(s, 1).map((c) => c[0]))) + Math.max(...d.spots.flatMap((s) => cornersOf(s, 1).map((c) => c[0]))) - d.width) < 1 || d.cars.length > 0, `${name}: not centered`);
     if (at) return;
     must(d.spots.every((a, i) => d.spots.every((b, j) => j <= i || !overlap(a, b))), `${name}: two spots on top of each other`);
+    // Lanes: a car fits between two rows that face each other, and no dashed line runs over a spot.
+    for (const l of d.lines) must(l.every((p) => Number.isFinite(p.x + p.y) && d.spots.every((q) => !overlap(q, { ...p, w: 1, h: 1, turn: 0 }))), `${name}: a lane line runs over a spot`);
+    must(!n || d.lines.length > 0, `${name}: no lane at all`);
     for (const c of d.cars) must(d.spots.every((s) => !overlap(s, c)), `${name}: a car in the lane is on a spot`);
     if (straight) return;
     // Along every row, the drawing goes the same way as the photo.
@@ -107,6 +110,18 @@ run("cars in the lanes never sit on a spot", () => {
     const x = rnd() * l.width * 0.9, y = rnd() * l.height * 0.9, w = l.width * (0.03 + 0.05 * rnd()), cam = { ...camOf(l), moving: [[x, y, x + w, y + w * 0.7]], offSpot: k % 2 ? [[y, x / 2, y + w, x / 2 + w]] : [] };
     check(n + " with cars", cam, true);
   }
+});
+run("rows with a lane between them leave room for a car", () => {
+  const room = (cam, name) => {
+    const d = lotDrawing(cam), by = Object.fromEntries(d.spots.map((s) => [s.i, s])), rows = lotPlan(cam).rows;
+    rows.slice(0, -1).forEach((r, k) => {
+      if (!r.lane) return;
+      const a = r.spots.map((s) => by[s.i]), b = rows[k + 1].spots.map((s) => by[s.i]);
+      for (const s of a) for (const q of b) must(!overlap({ ...s, h: s.h + 2 * 1.17 * s.w }, q), `${name}: the lane by ${s.name} and ${q.name} is too narrow`);
+    });
+  };
+  room(camOf(LOTS.real.test), "test lot"); room(camOf(LOTS.real.window || Object.values(LOTS.real)[1]), "window lot");
+  for (const turn of [0, 15, 45, 80, 100, 150]) for (const n of [2, 3, 5, 12]) room(camOf(made(turn, n, 8)), `${n} rows at ${turn}`);
 });
 run("the drawing stays still when cars come and go", () => {
   const l = LOTS.real.test, open = l.marks.map(([a, b, c, d]) => [a, b, c, d, 1]), one = lotDrawing(camOf(l, open));

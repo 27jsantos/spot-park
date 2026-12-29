@@ -51,18 +51,63 @@ export function CameraPicture({ cam, plain }) {
   );
 }
 
-// One parked car seen from above, nose up.
-function Car() {
+// A car from above. Its drawing is 100 wide and 210 long.
+const CAR = {
+  body: "M50 3C74 3 88 9 91 26C94 42 93 60 93 80V160C93 180 92 192 86 199C78 206 64 207 50 207C36 207 22 206 14 199C8 192 7 180 7 160V80C7 60 6 42 9 26C12 9 26 3 50 3Z",
+  glass: ["M15 70Q50 50 85 70L78 94Q50 84 22 94Z", "M22 166Q50 172 78 166L84 184Q50 194 16 184Z", "M12 80L19 98V160L12 176Z M88 80L81 98V160L88 176Z"],
+  front: "M12 18Q15 10 25 9L22 17Q16 19 13 24Z M88 18Q85 10 75 9L78 17Q84 19 87 24Z",
+  back: "M10 194H25V200H14Z M90 194H75V200H86Z",
+};
+const PAINT = { taken: ["#8C9DBC", "#DCE6F7", "#F6F9FF"], moving: ["#1648B8", "#3F86FF", "#8CC0FF"] };
+function Car({ wide, kind = "taken", few }) {
   return (
-    <g>
-      <path d="M12 21Q12 9 23 9Q34 9 34 21V60Q34 70 23 70Q12 70 12 60Z" fill="url(#ow-body)" stroke="#9DB8EA" strokeWidth=".8" />
-      <path d="M10 27h3v5h-3zM33 27h3v5h-3z" fill="#5C7EBE" />
-      <path d="M15 29Q23 23 31 29L29 37H17Z" fill="#0B1836" />
-      <path d="M17 57H29L31 63Q23 67 15 63Z" fill="#0B1836" />
-      <path d="M14.5 34L16 39V54L14.5 59ZM31.5 34L30 39V54L31.5 59Z" fill="#132449" />
-      <path d="M14 13.5l4-2.5M32 13.5l-4-2.5" stroke="#F4F8FF" strokeWidth="2" strokeLinecap="round" />
-      <path d="M14.5 67.5h4M27.5 67.5h4" stroke="#FF6B79" strokeWidth="1.8" strokeLinecap="round" />
+    <g transform={`scale(${wide / 100}) translate(-50 -105)`}>
+      {few && <rect x="6" y="12" width="96" height="202" rx="34" fill="#050B1A" opacity=".45" />}
+      <rect x="1" y="66" width="98" height="9" rx="4" fill="#5C6E90" />
+      <path d={CAR.body} fill={`url(#ow-${kind})`} />
+      {CAR.glass.map((d) => <path key={d} d={d} fill="url(#ow-glass)" />)}
+      <path d={CAR.front} fill="#FFF6CF" /><path d={CAR.back} fill="#FF4D5E" />
     </g>
+  );
+}
+
+// The lot from above, the same art on the owner page, the Wall Screen and the lot view: pavement, lanes, painted spots and cars.
+export const PAVED = "radial-gradient(circle at 50% 45%, #22345C 0%, #182747 70%, #101C38 100%)";
+export function LotArt({ d, pick, onPick, waiting }) {
+  const { spots, cars, lines, font } = d, few = spots.length < 150, small = Math.max(7, font * 0.8);
+  const place = (s) => `translate(${s.x} ${s.y}) rotate(${s.turn})`;
+  return (
+    <>
+      <defs>
+        {Object.entries(PAINT).map(([k, [side, mid, top]]) => <linearGradient key={k} id={"ow-" + k}><stop stopColor={side} /><stop offset=".25" stopColor={mid} /><stop offset=".5" stopColor={top} /><stop offset=".75" stopColor={mid} /><stop offset="1" stopColor={side} /></linearGradient>)}
+        <linearGradient id="ow-glass" x2="0" y2="1"><stop stopColor="#28406B" /><stop offset="1" stopColor="#0A1730" /></linearGradient>
+        <linearGradient id="ow-free" x2="0" y2="1"><stop stopColor="#4DF5A0" /><stop offset="1" stopColor="#12B862" /></linearGradient>
+      </defs>
+      {lines.map((l, k) => <polyline key={k} points={l.map((p) => p.x.toFixed(1) + "," + p.y.toFixed(1)).join(" ")} fill="none" stroke="#FFD66B" strokeOpacity=".55" strokeWidth="1.8" strokeDasharray="9 9" />)}
+      {spots.map((s) => <path key={s.i} transform={place(s)} d={`M${-s.w * 0.532} ${-s.h / 2}V${s.h / 2}M${s.w * 0.532} ${-s.h / 2}V${s.h / 2}`} stroke="#F2F6FF" strokeOpacity=".9" strokeWidth="1.7" />)}
+      {spots.map((s) => {
+        const picked = s.i === pick, open = !waiting && (s.empty || picked), tap = open && onPick, w = s.w * 0.92, h = s.h * 0.97, tag = s.name.length * small * 0.64 + small * 0.5;
+        return (
+          <g key={s.i} className="ow-spot" {...(tap ? { role: "button", tabIndex: 0, "aria-label": "Open Spot " + s.name, "aria-pressed": picked, onClick: () => onPick(s.i), onKeyDown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPick(s.i); } }, style: { cursor: "pointer" } } : {})}>
+            <title>{s.name + (waiting ? "" : picked ? ", your spot" : s.empty ? ", open" : ", taken")}</title>
+            <g transform={place(s)}>
+              {open && few && <rect x={-w / 2 - 3} y={-h / 2 - 3} width={w + 6} height={h + 6} rx={w * 0.14} fill={picked ? "#F5B800" : "#2BF08A"} opacity=".2" />}
+              <rect x={-w / 2} y={-h / 2} width={w} height={h} rx={w * 0.08} {...(waiting ? { fill: "#64748B" } : picked ? { fill: "#F5B800", stroke: "#FFFFFF", strokeWidth: 1.5 } : s.empty ? { fill: "url(#ow-free)" } : { fill: "#E5384B", fillOpacity: 0.5, stroke: "#FF5A6A", strokeWidth: 1.3 })} />
+              {!open && !waiting && <Car wide={s.w * 0.72} few={few} />}
+            </g>
+            {font > 0 && !open && !waiting && <rect x={s.x - tag / 2} y={s.y - small * 0.68} width={tag} height={small * 1.36} rx={small * 0.3} fill="#0A1838" fillOpacity=".88" />}
+            {font > 0 && <text x={s.x} y={s.y} dy=".36em" textAnchor="middle" fontSize={open || waiting ? font : small} fontWeight="800" fill={open ? "#04210F" : "#FFFFFF"}>{s.name}</text>}
+          </g>
+        );
+      })}
+      {cars.filter((c) => c.kind === "moving").map((c, i) => (
+        <g key={"m" + i} transform={place(c)}>
+          <rect x={-c.w / 2 - 4} y={-c.h / 2 - 4} width={c.w + 8} height={c.h + 8} rx={c.w * 0.24} fill={MOVING} opacity=".18" />
+          <rect x={-c.w / 2} y={-c.h / 2} width={c.w} height={c.h} rx={c.w * 0.18} fill={MOVING} fillOpacity=".22" stroke="#6FAEFF" strokeWidth="2" />
+          <Car wide={c.w * 0.8} kind="moving" few={few} />
+        </g>
+      ))}
+    </>
   );
 }
 
@@ -82,29 +127,10 @@ export function useRoom(first) {
 // The lot from above. Every spot sits where it is in the photo, with its name, and the rows lean the way they do in the photo.
 export function LotDiagram({ cam }) {
   const [box, room] = useRoom({ width: 527, height: 367 });
-  const { width, height, spots, cars, font } = lotDrawing(cam, { ...room, cars: true });
-  const place = (s) => `translate(${s.x} ${s.y}) rotate(${s.turn})`;
+  const d = lotDrawing(cam, { ...room, cars: true });
   return (
-    <svg ref={box} className="ow-diagram" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`Lot from above, ${cam.preds.filter((p) => p.empty).length} of ${cam.preds.length} spots open`}>
-      <defs>
-        <linearGradient id="ow-body"><stop stopColor="#5878B4" /><stop offset=".5" stopColor="#8FACE2" /><stop offset="1" stopColor="#5878B4" /></linearGradient>
-      </defs>
-      {spots.map((s) => (
-        <g key={s.name} className="ow-spot">
-          <title>{s.name + (s.empty ? ", open" : ", taken")}</title>
-          <g transform={place(s)}>
-            <rect className={s.empty && spots.length < 150 ? "ow-open" : undefined} x={-s.w / 2} y={-s.h / 2} width={s.w} height={s.h} rx={s.w * 0.07} fill={s.empty ? "#22D97C" : "#5A1F33"} stroke={s.empty ? "#A9FFD2" : "#FF4D5E"} strokeWidth="1.2" />
-            {!s.empty && <g transform={`scale(${s.w / 46}) translate(-23 -39.5)`} opacity=".8"><Car /></g>}
-          </g>
-          {font > 0 && <text x={s.x} y={s.y} dy=".36em" textAnchor="middle" fontSize={font} fontWeight="700" {...(s.empty ? { fill: "#03130A" } : { fill: "#fff", stroke: "#2A0B17", strokeWidth: 3.5, strokeLinejoin: "round", paintOrder: "stroke" })}>{s.name}</text>}
-        </g>
-      ))}
-      {cars.filter((c) => c.kind === "moving").map((c, i) => (
-        <g key={"m" + i} transform={place(c)}>
-          <rect x={-c.w / 2} y={-c.h / 2} width={c.w} height={c.h} rx={c.w * 0.1} fill={MOVING} fillOpacity=".3" stroke={MOVING} strokeWidth="2" />
-          <g transform={`scale(${c.w / 46}) translate(-23 -39.5)`}><Car /></g>
-        </g>
-      ))}
+    <svg ref={box} className="ow-diagram" viewBox={`0 0 ${d.width} ${d.height}`} role="img" aria-label={`Lot from above, ${cam.preds.filter((p) => p.empty).length} of ${cam.preds.length} spots open`}>
+      <LotArt d={d} />
     </svg>
   );
 }

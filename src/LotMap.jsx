@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { defaultLayout, fixLayout, blocks, spotId, rowName, cameraForRow } from "./lotLayout";
-import { useRoom } from "./LiveViews";
+import { LotArt, PAVED, useRoom } from "./LiveViews";
 import { fetchLiveCams, fetchApprovedSpots, camCounts, camStatus, agoText, lastSeenText, lotDrawing, nearestOpen, spotNames } from "./liveLot";
 
 // Live Lot View (option 7): the lot drawn from above. Cars show where spots are taken,
@@ -114,12 +114,12 @@ function CameraView({ cam, pick, onPick, small, dim }) {
 function MiniDiagram({ cams }) {
   const cols = Math.ceil(Math.sqrt(cams.length));
   return (
-    <div style={{ background: "#4B5563", borderRadius: 8, padding: 6, boxSizing: "border-box", width: "100%", aspectRatio: "3 / 2", overflow: "hidden", display: "grid", gap: 6, gridAutoRows: "minmax(0, 1fr)", gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
+    <div style={{ background: PAVED, borderRadius: 8, padding: 6, boxSizing: "border-box", width: "100%", aspectRatio: "3 / 2", overflow: "hidden", display: "grid", gap: 6, gridAutoRows: "minmax(0, 1fr)", gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
       {cams.map((c, n) => {
         const d = lotDrawing(c, { width: 300 }), rest = n === cams.length - 1 ? cols - (n % cols) : 1; // the last camera fills its row
         return (
           <svg key={c.key} viewBox={`0 0 ${d.width || 1} ${d.height || 1}`} style={{ gridColumn: `span ${rest}`, width: "100%", height: "100%", minHeight: 0, display: "block" }} aria-hidden="true">
-            {d.spots.map((s) => <rect key={s.i} x={-s.w / 2 + 1} y={-s.h / 2 + 1} width={s.w - 2} height={s.h - 2} rx="2" transform={`translate(${s.x} ${s.y}) rotate(${s.turn})`} fill={s.empty ? "#22C55E" : "#DC2626"} />)}
+            {d.spots.map((s) => <rect key={s.i} x={-s.w / 2 + 1} y={-s.h / 2 + 1} width={s.w - 2} height={s.h - 2} rx="2" transform={`translate(${s.x} ${s.y}) rotate(${s.turn})`} fill={s.empty ? "#1FD678" : "#E5384B"} />)}
           </svg>
         );
       })}
@@ -134,24 +134,11 @@ function CamDiagram({ cam, pick, onPick, waiting }) {
   const [box, room] = useRoom({ width: 340 });
   const d = lotDrawing(cam, { width: room.width, most: 44 }, 21); // a very wide lot slides sideways, so its spots stay big enough to tap
   return (
-    <div style={{ background: "#4B5563", borderRadius: 14, boxSizing: "border-box", width: "100%", overflow: "hidden", paddingBottom: waiting ? 0 : 10 }}>
+    <div style={{ background: PAVED, borderRadius: 14, boxSizing: "border-box", width: "100%", overflow: "hidden", paddingBottom: waiting ? 0 : 10 }}>
       {!d.spots.length && <div style={{ color: "#FFFFFF", textAlign: "center", fontWeight: 700, padding: 20 }}>No Spots Found Yet</div>}
       <div ref={box} style={{ overflowX: "auto" }}>
         <svg width={d.width} height={d.height} style={{ display: "block" }} role="group" aria-label="Lot from above">
-          {d.spots.map((s) => {
-            const picked = s.i === pick, open = s.empty || picked, tap = !waiting && open && onPick;
-            const color = waiting ? "#64748B" : picked ? GOLD : s.empty ? "#22D97C" : "#5A1F33", edge = waiting ? "#CBD5E1" : picked ? "#FFFFFF" : s.empty ? "#A9FFD2" : "#FF4D5E";
-            return (
-              <g key={s.i} {...(tap ? { role: "button", tabIndex: 0, "aria-label": "Open Spot " + s.name, "aria-pressed": picked, onClick: () => onPick(s.i), onKeyDown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPick(s.i); } }, style: { cursor: "pointer" } } : {})}>
-                <title>{s.name}</title>
-                <g transform={`translate(${s.x} ${s.y}) rotate(${s.turn})`}>
-                  <rect x={-s.w / 2} y={-s.h / 2} width={s.w} height={s.h} rx={s.w * 0.1} fill={color} stroke={edge} strokeWidth="1.5" />
-                  {!waiting && !open && <><rect x={-s.w * 0.32} y={-s.h * 0.4} width={s.w * 0.64} height={s.h * 0.8} rx={s.w * 0.2} fill="#8FACE2" /><rect x={-s.w * 0.23} y={-s.h * 0.24} width={s.w * 0.46} height={s.h * 0.12} rx={s.w * 0.07} fill="#0B1836" /><rect x={-s.w * 0.23} y={s.h * 0.2} width={s.w * 0.46} height={s.h * 0.09} rx={s.w * 0.06} fill="#0B1836" /></>}
-                </g>
-                {d.font > 0 && <text x={s.x} y={s.y} dy=".36em" textAnchor="middle" fontSize={d.font} fontWeight="800" {...(open && !waiting ? { fill: picked ? NAVY : "#03130A" } : { fill: "#FFFFFF", stroke: waiting ? "none" : "#2A0B17", strokeWidth: 3.5, strokeLinejoin: "round", paintOrder: "stroke" })}>{s.name}</text>}
-              </g>
-            );
-          })}
+          <LotArt d={d} pick={pick} onPick={onPick} waiting={waiting} />
         </svg>
       </div>
       {!waiting && d.spots.length > 0 && (
