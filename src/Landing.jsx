@@ -139,7 +139,7 @@ export default function Landing({ onLogIn }) {
           <div style={{ maxWidth: 620, padding: "90px 0 80px" }}>
             <span style={{ background: "rgba(34,197,94,.18)", color: "#6EE7A0", borderRadius: 20, padding: "6px 12px", fontWeight: 800, fontSize: 13 }}>● LIVE CAMERA</span>
             <h1 className="lp-h1">Your lot, counted<br />every few seconds.</h1>
-            <p className="lp-p">Green spots are open. Red spots are taken. Your team sees it in the dashboard, and drivers see it in the app.</p>
+            <p className="lp-p">Green spots are open. Red spots are taken. Your team sees it in the dashboard. Drivers see the open spots in the app.</p>
             <div style={{ display: "flex", gap: 12, marginTop: 26, flexWrap: "wrap" }}>
               <a className="lp-btn" href="#demo" style={{ background: G, color: "#06213F" }}>Request A Demo</a>
               <a className="lp-btn" href="#how" style={{ border: "1.5px solid #fff", color: "#fff" }}>See How It Works</a>
@@ -200,8 +200,8 @@ export default function Landing({ onLogIn }) {
         <div className="lp-wrap lp-split">
           <div className="lp-shots">
             <div className="lp-phones">
-              <img src="/landing/live-pair.png" alt="Live Parking Spots map and Live Lot View in the Park Aura app" />
-              <img src="/landing/live-four.png" alt="Live Lot View with a picked spot in yellow on the drawing of the lot" />
+              <img src="/landing/phones-map-and-lot.png" alt="Two phones: the Live Parking Spots map, and Live Lot View with four parts of one lot drawn spot by spot" />
+              <img src="/landing/phone-booking.png" alt="Phone booking screen with vehicle fit, open hours, directions and price" />
             </div>
             <div style={{ color: MUTED, fontSize: 12, marginTop: 6 }}>Example screens</div>
           </div>
