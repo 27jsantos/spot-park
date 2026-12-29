@@ -1,7 +1,7 @@
 // The two live pictures on the owner website: the camera photo with the AI's boxes,
 // and the lot drawn from straight above. Both come from the same scan, so the spots always match.
-import React from "react";
-import { lotDrawing, spotNames, DRAW } from "./liveLot";
+import React, { useLayoutEffect, useRef, useState } from "react";
+import { lotDrawing, spotNames } from "./liveLot";
 
 // Zoom in on the parking spots instead of the sky. The picture area is twice as wide as it is tall.
 function zoom(cam) {
@@ -66,26 +66,43 @@ function Car() {
   );
 }
 
-// The same rows, spots, gaps and driving lanes as the photo, drawn straight and facing the same way as the photo.
+// How big an element is on the screen right now.
+export function useRoom(first) {
+  const box = useRef(null), [room, setRoom] = useState(first);
+  useLayoutEffect(() => {
+    const look = () => { const e = box.current; if (e?.clientWidth) setRoom((was) => (was.width === e.clientWidth && was.height === e.clientHeight ? was : { width: e.clientWidth, height: e.clientHeight })); };
+    look();
+    const watch = new ResizeObserver(look);
+    if (box.current) watch.observe(box.current);
+    return () => watch.disconnect();
+  }, []);
+  return [box, room];
+}
+
+// The lot from above. Every spot sits where it is in the photo, with its name, and the rows lean the way they do in the photo.
 export function LotDiagram({ cam }) {
-  const { width, height, turned, spots, letters, lanes } = lotDrawing(cam, 1.4);
-  const { W, H } = DRAW;
+  const [box, room] = useRoom({ width: 527, height: 367 });
+  const { width, height, spots, cars, font } = lotDrawing(cam, { ...room, cars: true });
+  const place = (s) => `translate(${s.x} ${s.y}) rotate(${s.turn})`;
   return (
-    <svg className="ow-diagram" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`Lot from above, ${cam.preds.filter((p) => p.empty).length} of ${cam.preds.length} spots open`}>
+    <svg ref={box} className="ow-diagram" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`Lot from above, ${cam.preds.filter((p) => p.empty).length} of ${cam.preds.length} spots open`}>
       <defs>
         <linearGradient id="ow-body"><stop stopColor="#5878B4" /><stop offset=".5" stopColor="#8FACE2" /><stop offset="1" stopColor="#5878B4" /></linearGradient>
-        <linearGradient id="ow-free" x2="0" y2="1"><stop stopColor="#5BFFAB" /><stop offset="1" stopColor="#17C96C" /></linearGradient>
       </defs>
-      {lanes.map((l) => <path key={l.x1 + "-" + l.y1} d={`M${l.x1} ${l.y1}L${l.x2} ${l.y2}`} stroke="#35569A" strokeWidth="1.5" strokeDasharray="12 10" />)}
-      {letters.map((l) => <text key={l.letter + l.x + l.y} x={l.x} y={l.y + 6} textAnchor="middle" fontSize="17" fontWeight="700" fill="#5CE1FF">{l.letter}</text>)}
       {spots.map((s) => (
-        <g key={s.i}>
-          <g transform={turned ? `matrix(0 1 1 0 ${s.x} ${s.y})` : `translate(${s.x} ${s.y})`}>
-            {!s.empty && <rect x="2" y="2" width={W - 4} height={H - 4} rx="3" fill="#FF4D5E" fillOpacity=".2" />}
-            <path d={s.open === "start" ? `M0 0V${H}H${W}V0` : `M0 ${H}V0H${W}V${H}`} fill="none" stroke="#7FA2E6" strokeWidth="1.5" />
-            {s.empty ? <g className="ow-spot"><rect className="ow-open" x="5" y="5" width={W - 10} height={H - 9} rx="3" fill="url(#ow-free)" /></g> : <g className="ow-spot"><Car /></g>}
+        <g key={s.name} className="ow-spot">
+          <title>{s.name + (s.empty ? ", open" : ", taken")}</title>
+          <g transform={place(s)}>
+            <rect className={s.empty && spots.length < 150 ? "ow-open" : undefined} x={-s.w / 2} y={-s.h / 2} width={s.w} height={s.h} rx={s.w * 0.07} fill={s.empty ? "#22D97C" : "#5A1F33"} stroke={s.empty ? "#A9FFD2" : "#FF4D5E"} strokeWidth="1.2" />
+            {!s.empty && <g transform={`scale(${s.w / 46}) translate(-23 -39.5)`} opacity=".8"><Car /></g>}
           </g>
-          {s.empty && <text x={s.x + s.w / 2} y={s.y + s.h / 2 + 5.5} textAnchor="middle" fontSize="15" fontWeight="700" fill="#03130A">{s.name}</text>}
+          {font > 0 && <text x={s.x} y={s.y} dy=".36em" textAnchor="middle" fontSize={font} fontWeight="700" {...(s.empty ? { fill: "#03130A" } : { fill: "#fff", stroke: "#2A0B17", strokeWidth: 3.5, strokeLinejoin: "round", paintOrder: "stroke" })}>{s.name}</text>}
+        </g>
+      ))}
+      {cars.filter((c) => c.kind === "moving").map((c, i) => (
+        <g key={"m" + i} transform={place(c)}>
+          <rect x={-c.w / 2} y={-c.h / 2} width={c.w} height={c.h} rx={c.w * 0.1} fill={MOVING} fillOpacity=".3" stroke={MOVING} strokeWidth="2" />
+          <g transform={`scale(${c.w / 46}) translate(-23 -39.5)`}><Car /></g>
         </g>
       ))}
     </svg>
