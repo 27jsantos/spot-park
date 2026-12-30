@@ -116,12 +116,8 @@ function MiniDiagram({ cams }) {
   return (
     <div style={{ background: PAVED, borderRadius: 8, padding: 6, boxSizing: "border-box", width: "100%", aspectRatio: "3 / 2", overflow: "hidden", display: "grid", gap: 6, gridAutoRows: "minmax(0, 1fr)", gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
       {cams.map((c, n) => {
-        const d = lotDrawing(c, { width: 300 }), rest = n === cams.length - 1 ? cols - (n % cols) : 1; // the last camera fills its row
-        return (
-          <svg key={c.key} viewBox={`0 0 ${d.width || 1} ${d.height || 1}`} style={{ gridColumn: `span ${rest}`, width: "100%", height: "100%", minHeight: 0, display: "block" }} aria-hidden="true">
-            {d.spots.map((s) => <polygon key={s.i} points={s.q.map(([x, y]) => [s.x + (x - s.x) * 0.92, s.y + (y - s.y) * 0.92]).join(" ")} fill={s.empty ? "#1FD678" : "#E5384B"} />)}
-          </svg>
-        );
+        const d = { ...lotDrawing(c, { width: 300, height: cams.length > 1 ? 210 : 200 }), font: 0 }, rest = n === cams.length - 1 ? cols - (n % cols) : 1; // the last camera fills its row
+        return <svg key={c.key} viewBox={`0 0 ${d.width} ${d.height || 1}`} style={{ gridColumn: `span ${rest}`, width: "100%", height: "100%", minHeight: 0, display: "block" }} aria-hidden="true"><LotArt d={d} /></svg>;
       })}
     </div>
   );

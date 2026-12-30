@@ -475,7 +475,7 @@ function dress(lay, names, scene) {
       if (e.trees) { const R = e.trees * P, n = Math.max(1, Math.round((to - from - 2 * R) / (1.75 * R))); for (let k = 0; k <= n; k++) { const wave = ((k * 7 + i * 3) % 5) / 4; tree(...r.at(from + R + ((to - from - 2 * R) * k) / n, o + s * (wave - 0.3) * 0.35 * w), R * (0.62 + 0.2 * wave), k); } }
       if (e.bushes) { const R = e.bushes * P, n = Math.max(1, Math.round((to - from - w) / (2.6 * R))); for (let k = 0; k <= n; k++) trees.push([...r.at(from + w / 2 + ((to - from - w) * k) / n, e.trees ? out((e.off || 0.3) + 0.3) : o), R * (0.75 + 0.12 * (k % 3))]); }
     }
-    room.push(r.at(from, out(far + (e.trees ? 0.1 : 0))), r.at(to, out(far + (e.trees ? 0.1 : 0))));
+    room.push(r.at(from, out(far + (e.trees ? 0.42 : 0))), r.at(to, out(far + (e.trees ? 0.42 : 0))));
     off.push((p) => dot(p, r.u) > from - P && dot(p, r.u) < to + P && s * (dot(p, r.n) - edge) > 0 && s * (dot(p, r.n) - edge) < (far + 6) * P);
   }
   for (const g of scene.gaps || []) {
