@@ -117,8 +117,8 @@ const againstUsual = (n) => (n == null ? null : n === 0 ? "Same As Usual" : `${p
 export function companyStats(lots, stats, usual) {
   const all = lots.map((l) => ({ s: stats.byLot[String(l.id)] || {}, u: usual?.[String(l.id)] }));
   const cams = all.reduce((n, x) => n + (x.s.cams || 0), 0), off = all.reduce((n, x) => n + (x.s.camsOff || 0), 0);
-  // Compare only the lots that have a usual day.
-  const known = all.filter((x) => x.u);
+  // Compare only the lots that have a usual day and a camera that is on.
+  const known = all.filter((x) => x.u && x.s.cam !== "offline");
   const change = versusUsual(known.reduce((n, x) => n + (x.s.carsIn || 0), 0), known.length ? known.reduce((n, x) => n + usualCarsByNow(x.u), 0) : null);
   return [
     ["Open Now", stats.all.open == null ? dash : num(stats.all.open), stats.all.open == null ? null : `Of ${num(stats.all.spots)} Spots`],
@@ -155,16 +155,18 @@ export function Gauges({ lots: every, stats, picked, onPick, most = 8 }) {
     <section className="ow-panel ow-gauges" aria-label={lots.length < every.length ? "Open spots in the fullest lots" : "Open spots in every lot"}>
       {lots.map((l) => {
         const s = stats.byLot[String(l.id)] || {};
-        const text = s.open == null ? dash : num(s.open);
+        const old = s.open == null ? s.last : null, n = old || s; // camera off: its last count, dimmer and with its date
+        const text = n.open == null ? dash : num(n.open);
         return (
-          <button key={l.id} type="button" aria-pressed={picked === l.id} onClick={() => onPick(l)} aria-label={`${l.name}: ${s.open == null ? "camera offline" : text + " open"}`}>
+          <button key={l.id} type="button" aria-pressed={picked === l.id} onClick={() => onPick(l)} aria-label={`${l.name}: ${old ? `${text} open at the last count, ${countedAt(old.at)}, camera offline` : s.open == null ? "camera offline" : text + " open"}`}>
             <svg viewBox="0 0 120 120" aria-hidden="true">
               <circle cx="60" cy="60" r="56" fill="none" stroke="#2C4A86" strokeWidth="3" pathLength="120" strokeDasharray=".5 2.5" />
               <circle cx="60" cy="60" r="47" fill="none" stroke="#2A437D" strokeWidth="8" />
-              {s.full > 0 && <circle className="ow-ring" cx="60" cy="60" r="47" fill="none" stroke={tone(s.full)} strokeWidth="8" pathLength="100" strokeDasharray={`${s.full} 100`} transform="rotate(-90 60 60)" style={{ "--glow": tone(s.full) }} />}
+              {n.full > 0 && <circle className="ow-ring" cx="60" cy="60" r="47" fill="none" stroke={old ? "#8FA3C8" : tone(n.full)} strokeWidth="8" pathLength="100" strokeDasharray={`${n.full} 100`} transform="rotate(-90 60 60)" style={{ "--glow": old ? "transparent" : tone(n.full) }} />}
               <text x="60" y="69" textAnchor="middle" fill="currentColor" fontSize={text.length > 4 ? 22 : 28} fontWeight="700">{text}</text>
             </svg>
             <span>{l.name}</span>
+            {old && <small className="ow-note">Last Count, {countedAt(old.at)}</small>}
           </button>
         );
       })}
@@ -243,11 +245,11 @@ export function Overview({ user, lots, stats, usual, onAddLot, onWall, onExample
     <>
       <Head title="Overview" error={error}>
         {!lots.some((l) => stats.byLot[String(l.id)]?.live) && <button type="button" className="ow-btn" onClick={onExample}>See Example Lots</button>}
-        {many && <button type="button" className="ow-btn" onClick={onScreens}>See All Screens</button>}
+        <button type="button" className="ow-btn" onClick={onScreens}>See All Screens</button>
         <button type="button" className="ow-btn" onClick={onWall}>Wall Screen</button>
         <button type="button" className="ow-btn main" onClick={onAddLot}>Add A New Lot</button>
       </Head>
-      {many && <Stats items={companyStats(lots, stats, usual).map((x) => (x[0] === "Average Stay" ? ["Needs Attention", num(attention.length), attention.length ? attention[0].lot.name + (attention.length > 1 ? " And More" : "") : "All Good"] : x))} />}
+      <Stats items={companyStats(lots, stats, usual).map((x) => (x[0] === "Average Stay" ? ["Needs Attention", num(attention.length), attention.length ? attention[0].lot.name + (attention.length > 1 ? " And More" : "") : "All Good"] : x))} />
       <div className="ow-sub" id="ow-live">
         <h2>{lot.name}</h2>
         {many && <LotPicker all={false} lots={lots} value={String(lot.id)} onChange={(id) => pick(lots.find((l) => String(l.id) === id))} />}
@@ -262,7 +264,7 @@ export function Overview({ user, lots, stats, usual, onAddLot, onWall, onExample
         ["Average Stay", stayText(cur.stay)],
         ["Fullest Today", cur.fullest ? cur.fullest.pct + "%" : dash, cur.fullest ? `At ${hourText(cur.fullest.hour)}` : null]]),
       ]} />
-      {many && <Gauges lots={lots} stats={stats} picked={lot.id} onPick={pick} />}
+      <Gauges lots={lots} stats={stats} picked={lot.id} onPick={pick} />
       <div className="ow-duo">
         <section className="ow-panel">
           <div className="ow-bar"><h2>{old ? "How Full, Last Day With A Camera" : `How Full Today, ${lot.name}`}</h2><span className="ow-legend"><span><i />{oldDay || "Today"}</span>{normal && <span><i className="dash" />Usual Day</span>}</span></div>
@@ -270,13 +272,13 @@ export function Overview({ user, lots, stats, usual, onAddLot, onWall, onExample
         </section>
         <Attention items={attention} onPick={show} />
       </div>
-      {many && <div className="ow-duo">
-        <section className="ow-panel ow-lotbox">
+      <div className="ow-duo">
+        <section className={"ow-panel ow-lotbox" + (mapped ? "" : " wide")}>
           <div className="ow-bar"><h2>All Lots</h2>{stats.all.open != null && <span className="ow-count">{num(stats.all.open)} of {num(stats.all.spots)} Open</span>}</div>
           <LotTable hide={["cars", "stay", "status", "updated"]} lots={lots} stats={stats} picked={lot.id} onPick={show} />
         </section>
         {mapped && <OwnerMap lots={lots} stats={stats} tone={tone} picked={lot.id} onPick={show} />}
-      </div>}
+      </div>
     </>
   );
 }
@@ -369,7 +371,7 @@ export function Lots({ user, lots, stats, usual, onAddLot, error, setOpen, remov
   return (
     <>
       <Head title="Lots" error={error}><button type="button" className="ow-btn main" onClick={onAddLot}>Add A New Lot</button></Head>
-      {lots.length > 1 && <Stats items={companyStats(lots, stats, usual)} />}
+      <Stats items={companyStats(lots, stats, usual)} />
       {lot ? <div className="ow-split">{table}<LotDetail lot={lot} stat={stats.byLot[String(lot.id)]} setOpen={setOpen} removeLot={removeLot} watch={watch} setUp={setUp} reload={reload} onClose={() => setPicked(null)} /></div> : table}
       <CameraWall lots={shown} stats={stats} watch={watch} />
     </>
