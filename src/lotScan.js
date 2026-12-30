@@ -20,7 +20,7 @@ export async function scanLot(body, contentType, stopped = () => false) {
   while (Date.now() < end && !stopped()) {
     await sleep(2000);
     const { data } = await supabase.from("lot_scans").select("status, found").eq("id", ask.data.id).single();
-    if (data && data.status === "done") return (data.found || []).map((s) => ({ box: s.box, sure: !!s.sure, keep: true, checked: !!s.sure }));
+    if (data && data.status === "done") return { spots: (data.found || []).map((s) => ({ box: s.box, sure: !!s.sure, keep: true, checked: !!s.sure })), plants: data.found?.[0]?.plants || [] };
     if (data && data.status === "failed") throw new Error("The AI couldn't read that photo. Try another one.");
   }
   throw new Error(SCAN_OFFLINE);
@@ -44,13 +44,24 @@ export function newSpot(spots, x, y) {
   return { box, sure: true, keep: true, checked: true, added: true };
 }
 
+// Trees and bushes for the drawing, [x, y, size] as parts of the photo's width. y = part of its height, from a tap.
+// A tap on a tree takes it away. A tap anywhere else puts one there, as big as the others.
+export function tapTree(plants, x, y, ratio) {
+  const at = [x, y / ratio], far = (p) => Math.hypot(p[0] - at[0], p[1] - at[1]) / Math.max(p[2], 0.022);
+  const hit = plants.length ? plants.reduce((a, b) => (far(b) < far(a) ? b : a)) : null;
+  if (hit && far(hit) <= 1) return plants.filter((p) => p !== hit);
+  const sizes = plants.map((p) => p[2]).sort((a, b) => a - b), size = sizes.length ? sizes[Math.floor(sizes.length / 2)] : 0.025;
+  return [...plants, [at[0], at[1], size].map((v) => Math.round(v * 10000) / 10000)];
+}
+
 // Where a spot's dot goes on the photo, in percent.
 export const dotAt = (s) => ({ x: Math.min(97.5, Math.max(2.5, ((s.box[0] + s.box[2]) / 2) * 100)), y: Math.min(97, Math.max(3, (s.box[1] + 0.6 * (s.box[3] - s.box[1])) * 100)) });
 
 // Saves the checked spots with the lot. Returns true when it worked.
 // ratio = how wide the photo is compared with its height, so the drawing can be lined up with it.
-export async function saveLotSpots(lotId, typed, spots, ratio) {
+export async function saveLotSpots(lotId, typed, spots, ratio, plants) {
   const list = kept(spots).map((s, i) => ({ name: String(i + 1), box: s.box, ...(ratio ? { ratio: Math.round(ratio * 1000) / 1000 } : {}) }));
+  if (list.length && plants?.length) list[0].plants = plants; // the trees travel with the first spot
   const { error } = await supabase.from("lot_spots").insert({ lot_id: lotId, typed_total: typed || null, spots: list });
   return !error;
 }

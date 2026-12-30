@@ -66,6 +66,16 @@ let seed = 7;
 const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const run = (title, f) => { const was = bad; f(); console.log(bad === was ? "ok   " : "FAIL ", title); };
 
+const nothingOn = (name, cam, least = 6) => {
+const poly = (l) => l.reduce((q, v, i) => { if (i % 2) q[q.length - 1].push(v); else q.push([v]); return q; }, []);
+const apart = ([x, y], q) => { if (inside([x, y], q)) return 0; let m = Infinity; for (let k = 0; k < 4; k++) { const a = q[k], b = q[(k + 1) % 4], d = [b[0] - a[0], b[1] - a[1]], t = Math.max(0, Math.min(1, ((x - a[0]) * d[0] + (y - a[1]) * d[1]) / (d[0] ** 2 + d[1] ** 2))); m = Math.min(m, Math.hypot(x - a[0] - d[0] * t, y - a[1] - d[1] * t)); } return m; };
+  const d = lotDrawing(cam), g = d.scene, q = d.spots.map((s) => s.q.map(([x, y]) => [(x - d.left) / d.scale, (y - d.top) / d.scale]));
+  must(g.trees?.length >= least, name + ": its trees are missing");
+  for (const [x, y, r] of g.trees) must(q.every((s) => apart([x, y], s) > 0.7 * r), name + ": a tree on a spot");
+  for (const [x, y, x2, y2, w] of g.strips) for (let t = 0; t <= 1; t += 0.02) must(q.every((s) => apart([x + (x2 - x) * t, y + (y2 - y) * t], s) > w / 2), name + ": a planted strip on a spot");
+  for (const [x, y, x2, y2] of g.walls) for (let t = 0; t <= 1; t += 0.05) must(q.every((s) => apart([x + (x2 - x) * t, y + (y2 - y) * t], s) > 6), name + ": a wall on a spot");
+  for (const i of g.islands) { const p = poly(i); p.forEach((a, k) => { const b = p[(k + 1) % p.length]; for (let t = 0; t < 1; t += 0.02) must(q.every((s) => apart([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], s) > 1), name + ": an island on a spot"); }); }
+};
 run("the 5 example lots", () => { for (const [n, l] of Object.entries(LOTS.examples)) { check(n, camOf(l)); check(n + " from its boxes alone", camOf(l, l.boxes, null)); } });
 if (fs.existsSync(at("demo/drawings.js"))) {
   const { DRAWINGS } = await load(at("demo/drawings.js"));
@@ -107,16 +117,6 @@ run("made-up lots: one row, slanted, up and down, seen from the other side", () 
   }
 });
 run("the real lots with what is around their spots", () => {
-  const poly = (l) => l.reduce((q, v, i) => { if (i % 2) q[q.length - 1].push(v); else q.push([v]); return q; }, []);
-  const apart = ([x, y], q) => { if (inside([x, y], q)) return 0; let m = Infinity; for (let k = 0; k < 4; k++) { const a = q[k], b = q[(k + 1) % 4], d = [b[0] - a[0], b[1] - a[1]], t = Math.max(0, Math.min(1, ((x - a[0]) * d[0] + (y - a[1]) * d[1]) / (d[0] ** 2 + d[1] ** 2))); m = Math.min(m, Math.hypot(x - a[0] - d[0] * t, y - a[1] - d[1] * t)); } return m; };
-  const nothingOn = (name, cam) => {
-    const d = lotDrawing(cam), g = d.scene, q = d.spots.map((s) => s.q.map(([x, y]) => [(x - d.left) / d.scale, (y - d.top) / d.scale]));
-    must(g.trees?.length > 5, name + ": its trees are missing");
-    for (const [x, y, r] of g.trees) must(q.every((s) => apart([x, y], s) > 0.7 * r), name + ": a tree on a spot");
-    for (const [x, y, x2, y2, w] of g.strips) for (let t = 0; t <= 1; t += 0.02) must(q.every((s) => apart([x + (x2 - x) * t, y + (y2 - y) * t], s) > w / 2), name + ": a planted strip on a spot");
-    for (const [x, y, x2, y2] of g.walls) for (let t = 0; t <= 1; t += 0.05) must(q.every((s) => apart([x + (x2 - x) * t, y + (y2 - y) * t], s) > 6), name + ": a wall on a spot");
-    for (const i of g.islands) { const p = poly(i); p.forEach((a, k) => { const b = p[(k + 1) % p.length]; for (let t = 0; t < 1; t += 0.02) must(q.every((s) => apart([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], s) > 1), name + ": an island on a spot"); }); }
-  };
   for (const [n, l] of Object.entries(LOTS.real)) for (let k = 0; k < 30; k++) for (const id of ["1", "1:2"]) {
     const boxes = l.boxes.map((b) => [...b.slice(0, 4), rnd() < 0.4 ? 1 : 0]), some = k ? boxes.filter(() => rnd() > 0.1) : boxes, cam = { ...camOf(l, some, null), key: id + n + k, scene: SCENES[id] };
     check(`${n} with scene ${id}`, cam); nothingOn(`${n} with scene ${id}`, cam);
@@ -195,6 +195,17 @@ run("cars that are not in a spot: orange or blue, never on a spot, a tree or eac
     must(p.cars.length === cam.preds.filter((s) => !s.empty).length + cam.moving.length + cam.offSpot.length, n + ": green is not cut out of every car");
   }
   must(shown >= 0.98 * asked, `only ${shown} of ${asked} cars drawn`);
+});
+run("trees found in the photo: near the right spot, never on a spot or a car, and the spots stay put", () => {
+  const inside = ([x, y], q) => { const s = q.map((a, i) => { const b = q[(i + 1) % 4]; return (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]); }); return s.every((v) => v >= 0) || s.every((v) => v <= 0); };
+  for (const [n, l] of [...Object.entries(LOTS.real), ...Object.entries(LOTS.examples)]) for (const plan of [l.plan, null]) for (let k = 1; k < 10; k++) {
+    const plants = Array.from({ length: k * 6 }, () => [rnd(), (rnd() * l.height) / l.width, 0.005 + rnd() * 0.05]), w = l.width, h = l.height;
+    const base = { ...camOf(l, l.boxes, plan), key: n + !!plan + k }, cam = { ...base, key: base.key + "p", scene: plants.length ? { plants } : null, offSpot: [[0.4 * w, 0.4 * h, 0.5 * w, 0.5 * h]], moving: [] };
+    check(n + " with plants", cam); if (lotDrawing(cam).scene.trees?.length) nothingOn(n + " with plants", cam, 1); // none left when every one was under a spot
+    const d = lotDrawing(cam, { width: 700, height: 420, cars: true });
+    must(d.spots.length === l.boxes.length, n + ": a spot is gone");
+    for (const [x, y] of d.scene.trees || []) for (const c of d.cars) must(!inside([x * d.scale + d.left, y * d.scale + d.top], c.q), n + ": a car under a tree");
+  }
 });
 run("a plan that doesn't fit the boxes is not used", () => { const l = made(0, 2, 8); check("short plan", camOf(l, l.boxes, l.plan.slice(1))); });
 run("two cameras: each has its own drawing, and the counts add up", () => {

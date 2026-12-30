@@ -23,7 +23,7 @@ function toCam(data) {
     moving: data.moving || [], // cars driving by, [left, top, right, bottom]. Never counted as open or taken
     offSpot: data.off_spot || [], // cars parked where there is no spot, boxes like moving. They have their own count, never open or taken
     drawing: data.drawing || SCENES[data.lot_id]?.drawing || null, // a lot's own finished drawing, with trees and islands. Only when someone made one for it
-    scene: SCENES[data.lot_id] || null, // what is really around its spots, marked by hand from its photo
+    scene: SCENES[data.lot_id] || (data.plants?.length ? { plants: data.plants } : null), // what is really around its spots, marked by hand from its photo
     time: new Date(t),
     carsIn: data.cars_in || 0, carsOut: data.cars_out || 0, avgStay: data.avg_stay_min,
   };
@@ -74,7 +74,7 @@ export async function fetchApprovedSpots(lotId) {
     const { data } = await supabase.from("lot_spots").select("cam_order, spots").eq("lot_id", lotId).order("cam_order");
     return (data || []).filter((d) => d.spots && d.spots.length).map((d) => {
       const height = 1000, width = height * (d.spots[0].ratio || 16 / 9);
-      return { key: "new" + d.cam_order, name: "Camera " + d.cam_order, width, height, moving: [], offSpot: [], preds: d.spots.map(({ box: [x1, y1, x2, y2] }) => ({ x: ((x1 + x2) / 2) * width, y: ((y1 + y2) / 2) * height, w: (x2 - x1) * width, h: (y2 - y1) * height, empty: false, plan: null })) };
+      return { key: "new" + d.cam_order, name: "Camera " + d.cam_order, width, height, moving: [], offSpot: [], scene: d.spots[0].plants?.length ? { plants: d.spots[0].plants } : null, preds: d.spots.map(({ box: [x1, y1, x2, y2] }) => ({ x: ((x1 + x2) / 2) * width, y: ((y1 + y2) / 2) * height, w: (x2 - x1) * width, h: (y2 - y1) * height, empty: false, plan: null })) };
     });
   } catch (e) {
     return [];
@@ -386,7 +386,7 @@ function layoutOf(cam, names) {
   cam.preds.forEach((p, i) => { where[names[i]] = { x: p.x / cam.width, y: (p.y + p.h / 2) / cam.width, w: p.w / cam.width }; });
   if (was && !!marksOf(cam) === was.marked && median(list.map((k) => Math.hypot(where[k].x - was.where[k].x, where[k].y - was.where[k].y) / where[k].w)) < 0.35) return was.lay;
   let lay = layOut(cam, names);
-  if (cam.scene) lay = dress(lay, names, cam.scene);
+  if (cam.scene) lay = dress(lay, names, cam.scene, cam);
   if (known.size > 300) known.clear();
   known.set(key, { lay, where, marked: !!marksOf(cam) });
   return lay;
@@ -480,7 +480,7 @@ function layOut(cam, names) {
 }
 
 // Adds what is really around the spots of this lot (see lotScenes.js) to its drawing. Nothing ever lies on a spot.
-function dress(lay, names, scene) {
+function dress(lay, names, scene, cam) {
   const P = lay.pitch, rows = {}, trees = [], strips = [], islands = [], walls = [], lights = [], room = [], off = [];
   for (const n of Object.values(names)) (rows[ROW_LETTERS.indexOf(n[0])] ||= []).push(n);
   const row = (r) => {
@@ -524,8 +524,20 @@ function dress(lay, names, scene) {
     if (g.light) lights.push([...move(top, less(end, top), 0.09), 0.09 * P]);
   }
   for (const [k, past, up] of scene.lights || []) { const r = row(k); if (r) { const p = r.at(past < 0 ? r.from + past * P : r.to + past * P, r.up - up * P); lights.push([...p, 0.09 * P]); room.push(p); } }
+  // Plants found in the photo, [x, y, size] as parts of its width. Each one goes next to the closest spot, where it is in the photo.
+  if (scene.plants) {
+    const marks = marksOf(cam), at = cam.preds.map((p, i) => (marks ? mid(marks[i]) : [p.x, p.y + p.h / 2])), size = cam.preds.map((p, i) => (marks ? Math.max(Math.hypot(...less(marks[i][3], marks[i][0])), Math.hypot(...less(marks[i][1], marks[i][0])) / 1.95) : p.w));
+    for (const [k, [px, py, pr]] of scene.plants.entries()) {
+      const c = [px * cam.width, py * cam.width], far = at.map((a, i) => Math.hypot(...less(c, a)) / size[i]), i = far.indexOf(Math.min(...far)), near = lay.spots[names[i]], z = P / size[i];
+      const p = move([near.x, near.y], less(c, at[i]), z), r = Math.max(0.12 * P, Math.min(0.9 * P, 1.5 * pr * cam.width * z)), space = Math.min(...spots.map((s) => away(p, s.q)));
+      if (space < 0.1 * P) continue; // under a tree, or so close that nobody can tell
+      const R = Math.min(r, space / 0.95);
+      if (R > 0.3 * P) tree(...p, R * 0.62, k); else trees.push([...p, R]);
+      room.push([p[0] - R, p[1] - R], [p[0] + R, p[1] + R]);
+    }
+  }
   const free = (l) => !off.some((f) => f(l)), bare = trees.filter(([x, y, r]) => clear([x, y], r * 0.8));
-  return { ...lay, trees: bare, strips, islands, walls, lights, room, dashes: lay.dashes.filter((l) => free(l)), beside: lay.beside.filter(free) };
+  return { ...lay, trees: bare, strips, islands, walls, lights, room, dashes: lay.dashes.filter((l) => free(l) && bare.every(([x, y, r]) => Math.hypot(l[0] - x, l[1] - y) > r + 0.1 * P)), beside: lay.beside.filter(free) };
 }
 
 // How far the painted lines lean along the row, for every step across it.

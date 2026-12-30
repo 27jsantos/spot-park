@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { page, backBtn, titleSt, subSt, bigBtn, NAVY } from "./LotMap";
-import { scanLot, kept, toCheck, compareText, newSpot, dotAt } from "./lotScan";
+import { scanLot, kept, toCheck, compareText, newSpot, dotAt, tapTree } from "./lotScan";
 
 // "How many spots does it have?" for a new lot: type it, let the AI scan a photo, or do both and compare.
 // The owner checks every spot the AI isn't sure about before anything counts.
@@ -26,7 +26,7 @@ async function shrink(file) {
   return { blob, url: URL.createObjectURL(blob), ratio: c.width / c.height };
 }
 
-function Photo({ photo, spots, active, onDot, onAdd, onPick }) {
+function Photo({ photo, spots, active, onDot, onAdd, onPick, plants }) {
   if (!photo) return (
     <button type="button" onClick={onPick} style={{ width: "100%", aspectRatio: "2", borderRadius: 18, border: "2px dashed #7F95C4", background: "transparent", color: "#FFFFFF", cursor: "pointer", fontSize: 15, fontWeight: 700, lineHeight: 1.4, padding: 20 }}>
       <span style={{ display: "block", fontSize: 34 }}>📷</span>Add A Photo From Where<br />Your Camera Will Be
@@ -36,7 +36,10 @@ function Photo({ photo, spots, active, onDot, onAdd, onPick }) {
   return (
     <div onClick={tap} style={{ position: "relative", width: `min(100%, ${Math.round(440 * photo.ratio)}px)`, aspectRatio: String(photo.ratio), margin: "0 auto", borderRadius: 18, overflow: "hidden", cursor: onAdd ? "crosshair" : "default" }}>
       <img src={photo.url} alt="Your lot" style={{ width: "100%", height: "100%", display: "block" }} />
-      {(spots || []).map((s, i) => {
+      {plants && <svg viewBox={`0 0 1 ${1 / photo.ratio}`} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none" }}>
+        {plants.map(([x, y, r], i) => <circle key={i} cx={x} cy={y} r={Math.max(r, 0.014)} fill="rgba(34,197,94,.55)" stroke="#FFFFFF" strokeWidth=".003" />)}
+      </svg>}
+      {(plants ? [] : spots || []).map((s, i) => {
         if (!s.keep && i !== active) return null;
         const p = dotAt(s), q = !s.checked, on = i === active, size = on ? 30 : q ? 22 : 14;
         const dot = { position: "absolute", left: p.x + "%", top: p.y + "%", width: size, height: size, transform: "translate(-50%,-50%)", borderRadius: "50%", boxSizing: "border-box", border: (on ? 3 : 2) + "px solid #FFFFFF", background: q ? GOLD : s.keep ? "#22C55E" : "#DC2626", color: NAVY, fontSize: on ? 16 : 12, fontWeight: 900, lineHeight: 1, padding: 0, display: "flex", alignItems: "center", justifyContent: "center", zIndex: on ? 2 : 1 };
@@ -49,10 +52,11 @@ function Photo({ photo, spots, active, onDot, onAdd, onPick }) {
 }
 
 export default function LotSpots({ start, onBack, onDone }) {
-  const [view, setView] = useState("main"); // main, check, done
+  const [view, setView] = useState("main"); // main, check, done, trees
   const [typed, setTyped] = useState(start && start.typed ? String(start.typed) : "");
   const [photo, setPhoto] = useState((start && start.photo) || null);
   const [spots, setSpots] = useState((start && start.spots) || null);
+  const [plants, setPlants] = useState((start && start.plants) || []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [active, setActive] = useState(-1);
@@ -69,15 +73,15 @@ export default function LotSpots({ start, onBack, onDone }) {
     const f = e.target.files[0]; e.target.value = "";
     if (!f) return;
     const mine = ++run.current, here = () => alive.current && run.current === mine;
-    setError(""); setSpots(null); setBusy(true);
+    setError(""); setSpots(null); setPlants([]); setBusy(true);
     try {
       const p = await shrink(f).catch(() => { throw new Error("That photo couldn't be opened. Try a JPG or PNG."); });
       if (!here()) return;
       setPhoto(p);
-      const found = await scanLot(p.blob, "image/jpeg", () => !here());
+      const { spots: found, plants: trees } = await scanLot(p.blob, "image/jpeg", () => !here());
       if (!here()) return;
       if (!found.length) throw new Error("The AI didn't find any spots. Try again when more cars are parked, or type the number in.");
-      setSpots(found);
+      setSpots(found); setPlants(trees);
     } catch (err) { if (here()) setError(err.message); }
     if (here()) setBusy(false);
   }
@@ -87,9 +91,9 @@ export default function LotSpots({ start, onBack, onDone }) {
     const next = spots.map((s, i) => (i === active ? { ...s, keep, checked: true } : s));
     setSpots(next); setActive(next.findIndex((s) => !s.checked));
   }
-  const finish = (total) => onDone({ total, typed: n || null, spots, photo });
+  const finish = (total) => onDone({ total, typed: n || null, spots, photo, plants });
 
-  const sub = { main: "How Many Spots Does It Have?", check: `${count} Spots  •  ${left} To Check`, done: "Your Spots Are Ready" }[view];
+  const sub = { main: "How Many Spots Does It Have?", check: `${count} Spots  •  ${left} To Check`, done: "Your Spots Are Ready", trees: plants.length === 1 ? "1 Tree Or Bush" : `${plants.length} Trees And Bushes` }[view];
   const soft = { height: 44, borderRadius: 11, border: "none", background: "#EEF2F7", color: NAVY, fontWeight: 800, cursor: "pointer" };
   const half = { flex: 1, minWidth: 0, display: "flex", flexDirection: "column", alignItems: "center", gap: 10 };
   const label = { fontSize: 15, fontWeight: 800, color: "#4B5563" };
@@ -101,15 +105,16 @@ export default function LotSpots({ start, onBack, onDone }) {
     <div style={{ ...page, position: "fixed", inset: 0, zIndex: 3000, overflowY: "auto", alignItems: "flex-start" }}>
       <style>{css}</style>
       <div className="ls-wrap">
-        <button type="button" style={{ ...backBtn, alignSelf: "flex-start", marginBottom: 14 }} onClick={() => (view === "main" ? onBack() : setView("main"))}>← Back</button>
-        <h1 style={titleSt}>{view === "check" ? "Check Your Spots" : "Add A New Lot"}</h1>
+        <button type="button" style={{ ...backBtn, alignSelf: "flex-start", marginBottom: 14 }} onClick={() => (view === "main" ? onBack() : setView(view === "trees" ? "done" : "main"))}>← Back</button>
+        <h1 style={titleSt}>{view === "check" ? "Check Your Spots" : view === "trees" ? "Check Your Trees" : "Add A New Lot"}</h1>
         <div style={subSt}>{sub}</div>
         <input ref={file} type="file" accept="image/*" onChange={onFile} aria-label="Lot photo" style={{ position: "absolute", width: 1, height: 1, opacity: 0 }} tabIndex={-1} />
         <div className="ls-two">
           <div className="ls-pic" style={{ width: "100%" }}>
             <Photo photo={photo} spots={spots} active={view === "check" ? active : -1} onPick={pick}
               onDot={view === "check" ? setActive : null}
-              onAdd={view === "check" && adding ? (x, y) => { setSpots([...spots, newSpot(kept(spots), x, y)]); setAdding(false); } : null} />
+              plants={view === "trees" ? plants : null}
+              onAdd={view === "trees" ? (x, y) => setPlants(tapTree(plants, x, y, photo.ratio)) : view === "check" && adding ? (x, y) => { setSpots([...spots, newSpot(kept(spots), x, y)]); setAdding(false); } : null} />
           </div>
           <div className="ls-side">
             {view === "main" && (<>
@@ -163,6 +168,11 @@ export default function LotSpots({ start, onBack, onDone }) {
               </div>
               <button type="button" style={btn(GREEN)} onClick={() => finish(count)}>Use {count} Spots</button>
               {n > 0 && n !== count && <button type="button" style={btn("transparent", { border: "2px solid #FFFFFF" })} onClick={() => finish(n)}>Use My {n} Instead</button>}
+              {photo && <button type="button" style={btn("transparent", { border: "2px solid #FFFFFF" })} onClick={() => setView("trees")}>Add Or Remove Trees</button>}
+            </>)}
+            {view === "trees" && (<>
+              <div style={{ fontSize: 16, fontWeight: 800, lineHeight: 1.35 }}>Tap A Tree To Remove It<br />Tap An Empty Place To Add One</div>
+              <button type="button" style={btn(GREEN)} onClick={() => setView("done")}>Done</button>
             </>)}
           </div>
         </div>
