@@ -531,6 +531,9 @@ function dress(lay, names, scene, cam) {
       const c = [px * cam.width, py * cam.width], far = at.map((a, i) => Math.hypot(...less(c, a)) / size[i]), i = far.indexOf(Math.min(...far)), near = lay.spots[names[i]], z = P / size[i];
       const p = move([near.x, near.y], less(c, at[i]), z), r = Math.max(0.12 * P, Math.min(0.9 * P, 1.5 * pr * cam.width * z)), space = Math.min(...spots.map((s) => away(p, s.q)));
       if (space < 0.1 * P) continue; // under a tree, or so close that nobody can tell
+      // Between two rows with a lane is where cars drive: there it is only a branch hanging over it. Between two rows that touch it can be a real plant.
+      const ahead = spots.map((s) => { const v = less([s.x, s.y], p), d = Math.hypot(...v) || 1; return d < 3.2 * P ? dot(v, near.h) / d : 0; });
+      if (space > 0.3 * P && Math.max(...ahead) > 0.75 && Math.min(...ahead) < -0.75) continue;
       const R = Math.min(r, space / 0.95);
       if (R > 0.3 * P) tree(...p, R * 0.62, k); else trees.push([...p, R]);
       room.push([p[0] - R, p[1] - R], [p[0] + R, p[1] + R]);

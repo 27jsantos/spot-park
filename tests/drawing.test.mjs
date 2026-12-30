@@ -207,6 +207,13 @@ run("trees found in the photo: near the right spot, never on a spot or a car, an
     for (const [x, y] of d.scene.trees || []) for (const c of d.cars) must(!inside([x * d.scale + d.left, y * d.scale + d.top], c.q), n + ": a car under a tree");
   }
 });
+run("no tree stands in the lane between two rows", () => {
+  const l = made(0, 2, 8), far = { ...l }, ys = [...new Set(l.boxes.map((b) => b[1]))].sort((a, b) => a - b), mid = (ys[0] + ys[ys.length - 1] + (l.boxes[0][3] - l.boxes[0][1])) / 2;
+  const cam = { ...camOf(l), key: "lane" }, plain = lotDrawing(cam), at = (y) => l.boxes.slice(0, 8).map(([a, , c]) => [(a + c) / 2 / l.width, y / l.width, 0.01]);
+  const rows = [...new Set(plain.spots.map((s) => Math.round(s.y)))].sort((a, b) => a - b), gap = rows[rows.length - 1] - rows[0];
+  const d = lotDrawing({ ...cam, key: "lane2", scene: { plants: [...at(mid), ...at(ys[0] - 30)] } }), y = (t) => t[1] * d.scale + d.top, top = Math.min(...d.spots.map((s) => s.y)), low = Math.max(...d.spots.map((s) => s.y));
+  if (gap > 2.6 * plain.spots[0].wide) must((d.scene.trees || []).every((t) => y(t) < top || y(t) > low), "a tree in the lane");
+});
 run("a plan that doesn't fit the boxes is not used", () => { const l = made(0, 2, 8); check("short plan", camOf(l, l.boxes, l.plan.slice(1))); });
 run("two cameras: each has its own drawing, and the counts add up", () => {
   const a = camOf(LOTS.examples.staff), b = camOf(made(0, 2, 6));
