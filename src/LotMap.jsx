@@ -201,6 +201,9 @@ export default function LotMap({ lot, onBack, canEdit, onEdit, driver }) {
   const pickIn = (cam) => (pick && pick.cam === cam.key ? pick.i : null);
   const choose = (cam) => (i) => setPick({ cam: cam.key, i });
   const pickedCam = pick && cams.find((c) => c.key === pick.cam);
+  // The picked spot. Maps can only drive to the lot, so the diagram covers the last part. Nobody holds the spot, so say so when it fills up.
+  const spotName = pickedCam && !noCount ? spotNames(pickedCam)[pick.i] : null;
+  const spotTaken = !!spotName && !pickedCam.preds[pick.i].empty;
 
   function takeMe() {
     if (noCount || !live) return;
@@ -289,14 +292,21 @@ export default function LotMap({ lot, onBack, canEdit, onEdit, driver }) {
         {live ? <div style={{ display: "flex", justifyContent: "center", gap: 18, margin: "12px 0 10px" }}>
           {leg("#22C55E", "Open")}{leg("#DC2626", "Taken")}{showsMoving && leg(BLUE, "Moving")}{offSpot > 0 && leg(ORANGE, offSpot + " Not In A Spot")}{leg(GOLD, "Your Spot")}
         </div> : <div style={{ height: 14 }} />}
-        {live && !noCount && pickedCam && (
+        {live && spotTaken && (
+          <div role="status" style={card}>
+            <div style={{ color: "#B42318", fontSize: 22, fontWeight: 900 }}>Spot {spotName} Was Just Taken</div>
+            <div style={{ fontSize: 13, fontWeight: 700, marginTop: 2 }}>Press Take Me To A Spot to pick another one.</div>
+          </div>
+        )}
+        {live && spotName && !spotTaken && (
           <div style={card}>
-            <div style={{ color: NAVY, fontSize: 22, fontWeight: 900 }}>Your Spot: {spotNames(pickedCam)[pick.i]}</div>
-            <div style={{ fontSize: 13, fontWeight: 700, marginTop: 2 }}>{(many ? pickedCam.name.replace(/ camera$/i, "") + " Camera • " : "") + "Row " + String(spotNames(pickedCam)[pick.i] || "").replace(/[0-9]/g, "")}{photos.length ? " • Same Spot On The Camera And The Diagram" : ""}</div>
+            <div style={{ color: NAVY, fontSize: 22, fontWeight: 900 }}>Your Spot: {spotName}</div>
+            <div style={{ fontSize: 13, fontWeight: 700, marginTop: 2 }}>{(many ? pickedCam.name.replace(/ camera$/i, "") + " Camera • " : "") + "Row " + spotName.replace(/[0-9]/g, "")}{photos.length ? " • Same Spot On The Camera And The Diagram" : ""}</div>
+            {lot.latitude && lot.longitude && <div style={{ fontSize: 13, fontWeight: 700, marginTop: 6, lineHeight: 1.4 }}>Maps takes you to the lot. Then use the diagram to find {spotName}. The spot isn't held for you.</div>}
           </div>
         )}
         {live && <button type="button" disabled={noCount} style={{ ...bigBtn(noCount ? "#64748B" : GREEN), ...(noCount ? { cursor: "default" } : {}) }} onClick={takeMe}>Take Me To A Spot</button>}
-        {dirUrl && <a href={dirUrl} target="_blank" rel="noreferrer" style={bigBtn("#3B6FE0")}>Get Directions To Lot</a>}
+        {dirUrl && <a href={dirUrl} target="_blank" rel="noreferrer" style={bigBtn("#3B6FE0")}>{spotName && !spotTaken ? "Get Directions To Spot " + spotName : "Get Directions To Lot"}</a>}
         {canEdit && (
           <>
             <button type="button" style={bigBtn("#3B4F73")} onClick={onEdit}>Edit Lot Setup</button>
