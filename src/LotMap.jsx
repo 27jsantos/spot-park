@@ -130,20 +130,25 @@ function MiniDiagram({ cams }) {
 // waiting = no camera yet, so every spot is gray with its name.
 function CamDiagram({ cam, pick, onPick, waiting, cars }) {
   const [box, room] = useRoom({ width: 340 });
-  const d = lotDrawing(cam, { width: room.width, most: 60, cars }, 30); // a very wide lot slides sideways, so its spots stay big enough to tap
+  // The whole lot is on the screen first, like the owner sees it. A wide lot also has a bigger view that slides sideways, with spots big enough to tap.
+  const [near, setNear] = useState(false);
+  const big = lotDrawing(cam, { width: room.width, most: 60, cars }, 30), wide = big.width > room.width + 1;
+  const d = wide && !near ? lotDrawing(cam, { width: room.width, most: 60, cars }) : big;
+  // The bigger view starts at the picked spot, or in the middle.
+  useEffect(() => {
+    if (!near || !box.current) return;
+    const s = d.spots.find((x) => x.i === pick);
+    box.current.scrollLeft = (s ? s.x : d.width / 2) - room.width / 2;
+  }, [near]);
   return (
-    <div style={{ background: PAVED, borderRadius: 14, boxSizing: "border-box", width: "100%", overflow: "hidden", paddingBottom: waiting ? 0 : 10 }}>
+    <div style={{ background: PAVED, borderRadius: 14, boxSizing: "border-box", width: "100%", overflow: "hidden" }}>
       {!d.spots.length && <div style={{ color: "#FFFFFF", textAlign: "center", fontWeight: 700, padding: 20 }}>No Spots Found Yet</div>}
       <div ref={box} style={{ overflowX: "auto" }}>
         <svg width={d.width} height={d.height} style={{ display: "block" }} role="group" aria-label="Lot from above">
           <LotArt d={d} pick={pick} onPick={onPick} waiting={waiting} />
         </svg>
       </div>
-      {!waiting && d.spots.length > 0 && (
-        <div style={{ display: "flex", justifyContent: "center", marginTop: 4 }}>
-          <span style={{ background: GOLD, color: NAVY, borderRadius: 8, padding: "5px 18px", fontWeight: 900, fontSize: 13 }}>Entrance</span>
-        </div>
-      )}
+      {wide && <button type="button" onClick={() => setNear(!near)} style={{ display: "block", width: "100%", minHeight: 44, border: "none", borderTop: "1px solid #41639F", borderRadius: 0, boxShadow: "none", background: "#2B4378", color: "#FFFFFF", fontSize: 14, fontWeight: 800, cursor: "pointer" }}>{near ? "Show The Whole Lot" : "Zoom In"}</button>}
     </div>
   );
 }
@@ -188,8 +193,10 @@ export default function LotMap({ lot, onBack, canEdit, onEdit }) {
   const total = camNow && camNow.total > 0 ? camNow.total : ownerTotal;
   // Which cameras the guide speaks about. The drawing shows these cars to the owner, while the cameras are live.
   const shown = curCam ? [curCam] : curTab === "all" ? photos : curTab === "diagram" && canEdit && !noCount ? cams || [] : [];
-  const offSpot = shown.reduce((n, c) => n + c.offSpot.length, 0);
-  const showsMoving = shown.some((c) => c.moving.length > 0);
+  // Drivers get the drawing with open and taken spots only. Passing cars and cars outside a spot are for the owner and their team.
+  const staff = canEdit || photos.length > 0;
+  const offSpot = staff ? shown.reduce((n, c) => n + c.offSpot.length, 0) : 0;
+  const showsMoving = staff && shown.some((c) => c.moving.length > 0);
   const pickIn = (cam) => (pick && pick.cam === cam.key ? pick.i : null);
   const choose = (cam) => (i) => setPick({ cam: cam.key, i });
   const pickedCam = pick && cams.find((c) => c.key === pick.cam);
