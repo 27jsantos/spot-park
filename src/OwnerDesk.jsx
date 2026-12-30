@@ -5,6 +5,7 @@ import { supabase } from "./supabaseClient";
 import { loadOwnerStats } from "./ownerStats";
 import { loadUsual } from "./insights";
 import LotSetup from "./LotSetup";
+import CameraSetup from "./CameraSetup";
 import Insights from "./OwnerInsights";
 import OwnerWall from "./OwnerWall";
 import Screens from "./OwnerScreens";
@@ -41,7 +42,7 @@ export default function OwnerDesk({ user, name, onAddLot, adding, onStopAdding, 
   const [stats, setStats] = useState(null);
   const [usual, setUsual] = useState(null); // what a usual day looks like, per lot (see insights.js)
   const [error, setError] = useState("");
-  const [setup, setSetup] = useState(null); // the lot whose Lot Setup is open
+  const [setup, setSetup] = useState(null); // the lot whose Lot Setup (or camera setup, with "camera: true") is open
   const [example, setExampleState] = useState(!!user.user_metadata?.example_lots); // an owner with lots pressed "See Example Lots"
   const [focus, setFocus] = useState(null); // id of the lot on the Overview
 
@@ -153,10 +154,10 @@ export default function OwnerDesk({ user, name, onAddLot, adding, onStopAdding, 
       <main className="ow-main">
         <BellSpot.Provider value={<OwnerBell log={alerts} onSeen={sawAlerts} stats={stats} extras={news} onPick={openAlert} inExample={inExample} />}>
         {adding && <div className="ow-embed">{adding}</div>}
-        {!adding && setup && <div className="ow-embed"><LotSetup lot={setup} onClose={(saved) => { setSetup(null); if (saved) load(); }} /></div>}
+        {!adding && setup && <div className="ow-embed">{setup.camera ? <CameraSetup lot={setup} onDone={() => { setSetup(null); load(); }} /> : <LotSetup lot={setup} onClose={(saved) => { setSetup(null); if (saved) load(); }} />}</div>}
         {show === "overview" && <Overview {...shared} error={error} focus={focus} setFocus={setFocus} reload={load} onScreens={() => go("screens")} onWall={openWall} onExample={() => setExample(true)} />}
         {show === "screens" && <Screens {...shared} error={error} watch={(lot) => { setFocus(lot.id); go("overview"); }} />}
-        {show === "lots" && <Lots {...shared} error={error} setOpen={setOpen} removeLot={removeLot} watch={(lot) => { setFocus(lot.id); go("overview"); }} setUp={setSetup} reload={load} />}
+        {show === "lots" && <Lots {...shared} error={error} setOpen={setOpen} removeLot={removeLot} watch={(lot) => { setFocus(lot.id); go("overview"); }} setUp={(lot, what) => setSetup(what === "camera" ? { ...lot, camera: true } : lot)} reload={load} />}
         {show === "count" && <Count {...shared} error={error} />}
         {show === "insights" && <Insights {...shared} error={error} focus={focus} />}
         {show === "reports" && <Reports {...shared} error={error} />}
