@@ -56,12 +56,14 @@ async function addPhotos(cams) {
 }
 
 // Every live camera of a lot, in camera order. Empty list = no camera is sending.
-export async function fetchLiveCams(lotId) {
+// photos: false = don't even ask for the photos (the driver side).
+export async function fetchLiveCams(lotId, { photos = true } = {}) {
   try {
     const id = String(lotId);
     const { data, error } = await supabase.from("lot_live").select("*").or(`lot_id.eq.${id},lot_id.like.${id}:*`);
     if (error || !data) return [];
-    return addPhotos(data.map(toCam).filter(Boolean).sort((a, b) => a.order - b.order));
+    const cams = data.map(toCam).filter(Boolean).sort((a, b) => a.order - b.order);
+    return photos ? addPhotos(cams) : cams;
   } catch (e) {
     return [];
   }

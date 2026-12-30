@@ -153,7 +153,8 @@ function CamDiagram({ cam, pick, onPick, waiting, cars }) {
   );
 }
 
-export default function LotMap({ lot, onBack, canEdit, onEdit }) {
+// driver: opened from the driver side. Everyone gets the drawing there, never the camera, also an owner or team member who is looking for a spot.
+export default function LotMap({ lot, onBack, canEdit, onEdit, driver }) {
   const [layout] = useState(() => loadLayout(lot));
   const [cams, setCams] = useState([]); // live cameras from the Lot Box
   const [tab, setTab] = useState(null); // "all" | camera key | "diagram"
@@ -170,14 +171,14 @@ export default function LotMap({ lot, onBack, canEdit, onEdit }) {
   useEffect(() => { window.scrollTo(0, 0); }, []);
   useEffect(() => {
     let alive = true;
-    const pull = async () => { const c = await fetchLiveCams(lot.id); if (alive) { setCams(c); setTick((n) => n + 1); } };
+    const pull = async () => { const c = await fetchLiveCams(lot.id, { photos: !driver }); if (alive) { setCams(c); setTick((n) => n + 1); } };
     pull();
     const t = setInterval(pull, 15000);
     return () => { alive = false; clearInterval(t); };
-  }, [lot.id]);
+  }, [lot.id, driver]);
 
   const many = cams.length > 1;
-  const photos = cams.filter((c) => c.uri); // photos are only for the owner and their team; everyone else gets the diagram
+  const photos = driver ? [] : cams.filter((c) => c.uri); // photos are only for the owner and their team; everyone else gets the diagram
   const keys = photos.map((c) => c.key);
   const curTab = tab === "diagram" || (tab === "all" && photos.length > 1) || keys.includes(tab) ? tab : photos.length > 1 ? "all" : keys[0] || "diagram";
   const curCam = photos.find((c) => c.key === curTab);
@@ -192,9 +193,9 @@ export default function LotMap({ lot, onBack, canEdit, onEdit }) {
   const open = camNow && camNow.total > 0 ? camNow.open : ownerOpen || 0;
   const total = camNow && camNow.total > 0 ? camNow.total : ownerTotal;
   // Which cameras the guide speaks about. The drawing shows these cars to the owner, while the cameras are live.
-  const shown = curCam ? [curCam] : curTab === "all" ? photos : curTab === "diagram" && canEdit && !noCount ? cams || [] : [];
+  const shown = curCam ? [curCam] : curTab === "all" ? photos : curTab === "diagram" && canEdit && !driver && !noCount ? cams || [] : [];
   // Drivers get the drawing with open and taken spots only. Passing cars and cars outside a spot are for the owner and their team.
-  const staff = canEdit || photos.length > 0;
+  const staff = !driver && (canEdit || photos.length > 0);
   const offSpot = staff ? shown.reduce((n, c) => n + c.offSpot.length, 0) : 0;
   const showsMoving = staff && shown.some((c) => c.moving.length > 0);
   const pickIn = (cam) => (pick && pick.cam === cam.key ? pick.i : null);
@@ -224,7 +225,7 @@ export default function LotMap({ lot, onBack, canEdit, onEdit }) {
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
           <button type="button" onClick={onBack} style={backBtn}>← Back</button>
           <span style={{ display: "inline-flex", alignItems: "center", gap: 6, background: noCount || !live ? "#E5E7EB" : "#DDF5E5", color: noCount || !live ? "#374151" : "#0E6B2E", fontWeight: 800, fontSize: 12, borderRadius: 20, padding: "5px 10px" }}>
-            <span style={{ width: 8, height: 8, borderRadius: 4, background: noCount || !live ? "#6B7280" : GREEN, display: "block" }} />{offline ? "Camera Offline" : dark ? "Too Dark To See" : live ? "Live Camera" : "No Camera Yet"}
+            <span style={{ width: 8, height: 8, borderRadius: 4, background: noCount || !live ? "#6B7280" : GREEN, display: "block" }} />{offline ? "Camera Offline" : dark ? "Too Dark To See" : live ? (driver ? "Live Now" : "Live Camera") : "No Camera Yet"}
           </span>
         </div>
         <h1 style={titleSt}>{live ? "Live Lot View" : "Lot Details"}</h1>
@@ -270,7 +271,7 @@ export default function LotMap({ lot, onBack, canEdit, onEdit }) {
                 {cams.map((c) => (
                   <div key={c.key}>
                     {many && <div style={{ fontSize: 14, fontWeight: 800, marginBottom: 4 }}>{c.name}</div>}
-                    <CamDiagram cam={c} pick={pickIn(c)} onPick={noCount ? undefined : choose(c)} cars={canEdit && !noCount} />
+                    <CamDiagram cam={c} pick={pickIn(c)} onPick={noCount ? undefined : choose(c)} cars={canEdit && !driver && !noCount} />
                   </div>
                 ))}
               </div>

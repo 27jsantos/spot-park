@@ -162,7 +162,7 @@ export default function LiveParking({ onBack, onListLot, isAdmin }) {
     return <LotSetup lot={editLot} onClose={(saved) => { const l = editLot; setEditLot(null); if (saved) setMapLot(l); }} />;
   }
   if (mapLot) {
-    return <LotMap lot={mapLot} onBack={() => setMapLot(null)} canEdit={isAdmin} onEdit={() => { setEditLot(mapLot); setMapLot(null); }} />;
+    return <LotMap driver lot={mapLot} onBack={() => setMapLot(null)} canEdit={isAdmin} onEdit={() => { setEditLot(mapLot); setMapLot(null); }} />;
   }
 
   return (
