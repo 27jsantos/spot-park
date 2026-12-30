@@ -17,6 +17,7 @@ const CAMS = [ // id, name, photo, how busy, minutes since the last scan
   { id: 3, name: "Pool Deck", busy: 1.05, ...PHOTOS.pool, ...DRAWINGS.pool },
   { id: 4, name: "Conference Center", busy: 0.8, ...PHOTOS.conference, ...DRAWINGS.conference },
   { id: 5, name: "Staff Lot", busy: 0.79, late: 48, ...PHOTOS.staff, ...DRAWINGS.staff },
+  { id: 6, name: "Overflow Lot", busy: 0.25, ...PHOTOS.overflow, ...DRAWINGS.overflow },
 ];
 const minute = 60000, hour = 60 * minute, day = 24 * hour;
 const iso = (t) => new Date(t).toISOString();
@@ -63,10 +64,7 @@ CAMS.forEach((c) => {
 });
 
 const db = {
-  parking_lots: [
-    ...CAMS.map((c) => ({ id: c.id, name: c.name, total_spots: c.n, open_spots: c.taken.filter((x) => !x).length, updated_at: iso(start) })),
-    { id: 6, name: "Overflow Field", total_spots: 200, open_spots: 162, updated_at: iso(start - 95 * minute) },
-  ].map((l) => ({ ...l, ...PLACES[l.id], owner_id: "demo", address: `${l.id * 100} Example Avenue`, price: 6, hours: "6 AM – 11 PM" })),
+  parking_lots: CAMS.map((c) => ({ id: c.id, name: c.name, total_spots: c.n, open_spots: c.taken.filter((x) => !x).length, updated_at: iso(start) })).map((l) => ({ ...l, ...PLACES[l.id], owner_id: "demo", address: `${l.id * 100} Example Avenue`, price: 6, hours: "6 AM – 11 PM" })),
   lot_team: [
     ["manager", "Manager", 160], ["security", "Manager", 121], ["frontdesk", "Viewer", 88], ["valet", "Viewer", 40], ["events", "Viewer", 9],
   ].map(([name, role, days], i) => ({ id: i + 1, owner_id: "demo", email: `${name}@example.com`, role, created_at: iso(start - days * day) })),

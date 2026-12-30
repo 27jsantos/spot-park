@@ -20,7 +20,7 @@ export async function scanLot(body, contentType, stopped = () => false) {
   while (Date.now() < end && !stopped()) {
     await sleep(2000);
     const { data } = await supabase.from("lot_scans").select("status, found").eq("id", ask.data.id).single();
-    if (data && data.status === "done") return { spots: (data.found || []).map((s) => ({ box: s.box, sure: !!s.sure, keep: true, checked: !!s.sure })), plants: data.found?.[0]?.plants || [] };
+    if (data && data.status === "done") return { spots: (data.found || []).map((s) => ({ box: s.box, taken: s.taken, sure: !!s.sure, keep: true, checked: !!s.sure })), plants: data.found?.[0]?.plants || [] };
     if (data && data.status === "failed") throw new Error("The AI couldn't read that photo. Try another one.");
   }
   throw new Error(SCAN_OFFLINE);
@@ -62,6 +62,6 @@ export const dotAt = (s) => ({ x: Math.min(97.5, Math.max(2.5, ((s.box[0] + s.bo
 export async function saveLotSpots(lotId, typed, spots, ratio, plants) {
   const list = kept(spots).map((s, i) => ({ name: String(i + 1), box: s.box, ...(ratio ? { ratio: Math.round(ratio * 1000) / 1000 } : {}) }));
   if (list.length && plants?.length) list[0].plants = plants; // the trees travel with the first spot
-  const { error } = await supabase.from("lot_spots").insert({ lot_id: lotId, typed_total: typed || null, spots: list });
+  const { error } = await supabase.from("lot_spots").upsert({ lot_id: lotId, cam_order: 1, typed_total: typed || null, spots: list, updated_at: new Date().toISOString() }); // a rescan replaces the old spots
   return !error;
 }

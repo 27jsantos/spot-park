@@ -1,5 +1,5 @@
 // Website home for lot owners and their team, laid out like desktop software:
-// side menu on the left, one page at a time on the right (Overview, Lots, Reports, Team, Billing).
+// side menu on the left, one page at a time on the right (Overview, All Screens, Lots, Reports, Team, Billing).
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "./supabaseClient";
 import { loadOwnerStats } from "./ownerStats";
@@ -7,6 +7,7 @@ import { loadUsual } from "./insights";
 import LotSetup from "./LotSetup";
 import Insights from "./OwnerInsights";
 import OwnerWall from "./OwnerWall";
+import Screens from "./OwnerScreens";
 import ExampleDesk from "./ExampleDesk";
 import { Overview, Lots, Count, Reports, Team, Billing } from "./OwnerPages";
 import OwnerBell, { BellSpot, useLotAlerts } from "./OwnerBell";
@@ -14,6 +15,7 @@ import "./ownerDesk.css";
 
 const PAGES = [
   ["overview", "Overview", <path d="M3 13h7V3H3zM14 21h7V11h-7zM3 21h7v-4H3zM14 7h7V3h-7z" />],
+  ["screens", "All Screens", <path d="M3 4h8v7H3zM13 4h8v7h-8zM3 13h8v7H3zM13 13h8v7h-8z" />],
   ["lots", "Lots", <path d="M3 5h18M3 12h18M3 19h18M8 5v14" />],
   ["count", "Car Count", <path d="M4 16v-4l2-5h12l2 5v4zM4 12h16M6 16v3M18 16v3M7.5 14h.01M16.5 14h.01" />],
   ["insights", "Insights", <path d="M9 18h6M10 21h4M12 3a6 6 0 00-3.5 10.9V16h7v-2.1A6 6 0 0012 3z" />],
@@ -152,8 +154,9 @@ export default function OwnerDesk({ user, name, onAddLot, adding, onStopAdding, 
         <BellSpot.Provider value={<OwnerBell log={alerts} onSeen={sawAlerts} stats={stats} extras={news} onPick={openAlert} inExample={inExample} />}>
         {adding && <div className="ow-embed">{adding}</div>}
         {!adding && setup && <div className="ow-embed"><LotSetup lot={setup} onClose={(saved) => { setSetup(null); if (saved) load(); }} /></div>}
-        {show === "overview" && <Overview {...shared} error={error} focus={focus} setFocus={setFocus} onWall={openWall} onExample={() => setExample(true)} />}
-        {show === "lots" && <Lots {...shared} error={error} setOpen={setOpen} removeLot={removeLot} watch={(lot) => { setFocus(lot.id); go("overview"); }} setUp={setSetup} />}
+        {show === "overview" && <Overview {...shared} error={error} focus={focus} setFocus={setFocus} reload={load} onScreens={() => go("screens")} onWall={openWall} onExample={() => setExample(true)} />}
+        {show === "screens" && <Screens {...shared} error={error} watch={(lot) => { setFocus(lot.id); go("overview"); }} />}
+        {show === "lots" && <Lots {...shared} error={error} setOpen={setOpen} removeLot={removeLot} watch={(lot) => { setFocus(lot.id); go("overview"); }} setUp={setSetup} reload={load} />}
         {show === "count" && <Count {...shared} error={error} />}
         {show === "insights" && <Insights {...shared} error={error} focus={focus} />}
         {show === "reports" && <Reports {...shared} error={error} />}

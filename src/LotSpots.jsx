@@ -51,7 +51,7 @@ function Photo({ photo, spots, active, onDot, onAdd, onPick, plants }) {
   );
 }
 
-export default function LotSpots({ start, onBack, onDone }) {
+export default function LotSpots({ start, onBack, onDone, again }) {
   const [view, setView] = useState("main"); // main, check, done, trees
   const [typed, setTyped] = useState(start && start.typed ? String(start.typed) : "");
   const [photo, setPhoto] = useState((start && start.photo) || null);
@@ -108,7 +108,7 @@ export default function LotSpots({ start, onBack, onDone }) {
       <style>{css}</style>
       <div className="ls-wrap">
         <button type="button" style={{ ...backBtn, alignSelf: "flex-start", marginBottom: 14 }} onClick={() => (view === "main" ? onBack() : setView(view === "trees" && treesOk ? "done" : "main"))}>← Back</button>
-        <h1 style={titleSt}>{view === "check" ? "Check Your Spots" : view === "trees" ? "Check Your Trees" : "Add A New Lot"}</h1>
+        <h1 style={titleSt}>{view === "check" ? "Check Your Spots" : view === "trees" ? "Check Your Trees" : again ? "Rescan Your Lot" : "Add A New Lot"}</h1>
         <div style={subSt}>{sub}</div>
         <input ref={file} type="file" accept="image/*" onChange={onFile} aria-label="Lot photo" style={{ position: "absolute", width: 1, height: 1, opacity: 0 }} tabIndex={-1} />
         <div className="ls-two">

@@ -8,6 +8,7 @@ import { loadReport, hoursOf, lotDays, rowsToCsv, stayWords } from "./reports";
 import { loadLastDay, needsAttention, usualCarsByNow, versusUsual } from "./insights";
 import { CountBars, DayChart, DayBars, BusyTimes, busiestTime } from "./OwnerCharts";
 import OwnerMap from "./OwnerMap";
+import Rescan from "./Rescan";
 import { BellSpot } from "./OwnerBell";
 
 const dash = "—";
@@ -174,7 +175,8 @@ export function Gauges({ lots: every, stats, picked, onPick, most = 8 }) {
 // The live camera and the lot from above, for the lot that is picked.
 const seenCams = new Map(); // the last cameras loaded for each lot, so switching back is instant
 
-export function LiveScreens({ lot }) {
+// turn: a new number loads the newest scan right away.
+export function LiveScreens({ lot, turn }) {
   const [cams, setCams] = useState(null);
   const [key, setKey] = useState("");
   useEffect(() => {
@@ -184,7 +186,7 @@ export function LiveScreens({ lot }) {
     pull();
     const t = setInterval(pull, 15000);
     return () => { alive = false; clearInterval(t); };
-  }, [lot.id]);
+  }, [lot.id, turn]);
   if (!cams) return <div className="ow-duo"><div className="ow-panel wide"><div className="ow-view ow-empty">Loading the camera…</div></div></div>;
   if (!cams.length) return <div className="ow-duo"><div className="ow-panel wide"><h2>Live Camera</h2><div className="ow-empty"><b>No Camera On {lot.name} Yet</b>The open spots here are the number you type in on the Lots page.</div></div></div>;
   const cam = cams.find((c) => c.key === key) || cams[0];
@@ -213,7 +215,8 @@ export function LiveScreens({ lot }) {
   );
 }
 
-export function Overview({ user, lots, stats, usual, onAddLot, onWall, onExample, error, focus, setFocus }) {
+export function Overview({ user, lots, stats, usual, onAddLot, onWall, onExample, error, focus, setFocus, reload, onScreens }) {
+  const [turn, setTurn] = useState(0); // goes up after a rescan
   // Start on the lot you picked, or else the first one with a working camera.
   const lot = lots && (lots.find((l) => l.id === focus) || lots.find((l) => stats.byLot[String(l.id)]?.live) || lots[0]);
   const cur = lot && stats.byLot[String(lot.id)];
@@ -240,6 +243,7 @@ export function Overview({ user, lots, stats, usual, onAddLot, onWall, onExample
     <>
       <Head title="Overview" error={error}>
         {!lots.some((l) => stats.byLot[String(l.id)]?.live) && <button type="button" className="ow-btn" onClick={onExample}>See Example Lots</button>}
+        {many && <button type="button" className="ow-btn" onClick={onScreens}>See All Screens</button>}
         <button type="button" className="ow-btn" onClick={onWall}>Wall Screen</button>
         <button type="button" className="ow-btn main" onClick={onAddLot}>Add A New Lot</button>
       </Head>
@@ -247,8 +251,9 @@ export function Overview({ user, lots, stats, usual, onAddLot, onWall, onExample
       <div className="ow-sub" id="ow-live">
         <h2>{lot.name}</h2>
         {many && <LotPicker all={false} lots={lots} value={String(lot.id)} onChange={(id) => pick(lots.find((l) => String(l.id) === id))} />}
+        <Rescan lot={lot} className="ow-btn" onDone={() => { setTurn((n) => n + 1); return reload(); }} />
       </div>
-      <LiveScreens lot={lot} />
+      <LiveScreens lot={lot} turn={turn} />
       <Stats items={[
         cur.last ? ["Open, Last Count", num(cur.last.open), `Of ${num(cur.last.spots)}, ${countedAt(cur.last.at)}`] : ["Open Now", cur.open == null ? dash : num(cur.open), cur.open == null ? null : `Of ${num(cur.spots)} Spots`],
         cur.last ? ["How Full, Last Count", cur.last.full + "%", countedAt(cur.last.at)] : ["How Full", cur.full == null ? dash : cur.full + "%"],
@@ -276,7 +281,7 @@ export function Overview({ user, lots, stats, usual, onAddLot, onWall, onExample
   );
 }
 
-function LotDetail({ lot, stat, setOpen, removeLot, watch, setUp, onClose }) {
+function LotDetail({ lot, stat, setOpen, removeLot, watch, setUp, onClose, reload }) {
   const [draft, setDraft] = useState(String(lot.open_spots ?? 0));
   const [busy, setBusy] = useState(false);
   useEffect(() => { setDraft(String(lot.open_spots ?? 0)); }, [lot.id, lot.open_spots]);
@@ -303,6 +308,7 @@ function LotDetail({ lot, stat, setOpen, removeLot, watch, setUp, onClose }) {
         )}
         <div className="ow-stack" style={{ gap: 8 }}>
           <button type="button" className="ow-btn" onClick={() => watch(lot)}>Watch Live</button>
+          <Rescan lot={lot} className="ow-btn" onDone={reload} />
           {!lot.team && <button type="button" className="ow-btn" onClick={() => setUp(lot)}>Set Up Lot Map</button>}
           {!lot.team && <button type="button" className="ow-btn bad" onClick={async () => { if (await removeLot(lot)) onClose(); }}>Remove Lot</button>}
         </div>
@@ -343,7 +349,7 @@ function CameraWall({ lots, stats, watch, most = 6 }) {
   );
 }
 
-export function Lots({ user, lots, stats, usual, onAddLot, error, setOpen, removeLot, watch, setUp }) {
+export function Lots({ user, lots, stats, usual, onAddLot, error, setOpen, removeLot, watch, setUp, reload }) {
   const [find, setFind] = useState("");
   const [picked, setPicked] = useState(null);
   if (!lots) return <><Head title="Lots" error={error} />{!error && <Loading />}</>;
@@ -364,7 +370,7 @@ export function Lots({ user, lots, stats, usual, onAddLot, error, setOpen, remov
     <>
       <Head title="Lots" error={error}><button type="button" className="ow-btn main" onClick={onAddLot}>Add A New Lot</button></Head>
       {lots.length > 1 && <Stats items={companyStats(lots, stats, usual)} />}
-      {lot ? <div className="ow-split">{table}<LotDetail lot={lot} stat={stats.byLot[String(lot.id)]} setOpen={setOpen} removeLot={removeLot} watch={watch} setUp={setUp} onClose={() => setPicked(null)} /></div> : table}
+      {lot ? <div className="ow-split">{table}<LotDetail lot={lot} stat={stats.byLot[String(lot.id)]} setOpen={setOpen} removeLot={removeLot} watch={watch} setUp={setUp} reload={reload} onClose={() => setPicked(null)} /></div> : table}
       <CameraWall lots={shown} stats={stats} watch={watch} />
     </>
   );

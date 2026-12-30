@@ -4,6 +4,7 @@ import LotMap from "./LotMap";
 import LotSetup from "./LotSetup";
 import OwnerDashboard from "./OwnerDashboard";
 import BillingTeam from "./BillingTeam";
+import Rescan from "./Rescan";
 
 function ago(iso) {
   const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
@@ -92,6 +93,9 @@ export default function MyLiveLots() {
             <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
               <button type="button" style={{ ...small, minHeight: 44, background: "#0D2C64", color: "#FFFFFF" }} onClick={() => setLotView({ lot, mode: "setup" })}>Set Up Lot Map</button>
               <button type="button" style={{ ...small, minHeight: 44, background: "#16A34A", color: "#FFFFFF" }} onClick={() => setLotView({ lot, mode: "map" })}>View Lot Map</button>
+            </div>
+            <div style={{ marginTop: 8 }}>
+              <Rescan lot={lot} onDone={load} style={{ ...small, width: "100%", minHeight: 44, background: "#F5B800", color: "#0D2C64" }} noteStyle={{ color: "#000000", fontSize: 13, fontWeight: 700, textAlign: "center", margin: "8px 0 0" }} />
             </div>
             <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
               <button type="button" style={{ ...small, background: "#DC2626", color: "#FFFFFF" }} onClick={() => setOpen(lot, 0)}>Mark Full</button>
