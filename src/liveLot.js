@@ -2,6 +2,7 @@
 // The Lot Box saves each camera's newest scan in the "lot_live" table and its photo in the "lot-cams" storage folder.
 // Camera 1 of lot 5 is saved as "5", camera 2 as "5:2", camera 3 as "5:3", and so on.
 import { supabase } from "./supabaseClient";
+import { SCENES } from "./lotScenes";
 
 const FRESH_MS = 5 * 60 * 1000; // no scan for 5 minutes = camera is offline
 
@@ -20,7 +21,8 @@ function toCam(data) {
     width: data.width || 1, height: data.height || 1,
     preds: (data.boxes || []).map(([x1, y1, x2, y2, empty], i) => ({ x: (x1 + x2) / 2, y: (y1 + y2) / 2, w: x2 - x1, h: y2 - y1, empty: !!empty, plan: data.plan?.length === data.boxes.length ? data.plan[i] : null })),
     moving: data.moving || [], // cars driving by, [left, top, right, bottom]. Never counted as open or taken
-    drawing: data.drawing || null, // a lot's own finished drawing, with trees and islands. Only when someone made one for it
+    drawing: data.drawing || SCENES[data.lot_id]?.drawing || null, // a lot's own finished drawing, with trees and islands. Only when someone made one for it
+    scene: SCENES[data.lot_id] || null, // what is really around its spots, marked by hand from its photo
     time: new Date(t),
     carsIn: data.cars_in || 0, carsOut: data.cars_out || 0, avgStay: data.avg_stay_min,
   };
@@ -345,11 +347,11 @@ export function lotDrawing(cam, room = { width: 600 }, small = 0) {
   const names = spotNames(cam), lay = layoutOf(cam, names), { pitch } = lay, shapes = cam.preds.map((_, i) => lay.spots[names[i]]);
   const cars = room.cars ? lay.cars && cam.moving?.length ? lay.cars.map((c) => ({ kind: "moving", ...c })) : looseCars(cam, shapes, pitch) : [];
   // Room for a lane, also where no car drives right now, so the drawing stays still. The spots stay in the middle.
-  const edge = Math.min(12, 0.03 * room.width), box = around(shapes.flatMap((s) => s.q)), more = around([...shapes.flatMap((s) => s.q), ...(room.cars ? lay.beside || [] : []), ...cars.flatMap((c) => c.q)]);
-  const sx = Math.max(box.left - more.left, more.right - box.right), sy = Math.max(box.top - more.top, more.bottom - box.bottom);
-  const left = box.left - sx, top = box.top - sy, wide = box.right + sx - left, tall = box.bottom + sy - top;
+  const all = [...shapes.flatMap((s) => s.q), ...(lay.room || [])], edge = Math.min(12, 0.03 * room.width), box = around(all), more = around([...all, ...(room.cars ? lay.beside || [] : []), ...cars.flatMap((c) => c.q)]);
+  const sx = lay.room ? 0 : Math.max(box.left - more.left, more.right - box.right), sy = lay.room ? 0 : Math.max(box.top - more.top, more.bottom - box.bottom);
+  const area = lay.room ? more : box, left = area.left - sx, top = area.top - sy, wide = area.right + sx - left, tall = area.bottom + sy - top;
   let k = Math.min((room.width - edge * 2) / wide, room.height ? (room.height - edge * 2) / tall : Infinity, (room.most || 60) / pitch);
-  k = Math.max(k, small / pitch);
+  if (k < (0.85 * small) / pitch) k = small / pitch; // almost fits: a little smaller, so nothing has to slide
   const width = Math.max(room.width, wide * k + edge * 2), height = Math.max(room.height || 0, tall * k + edge * 2);
   const ox = (width - wide * k) / 2 - left * k, oy = (height - tall * k) / 2 - top * k, put = ([x, y]) => [x * k + ox, y * k + oy];
   const place = (s) => { const [x, y] = put([s.x, s.y]); return { ...s, x, y, q: s.q.map(put), wide: s.wide * k, long: s.long * k }; };
@@ -382,7 +384,8 @@ function layoutOf(cam, names) {
   const key = cam.key + "|" + list.length + "|" + [...list].sort().join(), was = known.get(key), where = {};
   cam.preds.forEach((p, i) => { where[names[i]] = { x: p.x / cam.width, y: (p.y + p.h / 2) / cam.width, w: p.w / cam.width }; });
   if (was && !!marksOf(cam) === was.marked && median(list.map((k) => Math.hypot(where[k].x - was.where[k].x, where[k].y - was.where[k].y) / where[k].w)) < 0.35) return was.lay;
-  const lay = layOut(cam, names);
+  let lay = layOut(cam, names);
+  if (cam.scene) lay = dress(lay, names, cam.scene);
   if (known.size > 300) known.clear();
   known.set(key, { lay, where, marked: !!marksOf(cam) });
   return lay;
@@ -431,7 +434,7 @@ function layOut(cam, names) {
     b.n = n; b.spots = [];
     b.rows.forEach((k, r) => {
       // How much the painted lines lean, 64 to 90 degrees. Without painted corners nobody knows, so the spots are square.
-      const lean = marks ? leanOf(rows[k].spots.map((s) => marks[s.i]), b.u, n) : 0;
+      const lean = marks ? leanOf(rows[k].spots.map((s) => marks[s.i]), b.u, n) : (cam.scene?.lean?.[k] || 0) * (dot(b.u, [1, 0.01]) < 0 ? 1 : -1) * (n[1] < 0 ? -1 : 1);
       const dv = move([n[0] * deep, n[1] * deep], b.u, deep * lean), off = two ? (r ? 1 : -1) * (deep + back) / 2 : 0;
       // The front of a car points at the row behind it. In a single row it points away from the rest of the lot, or else up.
       const front = two ? (r ? -1 : 1) : blocks.length > 1 && Math.abs(dot(less(b.mid, middle), n)) > 0.3 * pitch ? Math.sign(dot(less(b.mid, middle), n)) : -1;
@@ -446,6 +449,55 @@ function layOut(cam, names) {
   const spots = {};
   for (const b of blocks) for (const s of b.spots) spots[s.name] = shapeOf(s.q, s.head, pitch);
   return { pitch, spots, ...lanesOf(blocks, pitch, deep) };
+}
+
+// Adds what is really around the spots of this lot (see lotScenes.js) to its drawing. Nothing ever lies on a spot.
+function dress(lay, names, scene) {
+  const P = lay.pitch, rows = {}, trees = [], strips = [], islands = [], walls = [], lights = [], room = [], off = [];
+  for (const n of Object.values(names)) (rows[ROW_LETTERS.indexOf(n[0])] ||= []).push(n);
+  const row = (r) => {
+    const list = (rows[r] || []).sort((a, b) => a.slice(1) - b.slice(1)).map((n) => lay.spots[n]);
+    if (!list.length) return null;
+    const a = list[0], b = list[list.length - 1], u = list.length > 1 ? unit(less([b.x, b.y], [a.x, a.y])) : a.u, n = [-u[1], u[0]], on = (d) => list.flatMap((s) => s.q.map((p) => dot(p, d))), U = on(u), N = on(n);
+    return { list, u, n, from: Math.min(...U), to: Math.max(...U), up: Math.min(...N), down: Math.max(...N), at: (t, o) => [u[0] * t + n[0] * o, u[1] * t + n[1] * o] };
+  };
+  const spots = Object.values(lay.spots), clear = (p, r) => spots.every((s) => away(p, s.q) > r);
+  // A tree is a few round shapes on top of each other, never the same twice.
+  const tree = (x, y, r, k) => { trees.push([x, y, r]); for (let i = 0; i < 6; i++) trees.push([x + r * 0.62 * Math.cos(i * 1.05 + k), y + r * 0.62 * Math.sin(i * 1.05 + k), r * (0.5 + 0.07 * ((i + k) % 3))]); };
+  for (const [i, e] of (scene.around || []).entries()) {
+    const r = row(e.row < 0 ? Object.keys(rows).length + e.row : e.row);
+    if (!r) continue;
+    const s = e.side, edge = s < 0 ? r.up : r.down, from = r.from - (e.from || 0) * P, to = r.to + (e.to || 0) * P, out = (d) => edge + s * d * P, far = (e.off || 0.3) + (e.wall ? 0.1 : e.strip);
+    if (e.wall) walls.push([...r.at(from, out(e.off || 0.3)), ...r.at(to, out(e.off || 0.3))]);
+    else {
+      const w = e.strip * P, o = out((e.off || 0.3) + e.strip / 2);
+      strips.push([...r.at(from + w / 2, o), ...r.at(to - w / 2, o), w]);
+      if (e.trees) { const R = e.trees * P, n = Math.max(1, Math.round((to - from - 2 * R) / (1.75 * R))); for (let k = 0; k <= n; k++) { const wave = ((k * 7 + i * 3) % 5) / 4; tree(...r.at(from + R + ((to - from - 2 * R) * k) / n, o + s * (wave - 0.3) * 0.35 * w), R * (0.62 + 0.2 * wave), k); } }
+      if (e.bushes) { const R = e.bushes * P, n = Math.max(1, Math.round((to - from - w) / (2.6 * R))); for (let k = 0; k <= n; k++) trees.push([...r.at(from + w / 2 + ((to - from - w) * k) / n, e.trees ? out((e.off || 0.3) + 0.3) : o), R * (0.75 + 0.12 * (k % 3))]); }
+    }
+    room.push(r.at(from, out(far + (e.trees ? 0.1 : 0))), r.at(to, out(far + (e.trees ? 0.1 : 0))));
+    off.push((p) => dot(p, r.u) > from - P && dot(p, r.u) < to + P && s * (dot(p, r.n) - edge) > 0 && s * (dot(p, r.n) - edge) < (far + 6) * P);
+  }
+  for (const g of scene.gaps || []) {
+    // The widest gap in the first of these rows, and the one in the next row that is right below it.
+    const sides = [];
+    for (const k of g.rows) {
+      const r = row(k); let best = null;
+      r?.list.forEach((s, j) => { const p = r.list[j - 1], w = p ? Math.hypot(s.x - p.x, s.y - p.y) - P : 0; if (p && w > 0.8 * P && (!best || (!g.first && w > best.w))) best = { w, a: p, b: s, u: r.u }; });
+      if (best) sides.push(best);
+    }
+    if (!sides.length) continue;
+    const u = sides[0].u, inset = 0.09 * P, left = sides.flatMap(({ a }) => [move(a.q[3], u, inset), move(a.q[2], u, inset)]), right = sides.flatMap(({ b }) => [move(b.q[0], u, -inset), move(b.q[1], u, -inset)]).reverse(), n = left.length;
+    const top = mid([left[0], right[n - 1]]), end = mid([left[n - 1], right[0]]), wide = Math.min(...sides.map((s) => s.w)), R = Math.min(0.85 * P, 0.31 * wide), c = mid([top, end]);
+    const curb = [...left, ...right];
+    if (!curb.every((a, k) => Array.from({ length: 50 }, (_, t) => t / 50).every((t) => clear(move(a, less(curb[(k + 1) % curb.length], a), t), 0.04 * P)))) continue; // no room for it in this lot
+    islands.push(curb.flat());
+    for (const [k, t] of (sides.length > 1 ? [-0.24, -0.08, 0.08, 0.24, 0.38] : [-0.24, 0.02, 0.27]).entries()) tree(...move(c, less(end, top), t), R * (k % 2 ? 1 : 0.86), k + 1);
+    if (g.light) lights.push([...move(top, less(end, top), 0.09), 0.09 * P]);
+  }
+  for (const [k, past, up] of scene.lights || []) { const r = row(k); if (r) { const p = r.at(past < 0 ? r.from + past * P : r.to + past * P, r.up - up * P); lights.push([...p, 0.09 * P]); room.push(p); } }
+  const free = (l) => !off.some((f) => f(l)), bare = trees.filter(([x, y, r]) => clear([x, y], r * 0.8));
+  return { ...lay, trees: bare, strips, islands, walls, lights, room, dashes: lay.dashes.filter((l) => free(l)), beside: lay.beside.filter(free) };
 }
 
 // How far the painted lines lean along the row, for every step across it.

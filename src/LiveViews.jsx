@@ -113,6 +113,7 @@ function Ground({ d: { scene: g, scale, left, top } }) {
       {g.islands?.map((p, k) => <g key={"i" + k} strokeLinejoin="round"><polygon points={p} fill="#1B4A45" stroke="#C3CFE6" strokeWidth="7" /><polygon points={p} fill="none" stroke="#6F82A8" strokeWidth="3" /></g>)}
       {g.walk && <path d={g.walk.map(([x, y]) => `M${x} ${y}l14 -22h9l-14 22z`).join("")} fill="#F2F6FF" opacity=".85" />}
       {g.strips?.map((s, k) => <g key={"s" + k} strokeLinecap="round"><path d={line(s)} stroke="#C3CFE6" strokeWidth={s[4]} /><path d={line(s)} stroke="#1B4A45" strokeWidth={s[4] - 6} /></g>)}
+      {g.walls?.length > 0 && <><path d={g.walls.map(line).join("")} stroke="#0A1838" strokeOpacity=".5" strokeWidth="20" strokeLinecap="round" /><path d={g.walls.map(line).join("")} stroke="#B87A5E" strokeWidth="12" strokeLinecap="round" /></>}
       <path d={g.dashes.map((l) => line(pts(l).split(" "))).join("")} stroke="#FFD66B" strokeOpacity=".7" strokeWidth={thin} />
       {g.arrows && <path d={g.arrows.map((a) => "M" + a.join(" ") + "Z").join("")} fill="#fff" opacity=".55" />}
     </g>

@@ -5,8 +5,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url)), at = (p) => path.join(here, "..", p);
-const load = async (file) => import("data:text/javascript;base64," + Buffer.from(fs.readFileSync(file, "utf8").replace(/^import .*supabaseClient.*$/m, "const supabase = globalThis.fakeDb;")).toString("base64"));
+const load = async (file) => import("data:text/javascript;base64," + Buffer.from(fs.readFileSync(file, "utf8").replace(/^import .*supabaseClient.*$/m, "const supabase = globalThis.fakeDb;").replace(/^import .*lotScenes.*$/m, "const SCENES = globalThis.scenes;")).toString("base64"));
 const src = fs.existsSync(at("src/liveLot.js")) ? "src/" : "";
+const { SCENES } = await load(at(src + "lotScenes.js")); globalThis.scenes = SCENES;
 const { lotDrawing, lotPlan, diagramRows, spotNames, camCounts } = await load(at(src + "liveLot.js"));
 const { defaultLayout, fixLayout, allSpots } = await load(at(src + "lotLayout.js"));
 const LOTS = JSON.parse(fs.readFileSync(path.join(here, "lots.json"), "utf8"));
@@ -40,7 +41,7 @@ function check(name, cam, quick) {
     must(all.every(([x, y]) => x >= 5 && y >= 5 && x <= d.width - 5 && y <= d.height - 5), `${name}: a spot is outside the drawing`);
     const size = (s) => [Math.hypot(s.q[3][0] - s.q[0][0], s.q[3][1] - s.q[0][1]), Math.abs((s.q[3][0] - s.q[0][0]) * (s.q[1][1] - s.q[0][1]) - (s.q[3][1] - s.q[0][1]) * (s.q[1][0] - s.q[0][0]))];
     if (n) { const one = size(d.spots[0]); must(d.spots.every((s) => size(s).every((v, k) => Math.abs(v / one[k] - 1) < 0.02)), `${name}: spots differ in size`); }
-    if (n) must(d.cars.length > 0 || Math.abs(Math.min(...all.map((c) => c[0])) + Math.max(...all.map((c) => c[0])) - d.width) < 1, `${name}: not centered`);
+    if (n && !d.scene.room) must(d.cars.length > 0 || Math.abs(Math.min(...all.map((c) => c[0])) + Math.max(...all.map((c) => c[0])) - d.width) < 1, `${name}: not centered`);
     if (at) return;
     const q = d.spots.map((s) => shrink(s));
     must(d.spots.every((a, i) => d.spots.every((b, j) => j <= i || !near(a, b) || !overlap(q[i], q[j]))), `${name}: two spots on top of each other`);
@@ -105,6 +106,25 @@ run("made-up lots: one row, slanted, up and down, seen from the other side", () 
     check(`${rows} x ${per} at ${turn} from its boxes alone`, camOf(l, l.boxes, null));
   }
 });
+run("the real lots with what is around their spots", () => {
+  const poly = (l) => l.reduce((q, v, i) => { if (i % 2) q[q.length - 1].push(v); else q.push([v]); return q; }, []);
+  const apart = ([x, y], q) => { if (inside([x, y], q)) return 0; let m = Infinity; for (let k = 0; k < 4; k++) { const a = q[k], b = q[(k + 1) % 4], d = [b[0] - a[0], b[1] - a[1]], t = Math.max(0, Math.min(1, ((x - a[0]) * d[0] + (y - a[1]) * d[1]) / (d[0] ** 2 + d[1] ** 2))); m = Math.min(m, Math.hypot(x - a[0] - d[0] * t, y - a[1] - d[1] * t)); } return m; };
+  const nothingOn = (name, cam) => {
+    const d = lotDrawing(cam), g = d.scene, q = d.spots.map((s) => s.q.map(([x, y]) => [(x - d.left) / d.scale, (y - d.top) / d.scale]));
+    must(g.trees?.length > 5, name + ": its trees are missing");
+    for (const [x, y, r] of g.trees) must(q.every((s) => apart([x, y], s) > 0.7 * r), name + ": a tree on a spot");
+    for (const [x, y, x2, y2, w] of g.strips) for (let t = 0; t <= 1; t += 0.02) must(q.every((s) => apart([x + (x2 - x) * t, y + (y2 - y) * t], s) > w / 2), name + ": a planted strip on a spot");
+    for (const [x, y, x2, y2] of g.walls) for (let t = 0; t <= 1; t += 0.05) must(q.every((s) => apart([x + (x2 - x) * t, y + (y2 - y) * t], s) > 6), name + ": a wall on a spot");
+    for (const i of g.islands) { const p = poly(i); p.forEach((a, k) => { const b = p[(k + 1) % p.length]; for (let t = 0; t < 1; t += 0.02) must(q.every((s) => apart([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], s) > 1), name + ": an island on a spot"); }); }
+  };
+  for (const [n, l] of Object.entries(LOTS.real)) for (let k = 0; k < 30; k++) for (const id of ["1", "1:2"]) {
+    const boxes = l.boxes.map((b) => [...b.slice(0, 4), rnd() < 0.4 ? 1 : 0]), some = k ? boxes.filter(() => rnd() > 0.1) : boxes, cam = { ...camOf(l, some, null), key: id + n + k, scene: SCENES[id] };
+    check(`${n} with scene ${id}`, cam); nothingOn(`${n} with scene ${id}`, cam);
+  }
+  for (const [rows, per] of [[1, 1], [1, 2], [1, 8], [2, 7], [4, 9]]) for (const turn of [0, 30, 90, 180]) { const l = made(turn, rows, per), cam = { ...camOf(l), key: `s${rows}${per}${turn}`, scene: SCENES["1"] }; check("made up with scene", cam); nothingOn("made up with scene", cam); }
+  const own = SCENES["1:3"].drawing, all = Object.values(own.spots);
+  must(all.length === 45 && all.every((a, i) => all.every((b, j) => j <= i || !overlap(a.q, b.q))), "street camera: two spots on top of each other");
+});
 run("a spot added or removed", () => {
   const all = made(80, 2, 9), less = made(80, 2, 9, [4]);
   check("before", camOf(all)); check("one removed", camOf(less));
@@ -168,7 +188,7 @@ run("no camera: the drawing has exactly the number of spots that was typed", () 
   const l = LOTS.examples.main, spots = l.boxes.map(([a, b, c, d], i) => ({ name: String(i + 1), box: [a / l.width, b / l.height, c / l.width, d / l.height], ratio: l.width / l.height }));
   const q = { select: () => q, eq: () => q, order: async () => ({ data: [{ cam_order: 1, spots }] }) };
   globalThis.fakeDb = { from: () => q };
-  const { fetchApprovedSpots: get } = await import("data:text/javascript;base64," + Buffer.from(fs.readFileSync(at(src + "liveLot.js"), "utf8").replace(/^import .*supabaseClient.*$/m, "const supabase = globalThis.fakeDb; // 2")).toString("base64"));
+  const { fetchApprovedSpots: get } = await import("data:text/javascript;base64," + Buffer.from(fs.readFileSync(at(src + "liveLot.js"), "utf8").replace(/^import .*supabaseClient.*$/m, "const supabase = globalThis.fakeDb; // 2").replace(/^import .*lotScenes.*$/m, "const SCENES = globalThis.scenes;")).toString("base64"));
   const [cam] = await get(1);
   run("a new lot from the AI scan is drawn from the approved spots", () => check("approved", { ...cam, time: new Date() }));
 }
