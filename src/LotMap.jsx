@@ -224,9 +224,12 @@ export default function LotMap({ lot, onBack, canEdit, onEdit, driver }) {
   const tabs = photos.length ? [...(photos.length > 1 ? [{ key: "all", name: "All" }] : []), ...photos.map((c) => ({ key: c.key, name: c.name })), { key: "diagram", name: "Diagram" }] : [];
   const pill = (on) => ({ minHeight: 44, padding: "0 16px", borderRadius: 22, border: "none", background: on ? GOLD : "#33528C", color: on ? NAVY : "#FFFFFF", fontSize: 14, fontWeight: 800, cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0 });
 
+  // Drivers keep these buttons on the screen, under the diagram, without scrolling.
+  const pinned = driver && live;
+
   return (
     <div style={page}>
-      <div style={col}>
+      <div style={{ ...col, ...(pinned ? { paddingBottom: spotName ? 310 : 160 } : {}) }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
           <button type="button" onClick={onBack} style={backBtn}>← Back</button>
           <span style={{ display: "inline-flex", alignItems: "center", gap: 6, background: noCount || !live ? "#E5E7EB" : "#DDF5E5", color: noCount || !live ? "#374151" : "#0E6B2E", fontWeight: 800, fontSize: 12, borderRadius: 20, padding: "5px 10px" }}>
@@ -234,7 +237,7 @@ export default function LotMap({ lot, onBack, canEdit, onEdit, driver }) {
           </span>
         </div>
         <h1 style={titleSt}>{live ? "Live Lot View" : "Lot Details"}</h1>
-        <div style={subSt}>{lot.name}</div>
+        <div style={subSt}>{lot.name}{driver && lot.price ? " · $" + lot.price + "/Hour" : ""}</div>
         <div style={{ ...card, padding: "10px 0", marginBottom: 14 }}>
           {noCount ? (<>
             <div style={{ color: "#4B5563", fontSize: 24, fontWeight: 900 }}>Open Spots Unknown</div>
@@ -294,6 +297,8 @@ export default function LotMap({ lot, onBack, canEdit, onEdit, driver }) {
         {live ? <div style={{ display: "flex", justifyContent: "center", gap: 18, margin: "12px 0 10px" }}>
           {leg("#22C55E", "Open")}{leg("#DC2626", "Taken")}{showsMoving && leg(BLUE, "Moving")}{offSpot > 0 && leg(ORANGE, offSpot + " Not In A Spot")}{leg(GOLD, "Your Spot")}
         </div> : <div style={{ height: 14 }} />}
+        <div style={pinned ? { position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 5, background: NAVY, borderTop: "1px solid #33528C", padding: "10px 0 6px" } : undefined}>
+        <div style={pinned ? { maxWidth: 380, margin: "0 auto", padding: "0 14px", boxSizing: "border-box" } : undefined}>
         {live && spotTaken && (
           <div role="status" style={card}>
             <div style={{ color: "#B42318", fontSize: 22, fontWeight: 900 }}>Spot {spotName} Was Just Taken</div>
@@ -309,6 +314,8 @@ export default function LotMap({ lot, onBack, canEdit, onEdit, driver }) {
         )}
         {live && <button type="button" disabled={noPick} style={{ ...bigBtn(noPick ? "#64748B" : GREEN), ...(noPick ? { cursor: "default" } : {}) }} onClick={takeMe}>Take Me To A Spot</button>}
         {dirUrl && <a href={dirUrl} target="_blank" rel="noreferrer" style={bigBtn("#3B6FE0")}>{spotName && !spotTaken ? "Get Directions To Spot " + spotName : "Get Directions To Lot"}</a>}
+        </div>
+        </div>
         {canEdit && (
           <>
             <button type="button" style={bigBtn("#3B4F73")} onClick={onEdit}>Edit Lot Setup</button>

@@ -97,7 +97,6 @@ function FlyTo({ target }) {
   return null;
 }
 
-const directionsUrl = (lat, lng) => (/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent) ? "https://maps.apple.com/?dirflg=d&daddr=" : "https://www.google.com/maps/dir/?api=1&destination=") + lat + "," + lng;
 
 export default function LiveParking({ onBack, onListLot, isAdmin }) {
   const [mapObj, setMapObj] = useState(null);
@@ -109,7 +108,6 @@ export default function LiveParking({ onBack, onListLot, isAdmin }) {
   const [userPos, setUserPos] = useState(null);
   const [target, setTarget] = useState(null);
   const [open, setOpen] = useState(false);
-  const [picked, setPicked] = useState(null);
   const [mapView, setMapView] = useState("map");
   const [mapLot, setMapLot] = useState(null);
   const [editLot, setEditLot] = useState(null);
@@ -154,8 +152,7 @@ export default function LiveParking({ onBack, onListLot, isAdmin }) {
 
   function openLot(lot) {
     setTarget({ center: [lot.latitude, lot.longitude], zoom: 16 });
-    setPicked(lot);
-    setOpen(false);
+    setMapLot(lot); // straight to its diagram, with Take Me To A Spot on the screen
   }
 
   if (editLot) {
@@ -226,20 +223,6 @@ export default function LiveParking({ onBack, onListLot, isAdmin }) {
               style={{ width: 40, height: 40, borderRadius: 8, border: "none", background: "#FFFFFF", boxShadow: "0 2px 6px rgba(0,0,0,0.2)", fontSize: 18, cursor: "pointer", padding: 0 }}
             >{mapView === "map" ? "🛰" : "🗺"}</button>
           </div>
-
-          {picked && (
-            <div style={{ position: "absolute", top: 74, left: 58, right: 58, zIndex: 1003, background: "#FFFFFF", borderRadius: 14, padding: 12, boxShadow: "0 4px 12px rgba(0,0,0,.2)", color: "#000000" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
-                <div>
-                  <div style={{ fontWeight: 800, fontSize: 15 }}>{picked.name}</div>
-                  <div style={{ fontWeight: 700, fontSize: 13, color: lotTextColor(picked) }}>{noCount(picked) ? <span style={{ whiteSpace: "pre-line", color: "#334155" }}>{noCountText(picked).replace("Offline Since ", "Offline\nSince ")}</span> : picked.open_spots ? picked.open_spots + " Of " + picked.total_spots + " Spots Open" : "Full Right Now"}{picked.price ? <span style={{ color: "#000000" }}>{" · $" + picked.price + "/Hour"}</span> : null}</div>
-                </div>
-                <button onClick={() => setPicked(null)} aria-label="Close" style={{ minWidth: 44, minHeight: 44, border: "none", background: "#E5E7EB", borderRadius: 22, fontSize: 18, cursor: "pointer", color: "#000000" }}>✕</button>
-              </div>
-              {<button type="button" onClick={() => setMapLot(picked)} style={{ display: "flex", alignItems: "center", justifyContent: "center", width: "100%", marginTop: 8, minHeight: 44, borderRadius: 10, border: "none", background: "#16A34A", color: "#FFFFFF", fontWeight: 800, fontSize: 14, cursor: "pointer" }}>See Live Lot Map</button>}
-              <a href={directionsUrl(picked.latitude, picked.longitude)} target="_blank" rel="noreferrer" style={{ display: "flex", alignItems: "center", justifyContent: "center", marginTop: 8, minHeight: 44, borderRadius: 10, background: "#3B6FE0", color: "#FFFFFF", fontWeight: 800, fontSize: 14, textDecoration: "none" }}>Get Directions</a>
-            </div>
-          )}
 
           <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, zIndex: 1000, height: open ? "62%" : 250, transition: "height .25s ease", background: "#FFFFFF", borderRadius: "22px 22px 0 0", boxShadow: "0 -6px 18px rgba(0,0,0,.2)", padding: "0 12px", display: "flex", flexDirection: "column", boxSizing: "border-box" }}>
             <button onClick={() => setOpen(!open)} aria-label={open ? "Show Less" : "Show more lots"} style={{ background: "none", border: "none", padding: "10px 0 8px", minHeight: 44, cursor: "pointer", textAlign: "left", color: "#000000" }}>
