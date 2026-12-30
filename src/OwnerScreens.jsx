@@ -1,7 +1,6 @@
 // "All Screens": every camera of every lot together on one page. Click one to open that lot.
 import React, { useEffect, useRef, useState } from "react";
 import { fetchLiveCams, camStatus, agoText, lastSeenText } from "./liveLot";
-import { useDemoAccount } from "./demoAccount";
 import { CameraPicture, LotDiagram } from "./LiveViews";
 import { Head, Loading, NoLots } from "./OwnerPages";
 
@@ -18,7 +17,6 @@ const seen = new Map(); // lot id -> its cameras, so coming back to this page is
 
 export default function Screens({ user, lots, stats, error, onAddLot, watch }) {
   const [, redraw] = useState(0);
-  const demo = useDemoAccount();
   const [above, setAbove] = useState(false); // show the drawings instead of the photos
   const ids = (lots || []).map((l) => l.id).join();
   useEffect(() => {
@@ -57,7 +55,7 @@ export default function Screens({ user, lots, stats, error, onAddLot, watch }) {
             <span className="ow-bar"><b>{name}</b>{live && <span className="ow-count">{open} of {cam.preds.length} Open</span>}</span>
             <span className="ow-view">
               {!cam ? <span className="ow-empty">{waiting ? "Loading…" : <>No Camera Yet<br />{lot.open_spots || 0} of {lot.total_spots || 0} Open, Typed In</>}</span> : above ? (cam.preds.length ? <LotDiagram cam={cam} /> : <span className="ow-empty">No spots found yet.</span>) : <CameraPicture cam={cam} />}
-              {cam && (live || (demo && cam.uri)) && !above && <i className="ow-scan" />}
+              {cam && (live || cam.uri) && !above && <i className="ow-scan" />}
               {cam && <span className="ow-tag"><i className="ow-dot" style={{ background: live ? "#2BF08A" : "#FF4D5E" }} />{when}</span>}
             </span>
           </button>

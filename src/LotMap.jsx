@@ -2,7 +2,6 @@ import React, { useId, useState, useEffect } from "react";
 import { defaultLayout, fixLayout, blocks, spotId, rowName, cameraForRow } from "./lotLayout";
 import { LotArt, PAVED, useRoom } from "./LiveViews";
 import { fetchLiveCams, fetchApprovedSpots, camCounts, camStatus, agoText, lastSeenText, lotDrawing, nearestOpen, photoSpots, spotNames } from "./liveLot";
-import { useDemoAccount } from "./demoAccount";
 
 // Live Lot View (option 7): the lot drawn from above. Cars show where spots are taken,
 // green "P" boxes show open spots. When a Lot Box camera is sending, it shows the real camera view instead.
@@ -160,7 +159,6 @@ export default function LotMap({ lot, onBack, canEdit, onEdit, driver }) {
   const [cams, setCams] = useState([]); // live cameras from the Lot Box
   const [tab, setTab] = useState(null); // "all" | camera key | "diagram"
   const [, setTick] = useState(0);
-  const demo = useDemoAccount();
   const [pick, setPick] = useState(null); // { cam: key, i: spot number }
   const live = cams.length > 0;
   const [approved, setApproved] = useState([]); // a new lot: the spots its owner approved on the photo
@@ -204,7 +202,7 @@ export default function LotMap({ lot, onBack, canEdit, onEdit, driver }) {
   const choose = (cam) => (i) => setPick({ cam: cam.key, i });
   const pickedCam = pick && cams.find((c) => c.key === pick.cam);
   // The picked spot. Maps can only drive to the lot, so the diagram covers the last part. Nobody holds the spot, so say so when it fills up.
-  const old = demo && noCount && live; // the demo account picks from the last scan. Real drivers can't: that count is old
+  const old = noCount && live; // camera off: pick from its last scan, and the page says how old that is
   const noPick = noCount && !old;
   const spotName = pickedCam && !noPick ? spotNames(pickedCam)[pick.i] : null;
   const spotTaken = !!spotName && !pickedCam.preds[pick.i].empty;
@@ -306,7 +304,7 @@ export default function LotMap({ lot, onBack, canEdit, onEdit, driver }) {
           <div style={card}>
             <div style={{ color: NAVY, fontSize: 22, fontWeight: 900 }}>Your Spot: {spotName}</div>
             <div style={{ fontSize: 13, fontWeight: 700, marginTop: 2 }}>{(many ? pickedCam.name.replace(/ camera$/i, "") + " Camera • " : "") + "Row " + spotName.replace(/[0-9]/g, "")}{photos.length ? " • Same Spot On The Camera And The Diagram" : ""}</div>
-            {lot.latitude && lot.longitude && <div style={{ fontSize: 13, fontWeight: 700, marginTop: 6, lineHeight: 1.4 }}>Maps takes you to the lot. Then use the diagram to find {spotName}. {old ? "This is from the last scan, " + lastSeenText(newest) + "." : "The spot isn't held for you."}</div>}
+            {lot.latitude && lot.longitude && <div style={{ fontSize: 13, fontWeight: 700, marginTop: 6, lineHeight: 1.4 }}>Maps takes you to the lot. Then use the diagram to find {spotName}. {old ? "This is from the last scan, " + lastSeenText(pickedCam.time) + ". It may have been taken since then." : "The spot isn't held for you."}</div>}
           </div>
         )}
         {live && <button type="button" disabled={noPick} style={{ ...bigBtn(noPick ? "#64748B" : GREEN), ...(noPick ? { cursor: "default" } : {}) }} onClick={takeMe}>Take Me To A Spot</button>}
