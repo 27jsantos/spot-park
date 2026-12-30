@@ -124,7 +124,7 @@ export function LotArt({ d, pick, onPick, waiting }) {
           <g key={s.i} className="ow-spot" {...(tap ? { role: "button", tabIndex: 0, "aria-label": "Open Spot " + s.name, "aria-pressed": picked, onClick: () => onPick(s.i), onKeyDown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onPick(s.i); } }, style: { cursor: "pointer" } } : {})}>
             <title>{s.name + (waiting ? "" : picked ? ", your spot" : s.empty ? ", open" : ", taken")}</title>
             {open && few && <polygon points={pts(s.q.flat())} fill="none" stroke={picked ? "#F5B800" : "#22E07F"} strokeWidth={wide * 0.16} strokeLinejoin="round" opacity=".16" />}
-            <polygon points={inner(s)} {...(waiting ? { fill: "#64748B" } : picked ? { fill: "#F5B800", stroke: "#FFFFFF", strokeWidth: 1.5 } : s.empty ? { fill: "url(#ow-free)" } : { fill: "#C22A40", fillOpacity: 0.62 })} />
+            <polygon points={inner(s)} {...(waiting ? { fill: "#3F588F" } : picked ? { fill: "#F5B800", stroke: "#FFFFFF", strokeWidth: 1.5 } : s.empty ? { fill: "url(#ow-free)" } : { fill: "#C22A40", fillOpacity: 0.62 })} />
           </g>
         );
       })}

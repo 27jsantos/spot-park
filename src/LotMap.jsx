@@ -49,7 +49,7 @@ export function LotGrid({ layout, mode, taken, target, selected, onTapSpot }) {
       if (id === target) inner = <div style={{ ...box, background: GOLD, color: NAVY }}>★</div>;
       else if (isTaken) inner = <div style={{ flex: 1, borderRadius: 6, background: "#CBD5E1", margin: "4px 2px", padding: "6px 3px 0" }}><div style={{ height: 7, borderRadius: 3, background: "#93C5FD" }} /></div>;
       else inner = <div style={{ ...box, background: "#22C55E", color: "#FFFFFF" }}>P</div>;
-    } else inner = <div style={{ ...box, background: "#64748B" }} />;
+    } else inner = <div style={{ ...box, borderRadius: 2, margin: "2px 0", background: "#3F588F", borderTop: "3px solid #DCE4F2" }} />;
     const sel = mode === "fix" && selected === id;
     const canTap = mode === "fix" || (mode === "live" && !gone && !isTaken);
     const st = { width: cellW, height: 42, boxSizing: "border-box", borderLeft: "2px solid #FFFFFF", padding: "0 3px", display: "flex", flexDirection: "column", outline: sel ? "3px solid #DC2626" : "none", outlineOffset: -3, cursor: canTap ? "pointer" : "default", flexShrink: 0 };
@@ -58,10 +58,10 @@ export function LotGrid({ layout, mode, taken, target, selected, onTapSpot }) {
       : <div key={id} style={st}>{inner}</div>;
   }
   return (
-    <div style={{ background: "#4B5563", borderRadius: 16, padding: "8px 8px 12px" }}>
+    <div style={{ background: "#22335A", borderRadius: 16, padding: "8px 8px 12px" }}>
       <div style={{ overflowX: "auto" }}>
         {blocks(layout).map((b, bi) => (
-          <div key={bi} style={{ marginBottom: 18 }}>
+          <div key={bi} style={{ paddingBottom: 12, marginBottom: 12, borderBottom: "2px dashed rgba(255,214,107,.7)", width: "max-content", minWidth: "100%" }}>
             {b.map((r) => {
               const cam = mode === "cams" ? cameraForRow(layout, r) : null;
               return (
