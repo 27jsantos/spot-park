@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { supabase } from "./supabaseClient";
+import { markNotifsSeen } from "./unread";
 
 const priceLine = (s) => { const h = s.allow_hourly !== false; const l = s.allow_long_term !== false && !!s.daily_price; return h && l ? `$${s.price}/hr · $${s.daily_price}/day` : l ? `$${s.daily_price}/day` : `$${s.price}/hr`; };
 const typeLabel = (s) => { const h = s.allow_hourly !== false; const l = s.allow_long_term !== false && !!s.daily_price; return h && l ? "Both" : l ? "Long-Term" : "Hourly"; };
@@ -16,6 +17,8 @@ export default function AdminDashboard({ onBack, onOpenSpace }) {
       const { data: reports } = await supabase.from("reports").select("*").order("created_at", { ascending: false }).limit(20);
 
       const demos = await supabase.from("demo_requests").select("*").order("created_at", { ascending: false }).limit(50);
+
+      if (!demos.error) { const { data: { user } } = await supabase.auth.getUser(); if (user) markNotifsSeen(user.id, (demos.data || []).map((d) => "demo" + d.id)); } // on this page = seen
 
       const grossBookings = (reservations || [])
         .filter((r) => r.status === "paid" || !r.status)

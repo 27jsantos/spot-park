@@ -300,6 +300,23 @@
 .ow-examplebar .ow-btn{background:#070F24;border-color:#070F24;color:#fff}
 .ow-examplebar .ow-btn:hover{background:#12306B}
 
+/* The bell and its list */
+.ow-bell{position:relative}
+.ow-bell>.ow-btn{position:relative;display:grid;place-items:center;width:44px;padding:0}
+.ow-bell>.ow-btn i{position:absolute;top:-8px;right:-8px;min-width:21px;height:21px;padding:0 5px;border-radius:11px;background:#E5324A;color:#fff;font:700 12px/21px "Chakra Petch",sans-serif;text-align:center}
+.ow-news{position:absolute;right:0;top:calc(100% + 10px);z-index:1200;width:390px;max-width:calc(100vw - 32px);margin:0;box-shadow:0 18px 50px rgba(0,0,0,.55);text-align:left}
+.ow-newslist{max-height:min(480px,calc(100dvh - 210px));overflow-y:auto}
+.ow-news .ow-alerts{max-height:none;overflow:visible}
+.ow-news .ow-alerts span{flex:1;min-width:0;overflow-wrap:anywhere}
+.ow-news time{flex:none;align-self:flex-start;font-size:13px;line-height:22px}
+.ow-news li.new{background:#1B3A75;box-shadow:inset 3px 0 0 var(--accent)}
+.ow-news .ow-alerts svg.over{color:var(--soft)}
+.ow-news .ow-alerts svg.mail{color:var(--accent)}
+.ow-news h3{margin:0;padding:10px 16px;border-block:1px solid var(--line);color:var(--soft);font-size:13px;font-weight:600}
+.ow-pops{display:flex;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid var(--line);color:var(--soft);font-size:13px}
+.ow-pops span{flex:1}
+@media (max-width:820px){.ow{position:relative}.ow-bell{position:absolute;top:8px;right:16px}.ow-news{z-index:1200}}
+
 /* Save As PDF: white paper, no menu or buttons. */
 @media print{
   @page{margin:12mm}

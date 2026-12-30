@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { MapContainer, TileLayer, Marker, Popup, Tooltip, useMap, useMapEvents, ZoomControl } from "react-leaflet";
 import { fetchPlaces } from "./places";
 import "leaflet/dist/leaflet.css";
 import L from "leaflet";
 import SpaceDetail from "./SpaceDetail";
-import { unreadSummary, loadHostReviews, requestCounts, onUnreadChange } from "./unread";
+import { unreadSummary, loadHostReviews, requestCounts, newDemoRequests, onUnreadChange } from "./unread";
+import { popUp } from "./popups";
 import AddressInput from "./AddressInput";
 import VehicleProfile from "./VehicleProfile";
 import Login from "./Login";
@@ -173,6 +174,16 @@ function RecenterMap({ center }) {
   return null;
 }
 
+// Pop-up words. No names or prices, because anyone near the screen can read them.
+const POPUPS = {
+  msg: ["New Message", "Open Park Aura to read it."],
+  req: ["New Booking Request", "A driver is waiting for your answer."],
+  pay: ["Request Approved", "Pay in Park Aura to finish your booking."],
+  paid: ["New Paid Booking", "A driver booked and paid for your space."],
+  no: ["Request Declined", "The host can't take this booking."],
+  demo: ["New Demo Request", "Someone wants to see the lot software."],
+};
+
 export default function App() {
   const [user, setUser] = useState(null);
   const [editingName, setEditingName] = useState(false);
@@ -226,6 +237,11 @@ export default function App() {
   const [newReviews, setNewReviews] = useState(0);
   const [newRequests, setNewRequests] = useState(0);
   const [toPay, setToPay] = useState(0);
+  const [newPaid, setNewPaid] = useState(0);
+  const [newDeclined, setNewDeclined] = useState(0);
+  const [newDemos, setNewDemos] = useState(0);
+  const allNew = newHost + newDriver + newRequests + toPay + newPaid + newDeclined + newDemos; // the number on the bell
+  const lastCounts = useRef(null); // { id, counts }: a pop-up only for what went up since the last look
 
   useEffect(() => {
     if (!user) return;
@@ -234,7 +250,13 @@ export default function App() {
       const s = await unreadSummary(user.id);
       const rv = await loadHostReviews(user.id);
       const rc = await requestCounts(user.id);
-      if (alive) { setNewHost(s.host); setNewDriver(s.driver); setNewReviews(rv.newCount); setNewRequests(rc.requests); setToPay(rc.toPay); }
+      const demos = user.id === ADMIN_USER_ID ? (await newDemoRequests(user.id)).length : 0;
+      if (alive) { setNewHost(s.host); setNewDriver(s.driver); setNewReviews(rv.newCount); setNewRequests(rc.requests); setToPay(rc.toPay); setNewPaid(rc.news.paid); setNewDeclined(rc.news.declined); setNewDemos(demos); }
+      if (!alive) return;
+      const counts = { msg: s.host + s.driver, req: rc.requests, pay: rc.toPay, paid: rc.news.paid, no: rc.news.declined, demo: demos };
+      const old = lastCounts.current?.id === user.id ? lastCounts.current.counts : null;
+      lastCounts.current = { id: user.id, counts };
+      if (old) Object.keys(POPUPS).forEach((k) => { if (counts[k] > old[k]) popUp(POPUPS[k][0], POPUPS[k][1], `${k}:${counts[k]}`); });
     }
     check();
     const t = setInterval(check, 8000);
@@ -390,6 +412,22 @@ export default function App() {
       }}
     />
   );
+  // These open from the bell on either side. Leaving them for a booking or a space goes to the driver side.
+  const toDriver = () => { setViewingNotifications(false); if (side === "owner") { window.history.replaceState(null, "", window.location.pathname); setSide("driver"); } };
+  const isAdminUser = user.id === ADMIN_USER_ID;
+  if (viewingNotifications && !addingSpace) return <Notifications onBack={() => setViewingNotifications(false)} onOpenReservations={() => { toDriver(); openDash("customer"); }} onOpenHost={() => { toDriver(); openDash("host"); }} onOpenSpace={(sp) => { toDriver(); setSelectedSpace(sp); }} onOpenAdmin={isAdminUser ? () => { setViewingNotifications(false); setViewingAdmin(true); } : undefined} />;
+  if (viewingAdmin && side === "owner") return <AdminDashboard onBack={() => setViewingAdmin(false)} onOpenSpace={(sp) => { toDriver(); setSelectedSpace(sp); }} />;
+  const openNews = () => { setAddingSpace(false); setViewingNotifications(true); window.scrollTo(0, 0); };
+  const many = (n, one, more) => (n === 1 ? `New ${one}` : `${n} New ${more}`);
+  const news = [
+    { key: "demo", count: newDemos, title: many(newDemos, "Demo Request", "Demo Requests"), text: "From the front page.", open: () => { setAddingSpace(false); setViewingAdmin(true); window.scrollTo(0, 0); } },
+    { key: "msg", count: newHost + newDriver, title: many(newHost + newDriver, "Message", "Messages"), text: "Open to read and answer." },
+    { key: "req", count: newRequests, title: many(newRequests, "Booking Request", "Booking Requests"), text: "Waiting for your answer." },
+    { key: "paid", count: newPaid, title: many(newPaid, "Paid Booking", "Paid Bookings"), text: "For your parking spaces." },
+    { key: "pay", count: toPay, title: toPay === 1 ? "Payment Needed" : `${toPay} Payments Needed`, text: "Your request was approved." },
+    { key: "no", count: newDeclined, title: newDeclined === 1 ? "Request Declined" : `${newDeclined} Requests Declined`, text: "The host can't take this booking." },
+  ].filter((x) => x.count > 0).map((x) => ({ open: openNews, ...x }));
+
   if (side === "owner") return (
     <OwnerDesk
       user={user}
@@ -397,13 +435,13 @@ export default function App() {
       adding={addPage}
       onAddLot={() => { setAddingSpace("lot"); window.scrollTo(0, 0); }}
       onStopAdding={() => setAddingSpace(false)}
+      news={news}
       onDriverSide={() => { setAddingSpace(false); setViewingDashboard(false); setSide("driver"); window.scrollTo(0, 0); }}
       onLogOut={() => { setAddingSpace(false); logOut(); }}
     />
   );
   if (addPage) return addPage;
 
-  if (viewingNotifications) return <Notifications onBack={() => setViewingNotifications(false)} onOpenReservations={() => { setViewingNotifications(false); openDash("customer"); }} onOpenHost={() => { setViewingNotifications(false); openDash("host"); }} onOpenSpace={(sp) => { setViewingNotifications(false); setSelectedSpace(sp); }} />;
   if (viewingDashboard) return <HostDashboard onBack={() => setViewingDashboard(false)} onSwitch={() => openDash("customer")} onAddSpace={() => { setViewingDashboard(false); setAddingSpace(true); }} />;
   if (viewingReservations) return <MyReservations onBack={() => setViewingReservations(false)} onSwitch={() => openDash("host")} onBookAgain={(sp, hrs) => { setBookAgain({ hours: hrs }); setViewingReservations(false); setSelectedSpace(sp); }} />;
   if (viewingPrivacy) return <PrivacyPolicy onBack={() => setViewingPrivacy(false)} />;
@@ -559,12 +597,12 @@ export default function App() {
             <span style={{ fontSize: 32, fontWeight: 700, fontStyle: "italic", fontFamily: "'Playfair Display', serif", textDecoration: "underline" }}>Park Aura</span>
             <button
               onClick={() => setViewingNotifications(true)}
-              aria-label={`Notifications${newHost + newDriver + newRequests + toPay > 0 ? `, ${newHost + newDriver + newRequests + toPay} new` : ""}`}
+              aria-label={`Notifications${allNew > 0 ? `, ${allNew} new` : ""}`}
               style={{ position: "absolute", right: 0, width: 44, height: 44, borderRadius: 22, background: "#FFFFFF", border: "none", cursor: "pointer", fontSize: 20 }}
             >
               🔔
-              {newHost + newDriver + newRequests + toPay > 0 && (
-                <span style={{ position: "absolute", top: -3, right: -3, minWidth: 20, height: 20, borderRadius: 10, background: "#C93432", color: "#FFFFFF", fontSize: 11, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center", padding: "0 4px", border: "2px solid #0d2c64", boxSizing: "border-box" }}>{newHost + newDriver + newRequests + toPay}</span>
+              {allNew > 0 && (
+                <span style={{ position: "absolute", top: -3, right: -3, minWidth: 20, height: 20, borderRadius: 10, background: "#C93432", color: "#FFFFFF", fontSize: 11, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center", padding: "0 4px", border: "2px solid #0d2c64", boxSizing: "border-box" }}>{allNew}</span>
               )}
             </button>
           </div>

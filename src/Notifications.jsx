@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from "react";
 import { supabase } from "./supabaseClient";
 import MessageThread from "./MessageThread";
-import { getSeen, chatKey, onUnreadChange, markChatRead, readAtCol, getSeenNotifs, markNotifSeen, markNotifsSeen } from "./unread";
+import { getSeen, chatKey, onUnreadChange, markChatRead, readAtCol, getSeenNotifs, markNotifSeen, markNotifsSeen, newDemoRequests } from "./unread";
+import { usePopups } from "./popups";
 
 const TABS = [["all", "All"], ["messages", "Messages"], ["payments", "Payments"]];
 
@@ -25,11 +26,12 @@ function rowColors(n) {
   return { bg: "#FFFFFF", fg: "#000000" };
 }
 
-export default function Notifications({ onBack, onOpenReservations, onOpenHost, onOpenSpace }) {
+export default function Notifications({ onBack, onOpenReservations, onOpenHost, onOpenSpace, onOpenAdmin }) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState("all");
   const [chat, setChat] = useState(null);
+  const [pop, flipPop] = usePopups();
 
   useEffect(() => {
     let alive = true;
@@ -89,13 +91,14 @@ export default function Notifications({ onBack, onOpenReservations, onOpenHost, 
         } else if (mine && r.status === "paid") {
           list.push({ key: "b" + r.id, type: "payments", icon: "✅", title: "Booking Confirmed", sub: `${r.space_name} · $${price}`, time: r.created_at, isNew, host: false });
         } else if (mine && r.status === "declined") {
-          list.push({ key: "d" + r.id, type: "other", icon: "🚫", title: "Request Declined", sub: r.space_name, time: r.created_at, isNew, host: false });
+          list.push({ key: "d" + r.id, type: "other", icon: "🚫", title: "Request Declined", sub: r.space_name, time: r.created_at, isNew: true, host: false });
         } else if (hosting && r.status === "pending") {
           list.push({ key: "q" + r.id, type: "other", icon: "📩", title: "New Long-Term Request", sub: r.space_name, time: r.created_at, isNew: true, host: true });
         } else if (hosting && r.status === "paid") {
-          list.push({ key: "r" + r.id, type: "payments", icon: "💰", title: `Payment Received · $${price}`, sub: r.space_name, time: r.created_at, isNew, host: true });
+          list.push({ key: "r" + r.id, type: "payments", icon: "💰", title: `Payment Received · $${price}`, sub: r.space_name, time: r.created_at, isNew: true, host: true });
         }
       });
+      if (onOpenAdmin) (await newDemoRequests(me)).forEach((d) => list.push({ key: "demo" + d.id, type: "other", icon: "📩", title: "New Demo Request", sub: d.company || d.name, time: d.created_at, isNew: true, admin: true }));
       const seenN = await getSeenNotifs(me);
       list.forEach((n) => { if (n.type !== "messages" && seenN.has(n.key)) n.isNew = false; });
       list.sort((a, b) => (b.isNew ? 1 : 0) - (a.isNew ? 1 : 0) || new Date(b.time) - new Date(a.time));
@@ -120,6 +123,7 @@ export default function Notifications({ onBack, onOpenReservations, onOpenHost, 
         if (n.spaceId != null) await markChatRead(user.id, n.spaceId, n.driverId);
       } else await markNotifSeen(user.id, n.key);
     }
+    if (n.admin) { onOpenAdmin(); return; }
     // Messages open the chat itself, right here.
     if (n.type === "messages") { if (n.spaceId != null) setChat(n); return; }
     if (n.type === "messages" && !n.host && n.spaceId && onOpenSpace) {
@@ -160,6 +164,11 @@ export default function Notifications({ onBack, onOpenReservations, onOpenHost, 
           })}
         </div>
 
+        {(pop === "on" || pop === "off") && (
+          <button onClick={flipPop} aria-pressed={pop === "on"} style={{ display: "block", width: "100%", minHeight: 44, background: "#3B4F73", border: "none", borderRadius: 12, color: "#FFFFFF", fontSize: 13, fontWeight: 700, cursor: "pointer", marginBottom: 12 }}>
+            {pop === "on" ? "Computer Pop-Ups Are On. Turn Off" : "Turn On Computer Pop-Ups"}
+          </button>
+        )}
         {loading && <div style={{ fontSize: 13, color: "#FFFFFF", textAlign: "center" }}>Loading...</div>}
         {!loading && shown.length === 0 && <div style={{ fontSize: 13, color: "#FFFFFF", textAlign: "center", marginTop: 8 }}>You're all caught up.</div>}
 

@@ -1,5 +1,5 @@
 // The pages inside the owner website (see OwnerDesk.jsx).
-import React, { useEffect, useRef, useState } from "react";
+import React, { useContext, useEffect, useRef, useState } from "react";
 import { supabase } from "./supabaseClient";
 import { hourText, stayText, updatedText } from "./ownerStats";
 import { fetchLiveCams, camStatus, agoText, lastSeenText } from "./liveLot";
@@ -8,6 +8,7 @@ import { loadReport, hoursOf, lotDays, rowsToCsv, stayWords } from "./reports";
 import { loadLastDay, needsAttention, usualCarsByNow, versusUsual } from "./insights";
 import { CountBars, DayChart, DayBars, BusyTimes, busiestTime } from "./OwnerCharts";
 import OwnerMap from "./OwnerMap";
+import { BellSpot } from "./OwnerBell";
 
 const dash = "—";
 // Green = has room, yellow = over 70% full, red = over 90%.
@@ -15,7 +16,8 @@ const tone = (p) => (p > 90 ? "#FF4D5E" : p > 70 ? "#FFB020" : "#2BF08A");
 const num = (v) => (v == null ? dash : v.toLocaleString());
 
 export function Head({ title, error, children }) {
-  return <><header className="ow-head"><h1>{title}</h1>{children}</header>{error && <div className="ow-err" role="alert">{error}</div>}</>;
+  const bell = useContext(BellSpot);
+  return <><header className="ow-head"><h1>{title}</h1>{children}{bell}</header>{error && <div className="ow-err" role="alert">{error}</div>}</>;
 }
 // Numbers roll up to their new value. Anything that isn't a plain number (like "1h 25m") just shows.
 function Rolling({ value }) {

@@ -9,6 +9,7 @@ import Insights from "./OwnerInsights";
 import OwnerWall from "./OwnerWall";
 import ExampleDesk from "./ExampleDesk";
 import { Overview, Lots, Count, Reports, Team, Billing } from "./OwnerPages";
+import OwnerBell, { BellSpot, useLotAlerts } from "./OwnerBell";
 import "./ownerDesk.css";
 
 const PAGES = [
@@ -32,7 +33,7 @@ function pageFromHash() {
   return PAGES.some(([k]) => k === p) ? p : "overview";
 }
 
-export default function OwnerDesk({ user, name, onAddLot, adding, onStopAdding, onDriverSide, onLogOut, inExample }) {
+export default function OwnerDesk({ user, name, onAddLot, adding, onStopAdding, onDriverSide, onLogOut, inExample, news = [] }) {
   const [page, setPage] = useState(pageFromHash);
   const [lots, setLots] = useState(null); // null = still loading. "team: true" = another owner's lot shared with me
   const [stats, setStats] = useState(null);
@@ -121,11 +122,15 @@ export default function OwnerDesk({ user, name, onAddLot, adding, onStopAdding, 
     return true;
   }
 
+  const [alerts, sawAlerts] = useLotAlerts(user, lots, stats, inExample);
+  const openAlert = (e) => { if (e.kind === "bill") { go("billing"); return; } const lot = lots?.find((l) => String(l.id) === e.lotId); if (lot) setFocus(lot.id); go("overview"); };
+  const newsCount = news.reduce((n, x) => n + x.count, 0);
+
   const shared = { user, lots, stats, usual, onAddLot };
   const show = adding || setup ? "" : page;
   // No lots yet, or "See Example Lots" is on: every page shows the examples. Coming back from paying (Stripe) always shows the real bill.
   if (lots && !inExample && (!lots.length || example) && show && !window.location.hash.startsWith("#billing")) return (
-    <ExampleDesk page={show} name={name} email={user.email} onAddLot={onAddLot} onBack={lots.length ? () => { setExample(false); go("overview"); } : null} onDriverSide={leave(onDriverSide)} onLogOut={leave(onLogOut)}
+    <ExampleDesk page={show} name={name} email={user.email} onAddLot={onAddLot} onBack={lots.length ? () => { setExample(false); go("overview"); } : null} onDriverSide={leave(onDriverSide)} onLogOut={leave(onLogOut)} newsCount={newsCount} onNews={news[0]?.open}
       onPage={(p) => { if (pageFromHash() !== p) window.history.replaceState(null, "", "#owner/" + p); }} />
   );
   if (show === "wall") return <OwnerWall {...shared} error={error} onExit={closeWall} />;
@@ -144,6 +149,7 @@ export default function OwnerDesk({ user, name, onAddLot, adding, onStopAdding, 
         </div>
       </aside>
       <main className="ow-main">
+        <BellSpot.Provider value={<OwnerBell log={alerts} onSeen={sawAlerts} stats={stats} extras={news} onPick={openAlert} inExample={inExample} />}>
         {adding && <div className="ow-embed">{adding}</div>}
         {!adding && setup && <div className="ow-embed"><LotSetup lot={setup} onClose={(saved) => { setSetup(null); if (saved) load(); }} /></div>}
         {show === "overview" && <Overview {...shared} error={error} focus={focus} setFocus={setFocus} onWall={openWall} onExample={() => setExample(true)} />}
@@ -153,6 +159,7 @@ export default function OwnerDesk({ user, name, onAddLot, adding, onStopAdding, 
         {show === "reports" && <Reports {...shared} error={error} />}
         {show === "team" && <Team {...shared} />}
         {show === "billing" && <Billing {...shared} />}
+        </BellSpot.Provider>
       </main>
     </div>
   );

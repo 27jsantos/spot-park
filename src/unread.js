@@ -134,10 +134,40 @@ export async function requestCounts(userId) {
     .eq("status", "confirmed")
     .eq("booking_type", "long_term");
   const seenN = await getSeenNotifs(userId);
+  const news = await bookingNews(userId);
   return {
+    news,
     requests: (pending || []).filter((r) => !seenN.has("q" + r.id)).length,
     toPay: (toPay || []).filter((r) => !r.payment_intent_id && !seenN.has("p" + r.id)).length,
   };
+}
+
+// Bookings paid to me as a host ("r" + id), and my own requests that a host declined ("d" + id), not tapped yet.
+// The first time on a computer, everything older counts as seen, so nobody starts with a pile of old news.
+async function bookingNews(userId) {
+  const { data, error } = await supabase.from("reservations").select("id, status, user_id, owner_id")
+    .or(`and(owner_id.eq.${userId},status.eq.paid),and(user_id.eq.${userId},status.eq.declined)`)
+    .order("created_at", { ascending: false }).limit(40);
+  if (error) return { paid: 0, declined: 0 };
+  const paid = (data || []).filter((r) => r.status === "paid" && r.user_id !== userId).map((r) => "r" + r.id);
+  const declined = (data || []).filter((r) => r.status === "declined" && r.user_id === userId).map((r) => "d" + r.id);
+  const started = `park_aura_booking_news_${userId}`;
+  try {
+    if (!localStorage.getItem(started)) {
+      localStorage.setItem(started, "1");
+      markNotifsSeen(userId, [...paid, ...declined]);
+    }
+  } catch (e) { return { paid: 0, declined: 0 }; }
+  const seen = getSeenNotifs(userId);
+  return { paid: paid.filter((k) => !seen.has(k)).length, declined: declined.filter((k) => !seen.has(k)).length };
+}
+
+// Demo requests from the front page that the admin has not opened yet. The database only lets the admin read them.
+export async function newDemoRequests(userId) {
+  const { data, error } = await supabase.from("demo_requests").select("id, name, company, created_at").order("created_at", { ascending: false }).limit(50);
+  if (error) return [];
+  const seen = getSeenNotifs(userId);
+  return (data || []).filter((d) => !seen.has("demo" + d.id));
 }
 
 // Newest unread chat for one side of the dashboard (role "host" or "driver"), plus how many unread messages.
