@@ -38,6 +38,8 @@ r = await rescanLot(lot, quick); assert.deepEqual([r.open, r.total, row.total_sp
 const same = (why) => assert.deepEqual([row.open_spots, row.total_spots], [1, 99], why);
 set((n) => [cam("7", 3, 7, n > 1 ? fresh : old), cam("7:2", 4, 6, gone)]); // one camera is off: its spots must not disappear
 r = await rescanLot(lot, quick); assert.deepEqual([r.kind, r.off, r.saved], ["done", 1, false]); same("camera missing");
+set((n) => [cam("7", 7, 21, n > 1 ? fresh : old), cam("7:2", 4, 7, ago(13 * 86400)), cam("7:3", 2, 43, ago(17 * 86400))]); // old cameras nobody uses any more don't block the count
+r = await rescanLot(lot, quick); assert.deepEqual([r.off, r.saved, row.open_spots, row.total_spots], [0, true, 7, 28]);
 set((n) => [cam("7", 9, 17, n > 1 ? fresh : old)]);
 r = await rescanLot({ ...lot, team: true }, quick); assert.deepEqual([r.kind, r.saved], ["done", false]); same("team");
 set(() => [cam("7", 9, 17, gone)]); assert.equal((await rescanLot(lot, quick)).kind, "offline"); same("offline");

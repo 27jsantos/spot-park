@@ -6,6 +6,7 @@ import { supabase } from "./supabaseClient";
 import { kept, saveLotSpots } from "./lotScan";
 
 const FRESH_MS = 5 * 60 * 1000; // no scan for 5 minutes = the camera is offline, like everywhere else
+const GONE_MS = 7 * 24 * 60 * 60 * 1000; // no scan for a week = an old camera that is not used any more, so a rescan does not wait for its spots
 const NET = "Couldn't rescan. Check your internet and try again.";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -40,7 +41,7 @@ export async function rescanLot(lot, { stopped = () => false, waitMs = 60 * 1000
   if (!scanned.length) return { kind: "offline", since: newest(now) };
   const seeing = scanned.filter((c) => c.open_spots >= 0 && c.open_spots + c.taken_spots > 0);
   if (!seeing.length) return { kind: "dark" };
-  const open = seeing.reduce((n, c) => n + c.open_spots, 0), total = open + seeing.reduce((n, c) => n + c.taken_spots, 0), off = now.length - seeing.length;
+  const open = seeing.reduce((n, c) => n + c.open_spots, 0), total = open + seeing.reduce((n, c) => n + c.taken_spots, 0), off = now.filter((c) => !seeing.includes(c) && Date.now() - Date.parse(c.updated_at) < GONE_MS).length;
   // Saved only when every camera counted, or the lot would lose the spots of the missing one. A team member can look, but only the owner's lot row can be changed by the owner.
   let saved = false;
   if (!off && !lot.team) {
