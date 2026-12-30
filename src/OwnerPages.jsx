@@ -311,7 +311,6 @@ function LotDetail({ lot, stat, setOpen, removeLot, watch, setUp, onClose, reloa
         <div className="ow-stack" style={{ gap: 8 }}>
           <button type="button" className="ow-btn" onClick={() => watch(lot)}>Watch Live</button>
           <Rescan lot={lot} className="ow-btn" onDone={reload} />
-          {!lot.team && <button type="button" className="ow-btn" onClick={() => setUp(lot, "camera")}>Camera Counts For Me</button>}
           {!lot.team && <button type="button" className="ow-btn" onClick={() => setUp(lot)}>Set Up Lot Map</button>}
           {!lot.team && <button type="button" className="ow-btn bad" onClick={async () => { if (await removeLot(lot)) onClose(); }}>Remove Lot</button>}
         </div>

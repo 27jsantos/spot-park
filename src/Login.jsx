@@ -1,4 +1,4 @@
-// Website login. Hosts (lot owners and their teams) land on My Lots, drivers land on the map.
+// Website login. Lot owners and their teams land on My Lots, drivers land on the map.
 // It is one Park Aura account either way; the switch only picks which side opens.
 import React, { useState } from "react";
 import { supabase, badEmailLink } from "./supabaseClient";
@@ -124,8 +124,8 @@ export default function Login({ startSide = "owner", startMode = "login", onBack
 
   const title = { login: "Log In", signup: "Create Account", reset: "Reset Password", newpass: "New Password" }[mode];
   const sub = {
-    login: owner ? "Manage your lots, spaces and team." : "Find and reserve parking.",
-    signup: owner ? "Joining a team? Use the email your lot owner invited." : "Find and reserve parking.",
+    login: owner ? "See your open spots, reports and team." : "Find and reserve parking.",
+    signup: owner ? "Joining a team? Use the email your lot owner invited." : "One account for finding and listing parking.",
     reset: "We'll email you a link to pick a new password.",
     newpass: "Pick a new password for your account.",
   }[mode];
@@ -139,7 +139,7 @@ export default function Login({ startSide = "owner", startMode = "login", onBack
       <p className="li-sub">{sub}</p>
       {(mode === "login" || mode === "signup") && (
         <div className="li-switch" role="group" aria-label="Who is logging in">
-          <button type="button" aria-pressed={owner} style={owner ? undefined : text} onClick={() => setSide("owner")}>Host</button>
+          <button type="button" aria-pressed={owner} style={owner ? undefined : text} onClick={() => setSide("owner")}>Lot Owner</button>
           <button type="button" aria-pressed={!owner} style={owner ? text : undefined} onClick={() => setSide("driver")}>Driver</button>
         </div>
       )}

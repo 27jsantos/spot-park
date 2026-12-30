@@ -18,7 +18,6 @@ const REAL = { "Add A New Lot": ["add"], "Driver Side": ["driver"], "Log Out": [
 // Buttons that need the real site just say so here.
 const SKIP = {
   "Add A New Lot": "On the real site, this is where you add a lot: address, spots, price and camera.",
-  "Camera Counts For Me": "With your own lots, this is where the AI scans your lot, you confirm the spots, and your camera starts counting.",
   "Set Up Lot Map": "With your own lots, this is where you mark the parking spots.",
   "Save As PDF": "With your own lots, this saves the report as a PDF.",
   "Download For Excel": "With your own lots, this downloads the report for Excel.",

@@ -5,8 +5,6 @@ import PinPicker from "./PinPicker";
 import HoursPicker from "./HoursPicker";
 import LotSpots from "./LotSpots";
 import { saveLotSpots } from "./lotScan";
-import CameraSetup from "./CameraSetup";
-import { openAtStart } from "./lotBox";
 
 const inputStyle = { display: "block", width: "100%", padding: "14px 14px", fontSize: 16, textAlign: "left", boxSizing: "border-box", marginTop: 4, border: "1px solid #3B4F73", borderRadius: 10, background: "#FFFFFF", color: "#1E2233" };
 
@@ -29,8 +27,6 @@ export default function AddSpace({ onBack, onSaved, initialKind }) {
   const [kind] = useState(initialKind || "space");
   const [lotSpots, setLotSpots] = useState(null); // { total, typed, spots, photo } from the "How many spots" screen
   const [spotsOpen, setSpotsOpen] = useState(false);
-  const [camera, setCamera] = useState(false); // who counts the open spots: the camera, or the host
-  const [madeLot, setMadeLot] = useState(null); // saved, now its camera gets linked
 
   function handlePhotoChange(e) {
     const files = Array.from(e.target.files).slice(0, 5);
@@ -81,7 +77,6 @@ export default function AddSpace({ onBack, onSaved, initialKind }) {
   async function handleLotSubmit() {
     const total = lotSpots ? lotSpots.total : 0;
     if (!name.trim() || !price || !total || total < 1) { setError("Please add the spot or lot name, total spots and price per hour."); return; }
-    if (camera && !lotSpots.spots) { setError("For the camera to count, let the AI scan your lot first and confirm the number of spots. Press Total Spots."); return; }
     if (!location && !address.trim()) { setError("Add the address and pick it from the list, or drop a pin on the entrance."); return; }
     setSaving(true);
     setError("");
@@ -98,7 +93,7 @@ export default function AddSpace({ onBack, onSaved, initialKind }) {
       latitude: spot.lat,
       longitude: spot.lng,
       total_spots: total,
-      open_spots: openAtStart(lotSpots),
+      open_spots: total,
       price: Number(price),
       hours: hours || null,
       update_mode: "manual",
@@ -106,7 +101,6 @@ export default function AddSpace({ onBack, onSaved, initialKind }) {
     if (error) { setSaving(false); setError(error.message); return; }
     if (lotSpots.spots && !(await saveLotSpots(made.id, lotSpots.typed, lotSpots.spots, lotSpots.photo?.ratio, lotSpots.plants))) alert("Your lot is up, but the spots the AI found couldn't be saved. The total is right.");
     setSaving(false);
-    if (camera) { setMadeLot({ id: made.id, name: name.trim(), total_spots: total, open_spots: openAtStart(lotSpots) }); return; }
     onSaved();
   }
 
@@ -168,8 +162,6 @@ export default function AddSpace({ onBack, onSaved, initialKind }) {
       onSaved();
     }
   }
-
-  if (madeLot) return <CameraSetup lot={madeLot} onDone={onSaved} />;
 
   return (
     <div style={{ minHeight: "100vh", background: "#0d2c64", fontFamily: "-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif", display: "flex", justifyContent: "center", padding: 0 }}>
@@ -264,7 +256,7 @@ export default function AddSpace({ onBack, onSaved, initialKind }) {
           {kind === "lot" && (
             <div style={{ fontSize: 13, fontWeight: 700, color: "#FFFFFF" }}>
               Total Spots
-              <button type="button" onClick={() => setSpotsOpen(true)} style={{ ...inputStyle, textAlign: "center", fontWeight: 800, cursor: "pointer", fontFamily: "inherit" }}>{lotSpots ? `✓ ${lotSpots.total} ${lotSpots.total === 1 ? "Spot" : "Spots"}  •  Change` : camera ? "Scan My Lot" : "Type It In Or Let AI Scan"}</button>
+              <button type="button" onClick={() => setSpotsOpen(true)} style={{ ...inputStyle, textAlign: "center", fontWeight: 800, cursor: "pointer", fontFamily: "inherit" }}>{lotSpots ? `✓ ${lotSpots.total} ${lotSpots.total === 1 ? "Spot" : "Spots"}  •  Change` : "Type It In Or Let AI Scan"}</button>
             </div>
           )}
 
@@ -298,13 +290,8 @@ export default function AddSpace({ onBack, onSaved, initialKind }) {
           {kind === "lot" && (
             <div style={{ fontSize: 13, fontWeight: 700, color: "#FFFFFF" }}>
               How Will Open Spots Update?
-              <div role="radiogroup" aria-label="How will open spots update?" style={{ display: "grid", gap: 8, marginTop: 6 }}>
-                {[[false, "✋ I'll Update It Myself"], [true, "📷 Camera Counts For Me"]].map(([way, label]) => (
-                  <button key={label} type="button" role="radio" aria-checked={camera === way} onClick={() => setCamera(way)}
-                    style={{ background: camera === way ? "#FFD60A" : "#FFFFFF", color: "#000000", border: "none", borderRadius: 10, minHeight: 48, padding: "0 12px", fontSize: 15, fontWeight: 800, fontFamily: "inherit", cursor: "pointer" }}>{label}{camera === way ? "  ✓" : ""}</button>
-                ))}
-              </div>
-              {camera && <div style={{ marginTop: 8, fontWeight: 600, lineHeight: 1.4 }}>The AI scans your lot and you confirm the number of spots. Then you link your camera.</div>}
+              <div style={{ background: "#FFD60A", color: "#000000", borderRadius: 10, minHeight: 44, display: "flex", alignItems: "center", padding: "0 12px", fontSize: 14, fontWeight: 800, marginTop: 6 }}>✋ I'll Update It Myself</div>
+              <div style={{ background: "#FFFFFF", color: "#000000", borderRadius: 10, minHeight: 44, display: "flex", alignItems: "center", padding: "0 12px", fontSize: 14, fontWeight: 800, marginTop: 6, opacity: 0.75 }}>📷 Camera Counts For Me (Coming Soon)</div>
             </div>
           )}
 
@@ -315,7 +302,7 @@ export default function AddSpace({ onBack, onSaved, initialKind }) {
             disabled={saving}
             style={{ background: "#3B6FE0", color: "#FFFFFF", border: "none", padding: 12, borderRadius: 8, fontWeight: 700, cursor: "pointer", marginTop: 8 }}
           >
-            {saving ? "Saving..." : kind === "lot" ? (camera ? "List It And Link My Camera" : "List It Live") : "List This Space"}
+            {saving ? "Saving..." : kind === "lot" ? "List It Live" : "List This Space"}
           </button>
         </form>
         {spotsOpen && <LotSpots start={lotSpots} onBack={() => setSpotsOpen(false)} onDone={(r) => { setLotSpots(r); setSpotsOpen(false); }} />}
