@@ -15,34 +15,39 @@ let bad = 0, checks = 0;
 const must = (ok, what) => { checks++; if (!ok) { bad++; if (bad < 40) console.log("  WRONG:", what); } };
 const camOf = (l, boxes = l.boxes, plan = l.plan) => ({ key: "1", offline: false, dark: false, time: new Date(), width: l.width, height: l.height, moving: [], preds: boxes.map(([a, b, c, d, e], i) => ({ x: (a + c) / 2, y: (b + d) / 2, w: c - a, h: d - b, empty: !!e, plan: plan?.length === boxes.length ? plan[i] : null })) });
 
-// What has to be true for every lot, on every screen (all of them draw lotDrawing).
-const cornersOf = (s, less = 0.98) => { const a = (s.turn * Math.PI) / 180, c = Math.cos(a), n = Math.sin(a), w = s.w * less, h = s.h * less; return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([p, q]) => [s.x + (p * w * c - q * h * n) / 2, s.y + (p * w * n + q * h * c) / 2]); };
-function overlap(a, b) {
-  if (Math.hypot(a.x - b.x, a.y - b.y) * 2 > Math.hypot(a.w, a.h) + Math.hypot(b.w, b.h)) return false;
-  const A = cornersOf(a), B = cornersOf(b);
-  return [a.turn, a.turn + 90, b.turn, b.turn + 90].every((t) => { const r = (t * Math.PI) / 180, on = (l) => l.map(([x, y]) => x * Math.cos(r) + y * Math.sin(r)), p = on(A), q = on(B); return Math.max(...p) > Math.min(...q) && Math.max(...q) > Math.min(...p); });
+// Two shapes with 4 corners: do they overlap? (Touching is fine.) "room" makes the first one deeper, like a lane next to it.
+const shrink = (s, k = 0.985) => s.q.map(([x, y]) => [s.x + (x - s.x) * k, s.y + (y - s.y) * k]);
+function overlap(A, B) {
+  for (const s of [A, B]) for (const k of [0, 1]) {
+    const n = [s[k][1] - s[k + 1][1], s[k + 1][0] - s[k][0]], on = (l) => l.map((p) => p[0] * n[0] + p[1] * n[1]), P = on(A), Q = on(B);
+    if (Math.max(...P) <= Math.min(...Q) || Math.max(...Q) <= Math.min(...P)) return false;
+  }
+  return true;
 }
+const near = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) < 1.2 * (a.long + b.long);
+const inside = ([x, y], q) => { let n = 0; for (let k = 0; k < 4; k++) { const a = q[k], b = q[(k + 1) % 4]; n += (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]) > 0 ? 1 : -1; } return Math.abs(n) === 4; };
 let pairs = 0, turnedAway = 0;
-const ROOMS = [[{ width: 527, height: 367, cars: true }, 0], [{ width: 356, height: 220, cars: true }, 0], [{ width: 347, most: 44 }, 21]]; // owner page, owner page on a phone, lot view and app
-function check(name, cam, straight) {
+const ROOMS = [[{ width: 527, height: 367, cars: true }, 0], [{ width: 356, height: 220, cars: true }, 0], [{ width: 347, most: 60 }, 30]]; // owner page, owner page on a phone, lot view and app
+function check(name, cam, quick) {
   const names = spotNames(cam), n = cam.preds.length;
   ROOMS.forEach(([room, small], at) => {
-    const d = lotDrawing(cam, room, small);
+    const d = lotDrawing(cam, room, small), all = d.spots.flatMap((s) => s.q);
     must(d.spots.length === n && new Set(d.spots.map((s) => s.i)).size === n, `${name}: ${d.spots.length} spots drawn, ${n} in the photo`);
     must(new Set(d.spots.map((s) => s.name)).size === n, `${name}: a name is used twice`);
     for (const s of d.spots) must(s.name === names[s.i] && s.empty === cam.preds[s.i].empty, `${name}: spot ${s.name} differs from the photo`);
     must(d.spots.filter((s) => s.empty).length === camCounts([cam])?.open || !n, `${name}: open count`);
-    must(d.spots.every((s) => [s.x, s.y, s.w, s.h, s.turn].every(Number.isFinite)), `${name}: a spot has no place`);
-    must(d.spots.every((s) => cornersOf(s, 1).every(([x, y]) => x >= 11.9 && y >= 11.9 && x <= d.width - 11.9 && y <= d.height - 11.9)), `${name}: a spot is outside the drawing`);
-    must(d.spots.every((s) => Math.abs(s.w - d.spots[0].w) < 0.01 && Math.abs(s.h - d.spots[0].h) < 0.01), `${name}: spots differ in size`);
-    if (n) must(Math.abs(Math.min(...d.spots.flatMap((s) => cornersOf(s, 1).map((c) => c[0]))) + Math.max(...d.spots.flatMap((s) => cornersOf(s, 1).map((c) => c[0]))) - d.width) < 1 || d.cars.length > 0, `${name}: not centered`);
+    must(d.spots.every((s) => [s.x, s.y, s.wide, s.long, s.turn, ...s.stop, ...s.q.flat()].every(Number.isFinite)), `${name}: a spot has no place`);
+    must(all.every(([x, y]) => x >= 5 && y >= 5 && x <= d.width - 5 && y <= d.height - 5), `${name}: a spot is outside the drawing`);
+    const size = (s) => [Math.hypot(s.q[3][0] - s.q[0][0], s.q[3][1] - s.q[0][1]), Math.abs((s.q[3][0] - s.q[0][0]) * (s.q[1][1] - s.q[0][1]) - (s.q[3][1] - s.q[0][1]) * (s.q[1][0] - s.q[0][0]))];
+    if (n) { const one = size(d.spots[0]); must(d.spots.every((s) => size(s).every((v, k) => Math.abs(v / one[k] - 1) < 0.02)), `${name}: spots differ in size`); }
+    if (n) must(d.cars.length > 0 || Math.abs(Math.min(...all.map((c) => c[0])) + Math.max(...all.map((c) => c[0])) - d.width) < 1, `${name}: not centered`);
     if (at) return;
-    must(d.spots.every((a, i) => d.spots.every((b, j) => j <= i || !overlap(a, b))), `${name}: two spots on top of each other`);
-    // Lanes: a car fits between two rows that face each other, and no dashed line runs over a spot.
-    for (const l of d.lines) must(l.every((p) => Number.isFinite(p.x + p.y) && d.spots.every((q) => !overlap(q, { ...p, w: 1, h: 1, turn: 0 }))), `${name}: a lane line runs over a spot`);
-    must(!n || d.lines.length > 0, `${name}: no lane at all`);
-    for (const c of d.cars) must(d.spots.every((s) => !overlap(s, c)), `${name}: a car in the lane is on a spot`);
-    if (straight) return;
+    const q = d.spots.map((s) => shrink(s));
+    must(d.spots.every((a, i) => d.spots.every((b, j) => j <= i || !near(a, b) || !overlap(q[i], q[j]))), `${name}: two spots on top of each other`);
+    if (n) must(d.scene.dashes.length > 0, `${name}: no lane at all`);
+    for (const l of d.scene?.dashes || []) for (const k of [0, 2]) { const p = [l[k] * d.scale + d.left, l[k + 1] * d.scale + d.top]; must(!q.some((s) => inside(p, s)), `${name}: a lane line runs over a spot`); }
+    for (const c of d.cars) must(d.spots.every((s, i) => !overlap(q[i], shrink(c))), `${name}: a car in the lane is on a spot`);
+    if (quick) return;
     // Along every row, the drawing goes the same way as the photo.
     const by = Object.fromEntries(d.spots.map((s) => [s.i, s]));
     for (const row of diagramRows(cam)) for (let k = 1; k < row.length; k++) {
@@ -61,6 +66,10 @@ const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const run = (title, f) => { const was = bad; f(); console.log(bad === was ? "ok   " : "FAIL ", title); };
 
 run("the 5 example lots", () => { for (const [n, l] of Object.entries(LOTS.examples)) { check(n, camOf(l)); check(n + " from its boxes alone", camOf(l, l.boxes, null)); } });
+if (fs.existsSync(at("demo/drawings.js"))) {
+  const { DRAWINGS } = await load(at("demo/drawings.js"));
+  run("the example lots' own drawings", () => { for (const [n, l] of Object.entries(LOTS.examples)) { const cam = { ...camOf(l), key: n + " own", drawing: DRAWINGS[n].drawing }; check(n + " own drawing", cam); must(Object.values(spotNames(cam)).every((k) => DRAWINGS[n].drawing.spots[k] && DRAWINGS[n].marks[k]), n + ": a spot is missing in its drawing"); must(lotDrawing(cam).scene.strips?.length > 0, n + ": its own drawing is not used"); } });
+}
 run("the test lot and the window photo lot, 100 scans each with other cars", () => {
   for (const [n, l] of Object.entries(LOTS.real)) {
     check(n, camOf(l));
@@ -116,12 +125,24 @@ run("rows with a lane between them leave room for a car", () => {
     const d = lotDrawing(cam), by = Object.fromEntries(d.spots.map((s) => [s.i, s])), rows = lotPlan(cam).rows;
     rows.slice(0, -1).forEach((r, k) => {
       if (!r.lane) return;
-      const a = r.spots.map((s) => by[s.i]), b = rows[k + 1].spots.map((s) => by[s.i]);
-      for (const s of a) for (const q of b) must(!overlap({ ...s, h: s.h + 2 * 1.17 * s.w }, q), `${name}: the lane by ${s.name} and ${q.name} is too narrow`);
+      for (const a of r.spots) for (const b of rows[k + 1].spots) {
+        const s = by[a.i], q = by[b.i], [p0, p1, p2, p3] = shrink(s), v = [p1[0] - p0[0], p1[1] - p0[1]], along = [s.q[3][0] - s.q[0][0], s.q[3][1] - s.q[0][1]], pitch = Math.hypot(...along);
+        const more = (1.17 * pitch * pitch) / Math.abs(v[0] * along[1] - v[1] * along[0]), deep = [[p0[0] - v[0] * more, p0[1] - v[1] * more], [p1[0] + v[0] * more, p1[1] + v[1] * more], [p2[0] + v[0] * more, p2[1] + v[1] * more], [p3[0] - v[0] * more, p3[1] - v[1] * more]];
+        must(!overlap(deep, shrink(q)), `${name}: the lane by ${s.name} and ${q.name} is too narrow`);
+      }
     });
   };
   room(camOf(LOTS.real.test), "test lot"); room(camOf(LOTS.real.window || Object.values(LOTS.real)[1]), "window lot");
   for (const turn of [0, 15, 45, 80, 100, 150]) for (const n of [2, 3, 5, 12]) room(camOf(made(turn, n, 8)), `${n} rows at ${turn}`);
+});
+run("spots with painted corners lean like the paint, at most down to 64 degrees", () => {
+  for (const lean of [0, 0.3, -0.3, 2]) {
+    const l = made(0, 4, 8), side = (k) => (Math.floor(k) % 2 ? -1 : 1);
+    l.plan = l.plan.map((p, i) => { const [a, b, c, d] = l.boxes[i], x = (a + c) / 2, y = (b + d) / 2, s = lean * 24 * side(p[1]); return [...p, x - 28 - s, y - 24, x + 28 - s, y - 24, x + 28 + s, y + 24, x - 28 + s, y + 24]; });
+    const cam = { ...camOf(l), key: "lean" + lean }, d = lotDrawing(cam);
+    check("leaning " + lean, cam);
+    for (const s of d.spots) { const v = [s.q[1][0] - s.q[0][0], s.q[1][1] - s.q[0][1]], got = v[0] / v[1], want = lean * side(l.plan[s.i][1]), most = 1 / Math.tan((64 * Math.PI) / 180); must(Math.abs(got - Math.max(-most, Math.min(most, want))) < 0.03, `lean of ${s.name}: ${got.toFixed(2)} instead of ${want}`); }
+  }
 });
 run("the drawing stays still when cars come and go", () => {
   const l = LOTS.real.test, open = l.marks.map(([a, b, c, d]) => [a, b, c, d, 1]), one = lotDrawing(camOf(l, open));

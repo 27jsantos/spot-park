@@ -20,6 +20,7 @@ function toCam(data) {
     width: data.width || 1, height: data.height || 1,
     preds: (data.boxes || []).map(([x1, y1, x2, y2, empty], i) => ({ x: (x1 + x2) / 2, y: (y1 + y2) / 2, w: x2 - x1, h: y2 - y1, empty: !!empty, plan: data.plan?.length === data.boxes.length ? data.plan[i] : null })),
     moving: data.moving || [], // cars driving by, [left, top, right, bottom]. Never counted as open or taken
+    drawing: data.drawing || null, // a lot's own finished drawing, with trees and islands. Only when someone made one for it
     time: new Date(t),
     carsIn: data.cars_in || 0, carsOut: data.cars_out || 0, avgStay: data.avg_stay_min,
   };
@@ -154,12 +155,12 @@ export function agoText(date) {
 }
 
 // ---------- Diagram built from the camera ----------
-// With marked spots, the Lot Box sends a plan: [place in its row, row] for each spot, worked out once from the painted lines.
+// With marked spots, the Lot Box sends a plan: [place in its row, row] for each spot, and maybe its 4 painted corners in the photo, worked out once from the painted lines.
 // Then the drawing never changes when cars come and go. Without a plan, the rows are worked out from the boxes in the photo.
 // When the rows clearly run up the photo or on a slant, they are followed that way instead of left to right.
 const plans = new WeakMap(); // worked out once for each scan
 function planOf(cam) {
-  if (!plans.has(cam)) plans.set(cam, !cam.preds.length ? null : cam.preds.every((p) => p.plan?.length === 2) ? cam.preds.map((p) => p.plan) : steepPlan(cam));
+  if (!plans.has(cam)) plans.set(cam, !cam.preds.length ? null : cam.preds.every((p) => p.plan?.length >= 2) ? cam.preds.map((p) => p.plan) : steepPlan(cam));
   return plans.get(cam);
 }
 
@@ -330,305 +331,222 @@ export function lotPlan(cam) {
 }
 
 // The finished drawing of the lot, the same for the owner page, the Wall Screen, the lot view and the app.
-// Every spot sits where it is in the photo next to it, and the rows lean the way they do in the photo.
-// All spots are the same size and side by side. No two spots ever overlap.
+// It faces the way the photo does: every row keeps its place and its angle, and spots lean the way they do in the photo.
+// All spots of a lot are the same size, rows that touch stand back to back, and a car fits in every lane. No two spots ever overlap.
 // room: the space for it in pixels, { width, height }. Without a height, the drawing is as tall as it needs to be.
-// cars: also draw the cars that are not in a spot.
+// most: the widest a spot may get. cars: also draw the cars that are not in a spot.
 // "small" is the smallest a spot may get: a very wide lot then becomes wider than the room, and slides sideways.
-// Gives { width, height, spots: [{ i, name, empty, x, y, w, h, turn }], cars: [{ kind, x, y, w, h, turn }], font }.
-// x and y are the middle of the spot, and turn is how far it is turned, in degrees.
-// lines: the driving lanes, each a list of points.
-const DEEP = 1.94, FLAT = 1.15; // how deep a spot is, compared with its width; how much the ground is seen from the side
+// Gives { width, height, font, scale, left, top, spots, cars, scene }.
+// A spot: { i, name, empty, x, y, q, wide, long, turn, stop, gray }. x and y are the middle, q the 4 corners (painted lines go from 0 to 1 and from 3 to 2),
+// turn is which way the car's front points (0 = up), and stop is the wheel stop in front of it, [x1, y1, x2, y2].
+// scene is in the units of the drawing itself: draw it at "translate(left, top) scale(scale)".
 export function lotDrawing(cam, room = { width: 600 }, small = 0) {
-  const n = cam.preds.length, edge = 12;
-  if (!n) return { width: room.width, height: room.height || 0, spots: [], cars: [], lines: [], font: 0 };
-  const names = spotNames(cam), map = groundOf(cam, names), at = map.at;
-  const box = around(at.flatMap(corners)), cars = room.cars ? driveCars(cam, map) : [];
+  if (!cam.preds.length) return { width: room.width, height: room.height || 0, spots: [], cars: [], scene: null, font: 0, scale: 1, left: 0, top: 0 };
+  const names = spotNames(cam), lay = layoutOf(cam, names), { pitch } = lay, shapes = cam.preds.map((_, i) => lay.spots[names[i]]);
+  const cars = room.cars ? lay.cars && cam.moving?.length ? lay.cars.map((c) => ({ kind: "moving", ...c })) : looseCars(cam, shapes, pitch) : [];
   // Room for a lane, also where no car drives right now, so the drawing stays still. The spots stay in the middle.
-  const more = around([...map.beside, ...cars.flatMap(corners)]), sx = Math.max(0, box.left - more.left, more.right - box.right), sy = Math.max(0, box.top - more.top, more.bottom - box.bottom);
+  const edge = Math.min(12, 0.03 * room.width), box = around(shapes.flatMap((s) => s.q)), more = around([...shapes.flatMap((s) => s.q), ...(room.cars ? lay.beside || [] : []), ...cars.flatMap((c) => c.q)]);
+  const sx = Math.max(box.left - more.left, more.right - box.right), sy = Math.max(box.top - more.top, more.bottom - box.bottom);
   const left = box.left - sx, top = box.top - sy, wide = box.right + sx - left, tall = box.bottom + sy - top;
-  let k = Math.min((room.width - edge * 2) / wide, room.height ? (room.height - edge * 2) / tall : Infinity, (room.most || 46) / map.w);
-  k = Math.max(k, small / map.w);
+  let k = Math.min((room.width - edge * 2) / wide, room.height ? (room.height - edge * 2) / tall : Infinity, (room.most || 60) / pitch);
+  k = Math.max(k, small / pitch);
   const width = Math.max(room.width, wide * k + edge * 2), height = Math.max(room.height || 0, tall * k + edge * 2);
-  const ox = (width - wide * k) / 2 - left * k, oy = (height - tall * k) / 2 - top * k;
-  const put = (s) => ({ ...s, x: s.x * k + ox, y: s.y * k + oy, w: s.w * k, h: s.h * k });
-  const size = Math.min(20, 0.5 * map.w * k); // names that would be too small to read are left out
-  return { width, height, font: size < 7 ? 0 : size, spots: at.map((s, i) => ({ ...put(s), i, name: names[i], empty: cam.preds[i].empty })), cars: cars.map(put), lines: map.lines.map((l) => l.map((p) => ({ x: p.x * k + ox, y: p.y * k + oy }))) };
-}
-
-const around = (l) => l.reduce((b, p) => ({ left: Math.min(b.left, p.x), right: Math.max(b.right, p.x), top: Math.min(b.top, p.y), bottom: Math.max(b.bottom, p.y) }), { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity });
-
-// Where each spot is on the ground. It stays the same from scan to scan, so the drawing doesn't move when cars come and go.
-const known = new Map();
-function groundOf(cam, names) {
-  const n = cam.preds.length, key = cam.key + "|" + n + "|" + Object.values(names).sort().join(), was = known.get(key);
-  const where = {};
-  cam.preds.forEach((p, i) => { where[names[i]] = { x: p.x / cam.width, y: (p.y + p.h / 2) / cam.width, w: p.w / cam.width }; });
-  const same = was && median(Object.keys(where).map((k) => Math.hypot(where[k].x - was.where[k].x, where[k].y - was.where[k].y) / where[k].w)) < 0.35;
-  if (same) return { ...was.map, at: cam.preds.map((_, i) => was.by[names[i]]) };
-  const map = layOut(cam), by = {};
-  Object.assign(map, driveLines(cam, map));
-  map.at.forEach((s, i) => { by[names[i]] = s; });
-  if (known.size > 300) known.clear();
-  known.set(key, { map, by, where });
-  return map;
-}
-
-function layOut(cam) {
-  const unit = 1320 / cam.width, pts = cam.preds.map((p) => ({ x: p.x * unit, y: (p.y + p.h / 2) * unit, s: Math.max(1, Math.sqrt(p.w * p.h) * unit) }));
-  // Spots look smaller far away. This finds how much, and lays the ground flat.
-  const mean = (l) => l.reduce((t, v) => t + v, 0) / l.length, my = mean(pts.map((p) => p.y)), ms = mean(pts.map((p) => p.s));
-  const vary = mean(pts.map((p) => (p.y - my) ** 2)), high = Math.min(...pts.map((p) => p.y)), low = Math.max(...pts.map((p) => p.y));
-  let grow = vary > 1 ? mean(pts.map((p) => (p.y - my) * (p.s - ms))) / vary : 0;
-  let far = ms + grow * (high - my), near = ms + grow * (low - my);
-  if (!(near > 1.05 * far) && far > 0) { grow = 0; far = near = ms; }
-  else if (far <= 0 || near / far > 1.9) { const mid = ms + grow * ((high + low) / 2 - my); far = (2 * mid) / 2.9; near = 1.9 * far; grow = (near - far) / (low - high); }
-  const sizeAt = (y) => Math.max(0.5 * far, far + grow * (y - high));
-  const flat = (x, y) => ({ x: (x * unit - 660) / sizeAt(y * unit), y: grow ? (FLAT * Math.log(sizeAt(y * unit) / far)) / grow : (FLAT * (y * unit - high)) / far });
-  const ground = cam.preds.map((p) => flat(p.x, p.y + p.h / 2));
-
-  // Each row: which way it runs, how it bends, and how many places apart its spots are.
-  const planned = planOf(cam);
-  const rows = diagramRows(cam).map((items) => {
-    const p = items.map((it) => ground[it.i]), c = { x: mean(p.map((q) => q.x)), y: mean(p.map((q) => q.y)) };
-    const sxx = mean(p.map((q) => (q.x - c.x) ** 2)), syy = mean(p.map((q) => (q.y - c.y) ** 2)), sxy = mean(p.map((q) => (q.x - c.x) * (q.y - c.y)));
-    const turn = 0.5 * Math.atan2(2 * sxy, sxx - syy);
-    let u = { x: Math.cos(turn), y: Math.sin(turn) };
-    const last = p[p.length - 1];
-    if ((last.x - p[0].x) * u.x + (last.y - p[0].y) * u.y < 0) u = { x: -u.x, y: -u.y };
-    const steps = p.slice(1).map((q, k) => Math.max(0.01, (q.x - p[k].x) * u.x + (q.y - p[k].y) * u.y)), usual = steps.length ? median(steps) : 1;
-    let place = 0;
-    const idx = items.map((it, k) => { if (k) place += planned ? Math.max(1, it.at - items[k - 1].at) : steps[k - 1] > 1.6 * usual ? Math.min(6, Math.round(steps[k - 1] / usual)) : 1; return place; });
-    const each = steps.length ? median(steps.map((s, k) => s / (idx[k + 1] - idx[k]))) : 0;
-    return { items, p, c, u, idx, each };
-  });
-  const stepsOf = rows.flatMap((r) => r.idx.slice(1).map(() => r.each)).filter((v) => v > 0.05);
-  const pitch = stepsOf.length ? median(stepsOf) : 1, w = 0.94 * pitch, h = 0.96 * DEEP * pitch;
-  // One or two spots don't show which way a row runs, so they follow the closest longer row.
-  const long = rows.filter((r) => r.items.length > 2);
-  rows.forEach((r) => {
-    if (r.items.length > 2) return;
-    const o = [...long].sort((a, b) => Math.hypot(a.c.x - r.c.x, a.c.y - r.c.y) - Math.hypot(b.c.x - r.c.x, b.c.y - r.c.y))[0];
-    if (!o) { if (r.items.length < 2) r.u = { x: 1, y: 0 }; return; }
-    const same = r.u.x * o.u.x + r.u.y * o.u.y;
-    if (r.items.length < 2) r.u = o.u; else if (Math.abs(same) > 0.8) r.u = { x: Math.sign(same) * o.u.x, y: Math.sign(same) * o.u.y };
-  });
-  const build = (bend) => rows.map((r) => {
-    const { u, c, p, idx } = r, v = { x: -u.y, y: u.x }, mid = mean(idx), each = r.each || pitch;
-    const t = idx.map((k) => (k - mid) * each), off = p.map((q) => (q.x - c.x) * v.x + (q.y - c.y) * v.y);
-    const slope = curve(t, off, 1), round = bend && t.length > 4 ? curve(t, off, 2) : slope, mix = slope.map((q, k) => 0.55 * q + 0.45 * round[k]);
-    return r.items.map((it, k) => {
-      const along = (idx[k] - mid) * pitch, over = mix[0] + mix[1] * t[k] + mix[2] * t[k] * t[k], lean = ((mix[1] + 2 * mix[2] * t[k]) * each) / pitch;
-      let a = Math.atan2(u.y + lean * v.y, u.x + lean * v.x);
-      if (a > Math.PI / 2 + 0.01) a -= Math.PI; else if (a <= -Math.PI / 2 + 0.01) a += Math.PI;
-      return { i: it.i, x: c.x + along * u.x + over * v.x, y: c.y + along * u.y + over * v.y, w, h, turn: (a * 180) / Math.PI };
-    });
-  });
-  for (const bend of [true, false]) {
-    const parts = build(bend);
-    if (parts.every((r) => r.every((a, k) => r.slice(k + 1, k + 4).every((b) => !hit(a, b)))) && spread(parts, rows, h)) {
-      openLanes(cam, parts, rows, w, h);
-      const at = [];
-      parts.flat().forEach(({ i, ...s }) => { at[i] = s; });
-      return { at, w, h, flat };
-    }
-  }
-  // Rows that can't be told apart like this are drawn straight, one under the other.
-  const d = straight(cam), by = [];
-  d.spots.forEach((s) => { by[s.i] = { x: (s.x + s.w / 2) / 46, y: (s.y + s.h / 2) / 46, w: 0.92, h: 1.6, turn: d.turned ? 90 : 0 }; });
-  return { at: by, w: 0.92, h: 1.6, flat: null };
-}
-
-// The best straight line (1) or gentle bend (2) through a row: [start, slope, bend].
-function curve(t, v, power) {
-  const m = power + 1, a = Array.from({ length: m }, (_, r) => [...Array.from({ length: m }, (_, c) => t.reduce((s, q) => s + q ** (r + c), 0)), t.reduce((s, q, k) => s + q ** r * v[k], 0)]);
-  for (let c = 0; c < m; c++) {
-    const best = a.slice(c).reduce((b, row, k) => (Math.abs(row[c]) > Math.abs(a[b][c]) ? c + k : b), c);
-    [a[c], a[best]] = [a[best], a[c]];
-    if (Math.abs(a[c][c]) < 1e-9) return power > 1 ? curve(t, v, 1) : [v.reduce((s, q) => s + q, 0) / v.length, 0, 0];
-    a.forEach((row, r) => { if (r !== c) { const f = row[c] / a[c][c]; row.forEach((_, k) => { row[k] -= f * a[c][k]; }); } });
-  }
-  const out = a.map((row, r) => row[m] / row[r]);
-  return [out[0], out[1], out[2] || 0];
-}
-
-// The 4 corners of a turned box.
-function corners(s) {
-  const a = (s.turn * Math.PI) / 180, c = Math.cos(a), n = Math.sin(a);
-  return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([p, q]) => ({ x: s.x + (p * s.w * c - q * s.h * n) / 2, y: s.y + (p * s.w * n + q * s.h * c) / 2 }));
-}
-
-// How far b has to move in direction "way" so it no longer touches a (0 = it doesn't touch it).
-function hit(a, b, way) {
-  if (Math.hypot(a.x - b.x, a.y - b.y) * 2 > Math.hypot(a.w, a.h) + Math.hypot(b.w, b.h)) return 0;
-  let least = Infinity;
-  for (const s of [a, b]) for (const more of [0, 90]) {
-    const r = ((s.turn + more) * Math.PI) / 180, axis = { x: Math.cos(r), y: Math.sin(r) };
-    const span = (q) => { const d = ((q.turn * Math.PI) / 180) - r; return (Math.abs(q.w * Math.cos(d)) + Math.abs(q.h * Math.sin(d))) / 2; };
-    const gap = (b.x - a.x) * axis.x + (b.y - a.y) * axis.y, reach = span(a) + span(b);
-    if (Math.abs(gap) >= reach - 1e-6) return 0;
-    if (!way) { least = 1; continue; }
-    const go = way.x * axis.x + way.y * axis.y;
-    if (Math.abs(go) > 0.05) least = Math.min(least, go > 0 ? (reach - gap) / go : (reach + gap) / -go);
-  }
-  return least;
-}
-
-// Slides rows that touch away from each other, half each, until no two spots overlap.
-function spread(parts, rows, h) {
-  const middle = (r) => ({ x: r.reduce((t, s) => t + s.x, 0) / r.length, y: r.reduce((t, s) => t + s.y, 0) / r.length });
-  const pairs = [];
-  parts.forEach((a, i) => parts.forEach((b, j) => {
-    if (j <= i) return;
-    const big = rows[a.length >= b.length ? i : j], A = middle(a), B = middle(b), n = { x: -big.u.y, y: big.u.x };
-    const over = (B.x - A.x) * n.x + (B.y - A.y) * n.y, along = (B.x - A.x) * big.u.x + (B.y - A.y) * big.u.y;
-    const side = Math.abs(over) > 0.35 * h || Math.abs(along) < 0.5 * h; // next to each other, or one behind the other in the same line
-    const way = side ? { x: n.x * (over < 0 ? -1 : 1), y: n.y * (over < 0 ? -1 : 1) } : { x: big.u.x * Math.sign(along), y: big.u.y * Math.sign(along) };
-    pairs.push({ a, b, way });
-  }));
-  for (let turn = 0; turn < 150; turn++) {
-    let moved = false;
-    for (const { a, b, way } of pairs) {
-      let need = 0;
-      for (const s of a) for (const q of b) { const far = hit(s, q, way); if (far > need) need = far; }
-      if (!need) continue;
-      if (!Number.isFinite(need)) return false;
-      moved = true;
-      const go = need / 2 + 0.02 * h;
-      a.forEach((s) => { s.x -= way.x * go; s.y -= way.y * go; });
-      b.forEach((s) => { s.x += way.x * go; s.y += way.y * go; });
-    }
-    if (!moved) return true;
-  }
-  return false;
-}
-
-// Makes sure a car fits in every lane: rows with a lane between them are at least LANE spot widths apart.
-const LANE = 1.2;
-function openLanes(cam, parts, rows, w, h) {
-  const plan = lotPlan(cam).rows, was = parts.map((r) => r.map((s) => ({ x: s.x, y: s.y })));
-  for (let k = 0; k + 1 < parts.length; k++) {
-    if (!plan[k].lane) continue;
-    const a = parts[k], b = parts[k + 1], big = rows[a.length >= b.length ? k : k + 1].u, o = rows[a.length >= b.length ? k + 1 : k].u;
-    if (Math.abs(big.x * o.x + big.y * o.y) < 0.9) continue;
-    const middle = (r, d) => r.reduce((t, s) => t + s.x * d.x + s.y * d.y, 0) / r.length;
-    let n = { x: -big.y, y: big.x };
-    if (middle(b, n) < middle(a, n)) n = { x: big.y, y: -big.x };
-    if (middle(b, n) - middle(a, n) < 0.5 * h) continue; // one behind the other in the same line
-    let need = 0;
-    for (const s of a) for (const q of b) need = Math.max(need, hit({ ...s, h: s.h + 2 * LANE * w }, q, n));
-    if (need > 0 && Number.isFinite(need)) parts.slice(k + 1).forEach((r) => r.forEach((s) => { s.x += n.x * need; s.y += n.y * need; }));
-  }
-  if (!spread(parts, rows, h)) parts.forEach((r, k) => r.forEach((s, j) => Object.assign(s, was[k][j])));
-}
-
-// The dashed lines where cars drive: one along each side of a row that a car can reach, one in the middle between two rows.
-// They run on past the end of the row, and stop before a spot or another line.
-function driveLines(cam, { at, w, h }) {
-  const lines = [], beside = [], step = 0.25 * w, reach = 5 * h;
-  const dir = (s) => { const a = (s.turn * Math.PI) / 180; return { x: Math.cos(a), y: Math.sin(a) }; };
-  const inside = (p, s, more) => { const u = dir(s), x = p.x - s.x, y = p.y - s.y; return Math.abs(x * u.x + y * u.y) < s.w / 2 + more && Math.abs(y * u.x - x * u.y) < s.h / 2 + more; };
-  const rows = diagramRows(cam).map((r) => r.map((it) => at[it.i])).sort((a, b) => b.length - a.length);
-  for (const row of rows) for (const side of [-1, 1]) {
-    // The middle of the row, a point every quarter spot, running on straight at both ends.
-    const first = row[0], last = row[row.length - 1], way = row.length > 1 ? null : dir(first), path = [];
-    const go = (a, b) => { const d = Math.hypot(b.x - a.x, b.y - a.y) || 1; return { x: (b.x - a.x) / d, y: (b.y - a.y) / d }; };
-    const start = way || go(first, row[1]), end = way || go(row[row.length - 2], last), far = Math.ceil((40 * w) / step);
-    for (let k = far; k > 0; k--) path.push({ x: first.x - start.x * k * step, y: first.y - start.y * k * step, u: start });
-    const from = path.length;
-    row.forEach((s, j) => { const q = row[j + 1]; if (!q) return path.push({ x: s.x, y: s.y, u: end }); const u = go(s, q), n = Math.max(1, Math.round(Math.hypot(q.x - s.x, q.y - s.y) / step)); for (let k = 0; k < n; k++) path.push({ x: s.x + ((q.x - s.x) * k) / n, y: s.y + ((q.y - s.y) * k) / n, u }); });
-    const to = path.length - 1;
-    for (let k = 1; k <= far; k++) path.push({ x: last.x + end.x * k * step, y: last.y + end.y * k * step, u: end });
-    const out = (p, d) => ({ x: p.x - p.u.y * side * d, y: p.y + p.u.x * side * d });
-    // How far it is to the next row on this side.
-    const free = row.map((s) => { const p = path.slice(from, to + 1).reduce((a, b) => (Math.hypot(a.x - s.x, a.y - s.y) < Math.hypot(b.x - s.x, b.y - s.y) ? a : b)); for (let d = h / 2 + step / 2; d < h / 2 + reach; d += step / 2) if (at.some((q) => q !== s && !row.includes(q) && inside(out(p, d), q, 0))) return d - h / 2; return reach; });
-    const near = free.filter((d) => d < reach), gap = near.length * 2 >= row.length ? median(near) : reach;
-    if (gap < 0.6 * w) continue; // the next row touches this one
-    const off = h / 2 + (gap < 3 * w ? gap / 2 : 0.8 * w);
-    if (gap === reach) row.forEach((s) => { const p = { x: s.x, y: s.y, u: dir(s) }, back = (p.u.x * start.x + p.u.y * start.y < 0 ? -1 : 1); beside.push(out({ ...p, u: { x: p.u.x * back, y: p.u.y * back } }, h / 2 + 1.3 * w)); });
-    // Only the clear part next to the row counts, and the way on from there.
-    const clear = path.map((p) => { const q = out(p, off); return at.some((s) => inside(q, s, 0.22 * w)) || lines.some((l) => l.some((o) => Math.hypot(o.x - q.x, o.y - q.y) < 0.7 * w)) ? null : q; });
-    let best = [], run = [];
-    clear.forEach((q, k) => { if (q) run.push({ ...q, on: k >= from && k <= to }); if (!q || k === clear.length - 1) { if (run.filter((p) => p.on).length > best.filter((p) => p.on).length) best = run; run = []; } });
-    const long = best.filter((p) => p.on).length;
-    if (long * step > 0.8 * w || long > to - from) lines.push(best.map(({ x, y }) => ({ x, y })));
-  }
-  return { lines, beside };
-}
-
-// Cars that are not in a spot: driving by, or parked where there is no spot. They go in the lanes, never on a spot.
-function driveCars(cam, map) {
-  if (!map.flat) return [];
-  const out = [], ground = cam.preds.map((p) => map.flat(p.x, p.y + p.h / 2));
-  for (const [kind, list] of [["off", cam.offSpot || []], ["moving", cam.moving || []]]) for (const [x1, y1, x2, y2] of list) {
-    // The car keeps its place next to the spot that is closest to it on the ground.
-    const q = map.flat((x1 + x2) / 2, y2), far = ground.map((g) => Math.hypot(g.x - q.x, g.y - q.y)), i = far.indexOf(Math.min(...far)), near = map.at[i];
-    const p = { x: near.x + q.x - ground[i].x, y: near.y + q.y - ground[i].y };
-    const a = (near.turn * Math.PI) / 180, n = { x: -Math.sin(a), y: Math.cos(a) }, side = (p.x - near.x) * n.x + (p.y - near.y) * n.y < 0 ? -1 : 1;
-    const car = { kind, x: p.x, y: p.y, w: 0.86 * map.w, h: 0.86 * map.h, turn: near.turn + 90 };
-    let best = null;
-    for (const s of [side, -side]) {
-      const c = { ...car }, way = { x: n.x * s, y: n.y * s };
-      let went = 0;
-      for (let k = 0; k < 60; k++) {
-        const far = Math.max(0, ...[...map.at, ...out].map((q) => hit(q, c, way)));
-        if (!far) break;
-        c.x += way.x * (far + 0.03 * map.h); c.y += way.y * (far + 0.03 * map.h); went += far;
-      }
-      if (![...map.at, ...out].some((q) => hit(q, c)) && (!best || went < best.went - 0.5 * map.h)) best = { c, went };
-    }
-    if (best) out.push(best.c);
-  }
-  return out;
-}
-
-// The lot drawn straight, one row under the other. Sizes are in drawing units: a spot is 46 by 78.
-const DRAW = { W: 46, H: 78, LANE: 40, WIDE: 94, SIDE: 34, TOUCH: 4, EDGE: 12 };
-function straight(cam, shape = 0) {  const { W, H, LANE, WIDE, SIDE, TOUCH, EDGE } = DRAW, plan = lotPlan(cam), names = spotNames(cam), n = plan.rows.length;
-  if (!n) return { width: 0, height: 0, turned: false, spots: [], letters: [], lanes: [] };
-  const face = facing(cam, plan);
-  // Each row keeps its letter, also when it is drawn from the other side.
-  let rows = plan.rows.map((r, k) => ({ spots: r.spots, touch: k < n - 1 && !r.lane, letter: ROW_LETTERS[k] || "Z" }));
-  if (face.rowsBack) rows = rows.map((r, k) => ({ ...rows[n - 1 - k], touch: k < n - 1 && rows[n - 2 - k].touch }));
-  const long = plan.width * W + SIDE * 2;
-  // Cars reach every row from a lane: between rows, and outside of two rows that touch.
-  const before = rows[0].touch, after = n === 1 || rows[n - 2].touch, pairs = rows.filter((r) => r.touch).length;
-  const count = n - 1 - pairs + (before ? 1 : 0) + (after ? 1 : 0), rest = n * H + pairs * TOUCH + (before ? 0 : EDGE) + (after ? 0 : EDGE);
-  const lane = shape ? Math.max(LANE, Math.min(WIDE, ((face.turned ? long * shape : long / shape) - rest) / count)) : LANE;
-  let deep = before ? lane : EDGE;
-  const lines = before ? [lane / 2] : [], spots = [], letters = [];
-  rows.forEach((r, k) => {
-    letters.push({ letter: r.letter, x: SIDE / 2, y: deep + H / 2 });
-    r.spots.forEach((s) => spots.push({ i: s.i, empty: s.empty, name: names[s.i], x: SIDE + (face.placesBack ? plan.width - 1 - s.at : s.at) * W, y: deep, w: W, h: H, open: r.touch ? "start" : "end" }));
-    deep += H;
-    if (r.touch) deep += TOUCH;
-    else if (k < n - 1 || after) { lines.push(deep + lane / 2); deep += lane; }
-    else deep += EDGE;
-  });
-  const lanes = lines.map((y) => ({ x1: 14, y1: y, x2: long - 14, y2: y }));
-  if (!face.turned) return { width: long, height: deep, turned: false, spots, letters, lanes };
+  const ox = (width - wide * k) / 2 - left * k, oy = (height - tall * k) / 2 - top * k, put = ([x, y]) => [x * k + ox, y * k + oy];
+  const place = (s) => { const [x, y] = put([s.x, s.y]); return { ...s, x, y, q: s.q.map(put), wide: s.wide * k, long: s.long * k }; };
+  const size = Math.min(22, Math.max(0.4 * pitch * k, Math.min(11, 0.5 * pitch * k))); // names that would be too small to read are left out
   return {
-    width: deep, height: long, turned: true,
-    spots: spots.map((s) => ({ ...s, x: s.y, y: s.x, w: H, h: W })),
-    letters: letters.map((l) => ({ ...l, x: l.y, y: l.x })),
-    lanes: lanes.map((l) => ({ x1: l.y1, y1: l.x1, x2: l.y2, y2: l.x2 })),
+    width, height, scale: k, left: ox, top: oy, font: size < 7 ? 0 : size, scene: lay,
+    spots: shapes.map((s, i) => { const p = place(s), a = put(s.stop), b = put(s.stop.slice(2)); return { ...p, stop: [...a, ...b], i, name: names[i], empty: cam.preds[i].empty }; }),
+    cars: cars.map(place),
   };
 }
 
-// Which way the drawing has to face to match the photo. It looks at how a spot moves in the photo
-// when you go one place along its row, and when you go one row further.
-function facing(cam, plan) {
-  const list = plan.rows.flatMap((r, k) => r.spots.map((s) => ({ x: cam.preds[s.i].x, y: cam.preds[s.i].y, at: s.at, row: k })));
-  const mean = (f) => list.reduce((t, s) => t + f(s), 0) / list.length;
-  const mid = { x: mean((s) => s.x), y: mean((s) => s.y), at: mean((s) => s.at), row: mean((s) => s.row) };
-  const both = (a, b) => mean((s) => (s[a] - mid[a]) * (s[b] - mid[b]));
-  const aa = both("at", "at"), rr = both("row", "row"), ar = both("at", "row"), det = aa * rr - ar * ar;
-  const unit = (v) => { const n = Math.hypot(v.x, v.y); return n ? { x: v.x / n, y: v.y / n } : { x: 0, y: 0 }; };
-  const slope = (p, q, pp, qq) => (det > 1e-6 ? (both(p, "@") * qq - both(q, "@") * ar) / det : pp > 0 ? both(p, "@") / pp : 0);
-  const solve = (key) => { list.forEach((s) => { s["@"] = s[key]; }); mid["@"] = mid[key]; return [slope("at", "row", aa, rr), slope("row", "at", rr, aa)]; };
-  const [ax, rx] = solve("x"), [ay, ry] = solve("y"), along = unit({ x: ax, y: ay }), across = unit({ x: rx, y: ry });
-  const turned = Math.abs(along.y) + Math.abs(across.x) > Math.abs(along.x) + Math.abs(across.y) + 0.1;
-  return { turned, placesBack: (turned ? along.y : along.x) < -1e-9, rowsBack: (turned ? across.x : across.y) < -1e-9 };
+const around = (l) => l.reduce((b, [x, y]) => ({ left: Math.min(b.left, x), right: Math.max(b.right, x), top: Math.min(b.top, y), bottom: Math.max(b.bottom, y) }), { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity });
+const mean = (l) => l.reduce((t, v) => t + v, 0) / l.length;
+const mid = (l) => [mean(l.map((p) => p[0])), mean(l.map((p) => p[1]))];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1];
+const move = (p, d, k = 1) => [p[0] + d[0] * k, p[1] + d[1] * k];
+const less = (a, b) => [a[0] - b[0], a[1] - b[1]];
+const unit = (v) => { const n = Math.hypot(v[0], v[1]) || 1; return [v[0] / n, v[1] / n]; };
+const aim = (h) => (Math.atan2(h[0], -h[1]) * 180) / Math.PI; // which way something points: 0 = up, 90 = right
+
+// Where every spot is drawn. It stays the same from scan to scan, so the drawing doesn't move when cars come and go.
+// A lot can have its own finished drawing, with trees and islands. Otherwise it is worked out from the photo.
+const known = new Map();
+function layoutOf(cam, names) {
+  const list = Object.values(names), own = cam.drawing;
+  if (own && list.every((n) => own.spots[n])) {
+    if (!known.has(own)) known.set(own, { ...own, spots: Object.fromEntries(Object.entries(own.spots).map(([n, s]) => [n, shapeOf(s.q, s.head, own.pitch, s.gray)])), cars: own.cars.map(([x, y, a, b]) => carAt([x, y], unit([a, b]), 0.7 * own.pitch)) });
+    return known.get(own);
+  }
+  const key = cam.key + "|" + list.length + "|" + [...list].sort().join(), was = known.get(key), where = {};
+  cam.preds.forEach((p, i) => { where[names[i]] = { x: p.x / cam.width, y: (p.y + p.h / 2) / cam.width, w: p.w / cam.width }; });
+  if (was && !!marksOf(cam) === was.marked && median(list.map((k) => Math.hypot(where[k].x - was.where[k].x, where[k].y - was.where[k].y) / where[k].w)) < 0.35) return was.lay;
+  const lay = layOut(cam, names);
+  if (known.size > 300) known.clear();
+  known.set(key, { lay, where, marked: !!marksOf(cam) });
+  return lay;
+}
+
+// The painted corners of every spot, when they are known: 8 numbers after its place and row. Otherwise null.
+export const marksOf = (cam) => (cam.preds.length && cam.preds.every((p) => p.plan?.length === 10 && p.plan.every(Number.isFinite)) ? cam.preds.map((p) => [2, 4, 6, 8].map((k) => [p.plan[k], p.plan[k + 1]])) : null);
+
+// One spot, ready to draw. head = from its middle to the front of the car, as long as the spot is deep.
+function shapeOf(q, head, pitch, gray) {
+  const [x, y] = mid(q), h = unit(head), long = Math.hypot(...head), side = [-h[1], h[0]], across = less(q[3], q[0]), wide = Math.abs(dot(across, side)), at = move([x, y], h, 0.475 * long), w = 0.27 * wide;
+  return { x, y, q, wide, long, turn: aim(h), stop: [...move(at, side, -w), ...move(at, side, w)], gray: !!gray, u: unit(across), h };
+}
+// A car that is not in a spot, with the box around it.
+function carAt([x, y], h, wide) {
+  const long = 2.1 * wide, side = [-h[1], h[0]], c = (i, j) => [x + side[0] * i * wide * 0.66 + h[0] * j * long * 0.57, y + side[1] * i * wide * 0.66 + h[1] * j * long * 0.57];
+  return { x, y, q: [c(-1, -1), c(1, -1), c(1, 1), c(-1, 1)], wide, long, turn: aim(h) };
+}
+
+const DEEP = 1.95, BACK = 0.2, LANE = 1.2; // how deep a spot is, compared with its width; the gap between rows back to back, compared with the depth; the narrowest lane, in spot widths
+function layOut(cam, names) {
+  const f = 1320 / cam.width, marks = marksOf(cam), rows = lotPlan(cam).rows;
+  const base = rows.map((r) => r.spots.map(({ i }) => { const p = cam.preds[i]; return marks ? mid(marks[i]).map((v) => v * f) : [p.x * f, (p.y + p.h / 2) * f]; }));
+  // Rows that touch are drawn as one block, side by side.
+  const blocks = [];
+  rows.forEach((r, k) => { if (k && !rows[k - 1].lane) blocks[blocks.length - 1].rows.push(k); else blocks.push({ rows: [k] }); });
+  const steps = rows.flatMap((r, k) => r.spots.slice(1).map((s, j) => Math.hypot(...less(base[k][j + 1], base[k][j])) / Math.max(1, s.at - r.spots[j].at))).filter((v) => v > 1);
+  const pitch = steps.length ? median(steps) : median(cam.preds.map((p) => p.w * f)), deep = DEEP * pitch, back = BACK * deep, wide = 0.965 * pitch;
+  // Which way each block runs. One or two spots don't show it, so they follow the closest longer block.
+  for (const b of blocks) {
+    const all = b.rows.flatMap((k) => base[k]), ways = b.rows.filter((k) => base[k].length > 1).map((k) => { const l = base[k], n = l.length, d = unit(less(l[n - 1], l[0])); return [d[0] * n, d[1] * n]; });
+    b.count = all.length; b.long = Math.max(...b.rows.map((k) => base[k].length)); b.mid = mid(b.rows.map((k) => mid(base[k]))); b.u = ways.length ? unit(ways.reduce((s, w) => move(s, w), [0, 0])) : [1, 0];
+  }
+  const clear = blocks.filter((b) => b.long > 2);
+  for (const b of blocks) if (b.long < 3 && clear.length) {
+    const o = [...clear].sort((p, q) => Math.hypot(...less(p.mid, b.mid)) - Math.hypot(...less(q.mid, b.mid)))[0].u, same = dot(o, b.u);
+    if (b.long < 2) b.u = o; else if (Math.abs(same) > 0.8) b.u = same < 0 ? [-o[0], -o[1]] : o;
+  }
+  const middle = mid(blocks.map((b) => b.mid));
+  for (const b of blocks) {
+    let n = [-b.u[1], b.u[0]];
+    const two = b.rows.length > 1;
+    if (two ? dot(less(mid(base[b.rows[1]]), mid(base[b.rows[0]])), n) < 0 : dot(n, [0.01, 1]) < 0) n = [-n[0], -n[1]];
+    const spot = (at, k) => at.at - rows[b.rows[0]].spots[0].at, places = b.rows.map((k) => rows[k].spots.reduce((l, s) => { l.push(l.length ? Math.max(spot(s), l[l.length - 1] + 1) : spot(s)); return l; }, []));
+    const all = places.flat(), half = (Math.min(...all) + Math.max(...all)) / 2;
+    b.n = n; b.spots = [];
+    b.rows.forEach((k, r) => {
+      // How much the painted lines lean, 64 to 90 degrees. Without painted corners nobody knows, so the spots are square.
+      const lean = marks ? leanOf(rows[k].spots.map((s) => marks[s.i]), b.u, n) : 0;
+      const dv = move([n[0] * deep, n[1] * deep], b.u, deep * lean), off = two ? (r ? 1 : -1) * (deep + back) / 2 : 0;
+      // The front of a car points at the row behind it. In a single row it points away from the rest of the lot, or else up.
+      const front = two ? (r ? -1 : 1) : blocks.length > 1 && Math.abs(dot(less(b.mid, middle), n)) > 0.3 * pitch ? Math.sign(dot(less(b.mid, middle), n)) : -1;
+      rows[k].spots.forEach((s, j) => {
+        const c = move(move(b.mid, b.u, (places[r][j] - half) * pitch), n, off), e = [b.u[0] * wide / 2, b.u[1] * wide / 2], h = [dv[0] * 0.485, dv[1] * 0.485];
+        b.spots.push({ name: names[s.i], c, q: [move(move(c, e, -1), h, -1), move(move(c, e, -1), h), move(move(c, e), h), move(move(c, e), h, -1)], head: [dv[0] * front, dv[1] * front] });
+      });
+      (b.hulls ||= []).push({ q: hull(b.spots.filter((s) => rows[k].spots.some((o) => names[o.i] === s.name)), pitch) });
+    });
+  }
+  makeLanes(blocks, pitch);
+  const spots = {};
+  for (const b of blocks) for (const s of b.spots) spots[s.name] = shapeOf(s.q, s.head, pitch);
+  return { pitch, spots, ...lanesOf(blocks, pitch, deep) };
+}
+
+// How far the painted lines lean along the row, for every step across it.
+function leanOf(marks, u, n) {
+  const l = marks.map((m) => { const [a, b] = [0, 1].map((k) => unit(less(m[k + 1], m[k]))), v = Math.abs(dot(a, u)) < Math.abs(dot(b, u)) ? a : b, up = dot(v, n); return Math.abs(up) < 0.05 ? 0 : dot(v, u) / up; });
+  const most = 1 / Math.tan((64 * Math.PI) / 180), lean = median(l);
+  return Math.max(-most, Math.min(most, lean));
+}
+
+// The shape of a whole row, from its first to its last spot.
+function hull(spots) { const a = spots[0].q, b = spots[spots.length - 1].q; return [a[0], a[1], b[2], b[3]]; }
+
+// How far, and which way, b has to move so that it is free of a. null = they don't touch. way = only look in this direction.
+function push(a, b, way) {
+  let best = null;
+  for (const s of [a, b]) for (const k of [0, 1]) {
+    const d = unit(less(s[k + 1], s[k])), n = [-d[1], d[0]], on = (l) => l.map((p) => dot(p, n)), A = on(a), B = on(b), go = way ? dot(way, n) : 1;
+    const up = Math.max(...A) - Math.min(...B), down = Math.max(...B) - Math.min(...A);
+    if (up <= 1e-6 || down <= 1e-6) return null;
+    if (way) { if (Math.abs(go) > 0.05) { const far = go > 0 ? up / go : down / -go; if (!best || far < best.far) best = { far, way }; } }
+    else if (!best || Math.min(up, down) < best.far) best = up < down ? { far: up, way: n } : { far: down, way: [-n[0], -n[1]] };
+  }
+  return best;
+}
+// The same row, with room for a lane on both sides of it.
+const roomy = (q, n, lane) => { const out = dot(less(q[1], q[0]), n) > 0 ? 1 : -1; return [move(q[0], n, -out * lane), move(q[1], n, out * lane), move(q[2], n, out * lane), move(q[3], n, -out * lane)]; };
+
+// Moves the blocks apart until a car fits between them. They stay in the same order as in the photo.
+function makeLanes(blocks, pitch) {
+  const slide = (b, d, k) => { b.mid = move(b.mid, d, k); for (const s of [...b.spots, ...b.hulls]) s.q = s.q.map((p) => move(p, d, k)); };
+  // Two blocks next to each other move away from each other, straight across the longer one. Behind each other in one line, they move along it.
+  const pairs = blocks.flatMap((a, i) => blocks.slice(i + 1).map((b) => {
+    const big = a.long >= b.long ? a : b, d = less(b.mid, a.mid), over = dot(d, big.n), along = dot(d, big.u), like = Math.abs(dot(a.u, b.u)) > 0.9, side = Math.abs(over) > 0.35 * pitch || Math.abs(along) < pitch;
+    const line = side ? big.n : big.u, s = (side ? over : along) < 0 ? -1 : 1;
+    return { a, b, way: like ? [line[0] * s, line[1] * s] : null, apart: d };
+  }));
+  const need = ({ a, b, way }) => {
+    let most = null;
+    for (const p of a.hulls) for (const q of b.hulls) {
+      const big = a.long >= b.long, m = push(big ? roomy(p.q, a.n, LANE * pitch) : p.q, big ? q.q : roomy(q.q, b.n, LANE * pitch), way);
+      if (m && (!most || m.far > most.far)) most = m;
+    }
+    return most;
+  };
+  // First from the back of the lot to the front, each block taking the ones after it along.
+  for (let k = 0; k + 1 < blocks.length; k++) { const p = pairs.find((q) => q.a === blocks[k] && q.b === blocks[k + 1]), m = p.way && need(p); if (m) blocks.slice(k + 1).forEach((b) => slide(b, m.way, m.far + 0.01 * pitch)); }
+  for (let turn = 0; turn < 300; turn++) {
+    let moved = false;
+    for (const p of pairs) { const m = need(p); if (m) { moved = true; slide(p.a, m.way, -m.far / 2 - 0.01 * pitch); slide(p.b, m.way, m.far / 2 + 0.01 * pitch); } }
+    if (!moved) return;
+    // Still in each other's way: everything moves out from the middle.
+    if (turn > 100) { const c = mid(blocks.map((b) => b.mid)); blocks.forEach((b, k) => slide(b, move(less(b.mid, c), [0, 0.01 * pitch * (k - blocks.length / 2)]), 0.03)); }
+  }
+}
+
+// How far a point is from a shape with 4 corners (0 = inside).
+function away(p, q) {
+  let inside = 0, far = Infinity;
+  for (let k = 0; k < 4; k++) {
+    const a = q[k], d = less(q[(k + 1) % 4], a), e = less(p, a), t = Math.max(0, Math.min(1, dot(e, d) / dot(d, d)));
+    inside += d[0] * e[1] - d[1] * e[0] > 0 ? 1 : -1;
+    far = Math.min(far, Math.hypot(e[0] - d[0] * t, e[1] - d[1] * t));
+  }
+  return Math.abs(inside) === 4 ? 0 : far;
+}
+
+// The dashed line in the middle of every lane, next to the rows. beside: how much room the lanes around the lot need.
+function lanesOf(blocks, pitch, deep) {
+  const hulls = blocks.flatMap((b) => b.hulls.map((h) => h.q)), done = [], dashes = [], beside = [], step = 0.31 * pitch;
+  for (const b of blocks) for (const side of [-1, 1]) {
+    const n = [b.n[0] * side, b.n[1] * side], pts = b.spots.flatMap((s) => s.q), on = (d) => pts.map((p) => dot(less(p, b.mid), d)), out = Math.max(...on(n)), from = Math.min(...on(b.u)) - 0.5 * pitch, to = Math.max(...on(b.u)) + 0.5 * pitch;
+    const others = hulls.filter((q) => !b.hulls.some((h) => h.q === q)), at = (t, o) => move(move(b.mid, b.u, t), n, o);
+    // How wide the lane is: up to the next row, if there is one.
+    const free = [];
+    for (let t = from + 0.5 * pitch; t <= to - 0.5 * pitch + 1; t += pitch) { let d = 0; while (d < 3 * pitch && others.every((q) => away(at(t, out + d), q) > 0)) d += 0.1 * pitch; free.push(d); }
+    const gap = Math.min(...free), off = out + (gap < 2.6 * pitch ? gap / 2 : 0.95 * pitch);
+    if (gap >= 2.6 * pitch) beside.push(at(from + 0.5 * pitch, out + 1.5 * pitch), at(to - 0.5 * pitch, out + 1.5 * pitch));
+    const line = [];
+    for (let t = (from + to) / 2 - Math.floor((to - from) / 2 / step) * step; t <= to; t += step) {
+      const p = at(t, off);
+      if (hulls.every((q) => away(p, q) > 0.42 * pitch) && done.every((q) => Math.hypot(...less(p, q)) > 1.1 * pitch)) line.push(p);
+    }
+    done.push(...line);
+    line.forEach((p) => dashes.push([...move(p, b.u, -0.083 * pitch), ...move(p, b.u, 0.083 * pitch)]));
+  }
+  return { dashes, beside };
+}
+
+// Cars that are not in a spot: driving by, or parked where there is no spot. Each keeps its place next to the closest spot, but never on one.
+function looseCars(cam, shapes, pitch) {
+  const f = 1320 / cam.width, out = [], foot = (p) => [p.x * f, (p.y + p.h / 2) * f];
+  for (const [kind, list] of [["off", cam.offSpot || []], ["moving", cam.moving || []]]) for (const [x1, y1, x2, y2] of list) {
+    const c = [((x1 + x2) / 2) * f, y2 * f], far = cam.preds.map((p) => Math.hypot(...less(foot(p), c))), i = far.indexOf(Math.min(...far)), near = shapes[i], d = less(c, foot(cam.preds[i])), k = pitch / Math.max(1, cam.preds[i].w * f);
+    const at = move([near.x, near.y], d, Math.min(k, (3 * pitch) / Math.max(1, Math.hypot(...d)))), h = kind === "off" ? near.h : near.u[1] > 0 ? [-near.u[0], -near.u[1]] : near.u;
+    const free = (s) => shapes.every((o) => !push(s.q, o.q)) && out.every((o) => !push(s.q, o.q));
+    // The closest free place, looked for in circles around its own place.
+    let best = null;
+    for (let r = 0; r < 60 && !best; r++) for (let t = 0; t < (r ? 16 : 1) && !best; t++) { const a = (t * Math.PI) / 8, s = carAt(move(at, [Math.cos(a), Math.sin(a)], 0.12 * r * pitch), h, 0.7 * pitch); if (free(s)) best = s; }
+    if (best) out.push({ kind, ...best });
+  }
+  return out;
 }
 
 export const ROW_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ";

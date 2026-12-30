@@ -1,5 +1,7 @@
 // Stands in for the real database in the demo. Everything lives in memory: a refresh starts over.
 import { PHOTOS } from "./photos";
+import { DRAWINGS } from "./drawings";
+import { spotNames } from "../src/liveLot";
 
 export const cameFromReset = false, badEmailLink = false;
 export const demoUser = { id: "demo", email: "you@example.com" };
@@ -10,11 +12,11 @@ const DAY = [4, 3, 3, 3, 4, 8, 18, 34, 48, 60, 71, 82, 91, 94, 88, 80, 72, 60, 4
 const PLACES = Object.fromEntries([[28.5438, -81.3754], [28.5422, -81.3766], [28.5412, -81.3736], [28.5405, -81.3774], [28.5428, -81.3724], [28.5397, -81.3746]].map(([latitude, longitude], i) => [i + 1, { latitude, longitude }]));
 
 const CAMS = [ // id, name, photo, how busy, minutes since the last scan
-  { id: 1, name: "North Lot", busy: 0.76, ...PHOTOS.north },
-  { id: 2, name: "Main Entrance", busy: 1.06, ...PHOTOS.main },
-  { id: 3, name: "Pool Deck", busy: 1.05, ...PHOTOS.pool },
-  { id: 4, name: "Conference Center", busy: 0.8, ...PHOTOS.conference },
-  { id: 5, name: "Staff Lot", busy: 0.79, late: 48, ...PHOTOS.staff },
+  { id: 1, name: "North Lot", busy: 0.76, ...PHOTOS.north, ...DRAWINGS.north },
+  { id: 2, name: "Main Entrance", busy: 1.06, ...PHOTOS.main, ...DRAWINGS.main },
+  { id: 3, name: "Pool Deck", busy: 1.05, ...PHOTOS.pool, ...DRAWINGS.pool },
+  { id: 4, name: "Conference Center", busy: 0.8, ...PHOTOS.conference, ...DRAWINGS.conference },
+  { id: 5, name: "Staff Lot", busy: 0.79, late: 48, ...PHOTOS.staff, ...DRAWINGS.staff },
 ];
 const minute = 60000, hour = 60 * minute, day = 24 * hour;
 const iso = (t) => new Date(t).toISOString();
@@ -26,6 +28,9 @@ CAMS.forEach((c) => {
   c.n = c.spots.length;
   c.taken = c.spots.map((b) => !b[4]);
   c.stay = 66 + c.id * 7;
+  // Every spot: its place in the row, its row, and its 4 painted corners in the photo.
+  const names = spotNames({ width: c.width, height: c.height, preds: c.spots.map(([x1, y1, x2, y2, , ...plan]) => ({ x: (x1 + x2) / 2, y: (y1 + y2) / 2, w: x2 - x1, h: y2 - y1, plan })) });
+  c.plan = c.spots.map((b, i) => [...b.slice(5), ...c.marks[names[i]].map((v) => (v * c.width) / 1320)]);
 });
 
 // Percent full for one lot at one time. Weekends are busier.
@@ -78,7 +83,8 @@ function liveRows() {
       open_spots: open, taken_spots: c.n - open, cars_in: c.cars, passing_cars: c.passed, avg_stay_min: c.stay,
       updated_at: iso(c.late ? start - c.late * minute : start + turn * 20000 - 4000),
       boxes: c.spots.map((b) => b.slice(0, 5)),
-      plan: c.spots.map((b) => b.slice(5)),
+      plan: c.plan,
+      drawing: c.drawing,
       moving: c.moving,
     };
   });

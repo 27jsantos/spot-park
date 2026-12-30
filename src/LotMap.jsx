@@ -119,7 +119,7 @@ function MiniDiagram({ cams }) {
         const d = lotDrawing(c, { width: 300 }), rest = n === cams.length - 1 ? cols - (n % cols) : 1; // the last camera fills its row
         return (
           <svg key={c.key} viewBox={`0 0 ${d.width || 1} ${d.height || 1}`} style={{ gridColumn: `span ${rest}`, width: "100%", height: "100%", minHeight: 0, display: "block" }} aria-hidden="true">
-            {d.spots.map((s) => <rect key={s.i} x={-s.w / 2 + 1} y={-s.h / 2 + 1} width={s.w - 2} height={s.h - 2} rx="2" transform={`translate(${s.x} ${s.y}) rotate(${s.turn})`} fill={s.empty ? "#1FD678" : "#E5384B"} />)}
+            {d.spots.map((s) => <polygon key={s.i} points={s.q.map(([x, y]) => [s.x + (x - s.x) * 0.92, s.y + (y - s.y) * 0.92]).join(" ")} fill={s.empty ? "#1FD678" : "#E5384B"} />)}
           </svg>
         );
       })}
@@ -128,11 +128,11 @@ function MiniDiagram({ cams }) {
 }
 
 // Diagram built from the camera: dark red with a car = taken, green = open, gold = your spot. Every spot has its name, like "F4".
-// Every spot sits where it is in the photo, and the rows lean the way they do in the photo.
+// Every row sits where it is in the photo and leans the same way, and all spots are the same size.
 // waiting = no camera yet, so every spot is gray with its name.
 function CamDiagram({ cam, pick, onPick, waiting }) {
   const [box, room] = useRoom({ width: 340 });
-  const d = lotDrawing(cam, { width: room.width, most: 44 }, 21); // a very wide lot slides sideways, so its spots stay big enough to tap
+  const d = lotDrawing(cam, { width: room.width, most: 60 }, 30); // a very wide lot slides sideways, so its spots stay big enough to tap
   return (
     <div style={{ background: PAVED, borderRadius: 14, boxSizing: "border-box", width: "100%", overflow: "hidden", paddingBottom: waiting ? 0 : 10 }}>
       {!d.spots.length && <div style={{ color: "#FFFFFF", textAlign: "center", fontWeight: 700, padding: 20 }}>No Spots Found Yet</div>}
