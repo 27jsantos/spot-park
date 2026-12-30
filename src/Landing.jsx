@@ -2,6 +2,7 @@
 // Shown to visitors who aren't signed in. "Log In" opens the normal sign-in screen.
 import React, { useEffect, useState } from "react";
 import Pricing from "./Pricing";
+import { LIMITS, saveDemo } from "./demoRequest";
 
 const G = "#22C55E";
 const NAVY = "#0d2c64";
@@ -28,7 +29,7 @@ const DRV = [
   ["Take Me To A Spot", "One tap picks the closest open spot."],
 ];
 const STEPS = [
-  ["Camera", "Any standard security camera that can see the lot."],
+  ["Camera", "A camera that can see the lot. Have one already? We check it first."],
   ["Lot Box", "A small computer on site finds every car and open spot."],
   ["Dashboard + App", "Owners see the numbers. Drivers see the open spots."],
 ];
@@ -116,10 +117,13 @@ export default function Landing({ onLogIn }) {
   const [f, setF] = useState({ name: "", company: "", email: "", lots: "" });
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
 
-  function sendDemo(e) {
+  const [sent, setSent] = useState(""); // "" | "busy" | "yes" | "no" (not saved)
+
+  async function sendDemo(e) {
     e.preventDefault();
-    const body = `Name: ${f.name}\nCompany: ${f.company}\nWork Email: ${f.email}\nLots Or Spaces: ${f.lots}\n`;
-    window.location.href = `mailto:${EMAIL}?subject=${encodeURIComponent("Park Aura Demo Request - " + (f.company || f.name))}&body=${encodeURIComponent(body)}`;
+    if (sent === "busy") return;
+    setSent("busy");
+    setSent((await saveDemo(f)) ? "yes" : "no");
   }
 
   // "#pricing" opens the pricing page. Any other menu link goes back to the front page, at that section.
@@ -257,13 +261,19 @@ export default function Landing({ onLogIn }) {
             <p className="lp-p">Tell us about your lots and we'll show you Park Aura on your own cameras.</p>
             <p className="lp-p" style={{ fontSize: 15 }}>Or email us: <a href={"mailto:" + EMAIL} style={{ color: "#6EE7A0" }}>{EMAIL}</a></p>
           </div>
-          <form onSubmit={sendDemo} style={{ display: "grid", gap: 10, width: "100%", maxWidth: 560, margin: "26px auto 0" }}>
-            <input className="lp-input" required placeholder="Your Name" aria-label="Your Name" value={f.name} onChange={set("name")} />
-            <input className="lp-input" placeholder="Company" aria-label="Company" value={f.company} onChange={set("company")} />
-            <input className="lp-input" required type="email" placeholder="Work Email" aria-label="Work Email" value={f.email} onChange={set("email")} />
-            <input className="lp-input" placeholder="How Many Lots Or Spaces?" aria-label="How Many Lots Or Spaces" value={f.lots} onChange={set("lots")} />
-            <button type="submit" className="lp-btn" style={{ background: G, color: "#06213F" }}>Send Request</button>
-          </form>
+          {sent === "yes" ? (
+            <div role="status" tabIndex={-1} ref={(el) => el && el.focus({ preventScroll: true })} style={{ background: CARD, border: "1.5px solid " + LINE, borderRadius: 14, padding: "28px 22px", width: "100%", maxWidth: 560, margin: "26px auto 0", boxSizing: "border-box", outline: "none" }}>
+              <div style={{ fontSize: 24, fontWeight: 800, color: "#6EE7A0" }}>Thanks, we got it.</div>
+              <p className="lp-p" style={{ margin: "8px 0 0", overflowWrap: "anywhere" }}>We'll use {f.email.trim()} to get back to you.</p>
+            </div>
+          ) : <form onSubmit={sendDemo} style={{ display: "grid", gap: 10, width: "100%", maxWidth: 560, margin: "26px auto 0" }}>
+            <input className="lp-input" required placeholder="Your Name" aria-label="Your Name" maxLength={LIMITS.name} value={f.name} onChange={set("name")} />
+            <input className="lp-input" placeholder="Company" aria-label="Company" maxLength={LIMITS.company} value={f.company} onChange={set("company")} />
+            <input className="lp-input" required type="email" placeholder="Work Email" aria-label="Work Email" maxLength={LIMITS.email} value={f.email} onChange={set("email")} />
+            <input className="lp-input" placeholder="How Many Lots Or Spaces?" aria-label="How Many Lots Or Spaces" maxLength={LIMITS.lots} value={f.lots} onChange={set("lots")} />
+            <button type="submit" className="lp-btn" disabled={sent === "busy"} style={{ background: G, color: "#06213F", opacity: sent === "busy" ? 0.7 : 1 }}>{sent === "busy" ? "Sending…" : "Send Request"}</button>
+            {sent === "no" && <div role="alert" style={{ background: "#FFFFFF", color: "#8A1C1C", borderRadius: 10, padding: "12px 14px", fontSize: 15, fontWeight: 700, lineHeight: 1.45 }}>Your request was not saved. Please try again, or email us at <a href={"mailto:" + EMAIL} style={{ color: "#8A1C1C" }}>{EMAIL}</a>.</div>}
+          </form>}
         </div>
       </section>
 

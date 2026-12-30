@@ -15,6 +15,8 @@ export default function AdminDashboard({ onBack, onOpenSpace }) {
       const { data: reservations } = await supabase.from("reservations").select("*");
       const { data: reports } = await supabase.from("reports").select("*").order("created_at", { ascending: false }).limit(20);
 
+      const demos = await supabase.from("demo_requests").select("*").order("created_at", { ascending: false }).limit(50);
+
       const grossBookings = (reservations || [])
         .filter((r) => r.status === "paid" || !r.status)
         .reduce((sum, r) => sum + (r.price || 0), 0);
@@ -24,6 +26,7 @@ export default function AdminDashboard({ onBack, onOpenSpace }) {
         totalReservations: (reservations || []).length,
         pendingRequests: (reservations || []).filter((r) => r.status === "pending").length,
         grossBookings,
+        demos: demos.error ? null : demos.data || [], // null = the list could not be loaded
         recentSpaces: [...(spaces || [])].sort((a, b) => (new Date(b.created_at || 0) - new Date(a.created_at || 0)) || (Number(b.id) - Number(a.id))).slice(0, 5),
         reports: (reports || []).map((r) => ({ ...r, spaceName: r.space_id ? ((spaces || []).find((sp) => String(sp.id) === String(r.space_id)) || {}).name : null })),
       });
@@ -62,6 +65,19 @@ export default function AdminDashboard({ onBack, onOpenSpace }) {
                 <div style={{ fontSize: 20, fontWeight: 700, color: "#1E2233" }}>{stats.pendingRequests}</div>
               </div>
             </div>
+
+            <h2 style={{ fontFamily: "'Playfair Display', serif", WebkitTextStroke: "0.5px currentColor", fontWeight: 700, fontSize: 22, textAlign: "center", textDecoration: "underline", color: "#FFFFFF", margin: "0 0 12px" }}>Demo Requests</h2>
+            {!stats.demos && <div role="alert" style={{ color: "#FFFFFF", fontSize: 13, textAlign: "center", marginBottom: 12 }}>Demo Requests Could Not Be Loaded</div>}
+            {stats.demos && stats.demos.length === 0 && <div style={{ color: "#FFFFFF", fontSize: 13, textAlign: "center", marginBottom: 12 }}>No Demo Requests Yet</div>}
+            {(stats.demos || []).map((d) => (
+              <div key={d.id} style={{ background: "#FFFFFF", borderRadius: 12, padding: 14, marginBottom: 8, color: "#000000", textAlign: "center", overflowWrap: "anywhere" }}>
+                <div style={{ fontSize: 15, fontWeight: 700, color: "#1E2233" }}>{d.name}{d.company ? ` — ${d.company}` : ""}</div>
+                <a href={"mailto:" + encodeURIComponent(d.email).replace("%40", "@")} style={{ display: "inline-flex", alignItems: "center", minHeight: 44, fontSize: 14, fontWeight: 700, color: "#1D4ED8" }}>{d.email}</a>
+                {d.lots && <div style={{ fontSize: 14 }}>Lots Or Spaces: {d.lots}</div>}
+                <div style={{ fontSize: 12, marginTop: 4 }}>{new Date(d.created_at).toLocaleString()}</div>
+              </div>
+            ))}
+            <div style={{ height: 12 }} />
 
             <h2 style={{ fontFamily: "'Playfair Display', serif", WebkitTextStroke: "0.5px currentColor", fontWeight: 700, fontSize: 22, textAlign: "center", textDecoration: "underline", color: "#FFFFFF", margin: "0 0 12px" }}>{`Reports (${stats.reports.length})`}</h2>
             {stats.reports.length === 0 && <div style={{ color: "#FFFFFF", fontSize: 13, textAlign: "center", marginBottom: 12 }}>No Reports Yet</div>}

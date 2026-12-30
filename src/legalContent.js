@@ -9,6 +9,7 @@ export const PRIVACY_SECTIONS = [
     "Listing information (hosts): space name, price, hours, dimensions, location, and photos you upload.",
     "Reservations, messages and reviews: bookings you make or receive, messages between drivers and hosts, and ratings you leave.",
     "Location: with your permission, your device's approximate or precise location is used to center the map. You can decline or turn this off in your device settings and still search by address.",
+    "Demo requests: if a business asks for a demo, we save the name, company, work email and number of lots typed in the form, so we can reply. Only Park Aura can open them. You can ask us to delete yours.",
     "Payment information: payments are processed by Stripe. Card details go directly to Stripe and are not stored on our servers. We receive confirmation of a payment and its amount.",
   ] },
   { h: "How We Use Information", ul: [
