@@ -5,6 +5,7 @@ import LotSetup from "./LotSetup";
 import OwnerDashboard from "./OwnerDashboard";
 import BillingTeam from "./BillingTeam";
 import Rescan from "./Rescan";
+import CameraSetup from "./CameraSetup";
 
 function ago(iso) {
   const s = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
@@ -18,7 +19,7 @@ function ago(iso) {
 export default function MyLiveLots() {
   const [lots, setLots] = useState([]);
   const [teamLots, setTeamLots] = useState([]); // lots of owners who added me to their team
-  const [lotView, setLotView] = useState(null); // { lot, mode: "map" | "setup" }
+  const [lotView, setLotView] = useState(null); // { lot, mode: "map" | "setup" | "camera" }
 
   async function load() {
     const { data: { user } } = await supabase.auth.getUser();
@@ -51,6 +52,7 @@ export default function MyLiveLots() {
   }
 
   if (lots.length === 0 && teamLots.length === 0) return null;
+  if (lotView?.mode === "camera") return <CameraSetup lot={lotView.lot} onDone={() => { setLotView(null); load(); }} />;
   if (lotView) {
     const box = { position: "fixed", inset: 0, zIndex: 3000, overflowY: "auto", background: "#0d2c64" };
     return (
@@ -97,6 +99,7 @@ export default function MyLiveLots() {
             <div style={{ marginTop: 8 }}>
               <Rescan lot={lot} onDone={load} style={{ ...small, width: "100%", minHeight: 44, background: "#F5B800", color: "#0D2C64" }} noteStyle={{ color: "#000000", fontSize: 13, fontWeight: 700, textAlign: "center", margin: "8px 0 0" }} />
             </div>
+            <button type="button" style={{ ...small, width: "100%", minHeight: 44, marginTop: 8, background: "#3B6FE0", color: "#FFFFFF" }} onClick={() => setLotView({ lot, mode: "camera" })}>Camera Counts For Me</button>
             <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
               <button type="button" style={{ ...small, background: "#DC2626", color: "#FFFFFF" }} onClick={() => setOpen(lot, 0)}>Mark Full</button>
               <button type="button" style={{ ...small, background: "#EEF2F7", color: "#000000" }} onClick={() => setOpen(lot, lot.total_spots)}>All Open</button>

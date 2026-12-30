@@ -229,6 +229,7 @@ export default function App() {
     setViewingDashboard(side === "host");
     setViewingReservations(side === "customer");
   }
+  const [viewingSpaces, setViewingSpaces] = useState(false); // the host side's "My Driveways" page
   const [viewingReservations, setViewingReservations] = useState(false);
   const [viewingNotifications, setViewingNotifications] = useState(false);
   const [viewingLive, setViewingLive] = useState(false);
@@ -407,6 +408,7 @@ export default function App() {
       initialKind={addingSpace === "lot" ? "lot" : "space"}
       onBack={() => setAddingSpace(false)}
       onSaved={() => {
+        if (addingSpace !== "lot") setViewingSpaces(true);
         setAddingSpace(false);
         loadSpaces();
       }}
@@ -415,7 +417,7 @@ export default function App() {
   // These open from the bell on either side. Leaving them for a booking or a space goes to the driver side.
   const toDriver = () => { setViewingNotifications(false); if (side === "owner") { window.history.replaceState(null, "", window.location.pathname); setSide("driver"); } };
   const isAdminUser = user.id === ADMIN_USER_ID;
-  if (viewingNotifications && !addingSpace) return <Notifications onBack={() => setViewingNotifications(false)} onOpenReservations={() => { toDriver(); openDash("customer"); }} onOpenHost={() => { toDriver(); openDash("host"); }} onOpenSpace={(sp) => { toDriver(); setSelectedSpace(sp); }} onOpenAdmin={isAdminUser ? () => { setViewingNotifications(false); setViewingAdmin(true); } : undefined} />;
+  if (viewingNotifications && !addingSpace) return <Notifications onBack={() => setViewingNotifications(false)} onOpenReservations={() => { toDriver(); openDash("customer"); }} onOpenHost={() => { setViewingNotifications(false); setSide("owner"); setViewingSpaces(true); }} onOpenSpace={(sp) => { toDriver(); setSelectedSpace(sp); }} onOpenAdmin={isAdminUser ? () => { setViewingNotifications(false); setViewingAdmin(true); } : undefined} />;
   if (viewingAdmin && side === "owner") return <AdminDashboard onBack={() => setViewingAdmin(false)} onOpenSpace={(sp) => { toDriver(); setSelectedSpace(sp); }} />;
   const openNews = () => { setAddingSpace(false); setViewingNotifications(true); window.scrollTo(0, 0); };
   const many = (n, one, more) => (n === 1 ? `New ${one}` : `${n} New ${more}`);
@@ -428,6 +430,7 @@ export default function App() {
     { key: "no", count: newDeclined, title: newDeclined === 1 ? "Request Declined" : `${newDeclined} Requests Declined`, text: "The host can't take this booking." },
   ].filter((x) => x.count > 0).map((x) => ({ open: openNews, ...x }));
 
+  if (side === "owner" && viewingSpaces && !addPage) return <HostDashboard onBack={() => setViewingSpaces(false)} onAddSpace={() => { setViewingSpaces(false); setAddingSpace(true); }} />;
   if (side === "owner") return (
     <OwnerDesk
       user={user}
@@ -435,8 +438,9 @@ export default function App() {
       adding={addPage}
       onAddLot={() => { setAddingSpace("lot"); window.scrollTo(0, 0); }}
       onStopAdding={() => setAddingSpace(false)}
+      onSpaces={() => { setAddingSpace(false); setViewingSpaces(true); window.scrollTo(0, 0); }}
       news={news}
-      onDriverSide={() => { setAddingSpace(false); setViewingDashboard(false); setSide("driver"); window.scrollTo(0, 0); }}
+      onDriverSide={() => { setAddingSpace(false); setViewingSpaces(false); setViewingDashboard(false); setSide("driver"); window.scrollTo(0, 0); }}
       onLogOut={() => { setAddingSpace(false); logOut(); }}
     />
   );
@@ -472,7 +476,7 @@ export default function App() {
     );
   }
 
-  if (viewingLive) return <LiveParking onBack={() => setViewingLive(false)} onListLot={() => setAddingSpace("lot")} isAdmin={user.id === ADMIN_USER_ID} />;
+  if (viewingLive) return <LiveParking onBack={() => setViewingLive(false)} isAdmin={user.id === ADMIN_USER_ID} />;
   if (viewingAdmin) return <AdminDashboard onBack={() => setViewingAdmin(false)} onOpenSpace={setSelectedSpace} />;
 
   function goToMyLocation() {
@@ -646,20 +650,6 @@ export default function App() {
           )}
 
           <button
-            onClick={() => openDash("host")}
-            aria-label={`Host Dashboard${newHost + newRequests + newReviews > 0 ? `, ${newHost} new messages, ${newRequests} requests, ${newReviews} reviews` : ""}`}
-            style={{ width: "100%", background: "#3B6FE0", color: "#FFFFFF", fontWeight: 800, border: "none", padding: 11, borderRadius: 10, marginBottom: 8, fontSize: 14, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 44, boxSizing: "border-box", }}
-          >
-            Host Dashboard
-            {newHost + newRequests + newReviews > 0 && <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", background: "#DC2626", color: "#FFFFFF", fontSize: 12, fontWeight: 800, borderRadius: 11, minWidth: 22, height: 22, padding: "0 6px", boxSizing: "border-box" }}>{newHost + newRequests + newReviews}</span>}
-          </button>
-          <button
-            onClick={() => setAddingSpace(true)}
-            style={{ width: "100%", background: "#F5C542", color: "#0D2C64", border: "none", padding: 11, borderRadius: 10, marginBottom: 8, fontWeight: 800, fontSize: 14, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 44, boxSizing: "border-box", }}
-          >
-            + List A Space
-          </button>
-          <button
             onClick={() => openDash("customer")}
             aria-label={`My Reservations${toPay + newDriver > 0 ? `, ${toPay} to pay, ${newDriver} new messages` : ""}`}
             style={{ width: "100%", background: "#D1D5DB", color: "#000000", fontWeight: 800, border: "none", padding: 11, minHeight: 44, boxSizing: "border-box", borderRadius: 10, marginBottom: 20, fontSize: 14, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8 }}
@@ -737,7 +727,7 @@ export default function App() {
               onClick={() => { setSide("owner"); window.scrollTo(0, 0); }}
               style={{ background: "#22C55E", border: "none", color: "#06213F", fontSize: 15, fontWeight: 700, minHeight: 44, minWidth: 150, borderRadius: 22, cursor: "pointer" }}
             >
-              Lot Owner Side
+              Host Side{newHost + newRequests + newReviews > 0 ? ` (${newHost + newRequests + newReviews})` : ""}
             </button>
             <button
               onClick={logOut}

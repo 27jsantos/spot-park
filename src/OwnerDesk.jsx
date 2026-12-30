@@ -5,6 +5,7 @@ import { supabase } from "./supabaseClient";
 import { loadOwnerStats } from "./ownerStats";
 import { loadUsual } from "./insights";
 import LotSetup from "./LotSetup";
+import CameraSetup from "./CameraSetup";
 import Insights from "./OwnerInsights";
 import OwnerWall from "./OwnerWall";
 import Screens from "./OwnerScreens";
@@ -35,13 +36,13 @@ function pageFromHash() {
   return PAGES.some(([k]) => k === p) ? p : "overview";
 }
 
-export default function OwnerDesk({ user, name, onAddLot, adding, onStopAdding, onDriverSide, onLogOut, inExample, news = [] }) {
+export default function OwnerDesk({ user, name, onAddLot, adding, onStopAdding, onSpaces, onDriverSide, onLogOut, inExample, news = [] }) {
   const [page, setPage] = useState(pageFromHash);
   const [lots, setLots] = useState(null); // null = still loading. "team: true" = another owner's lot shared with me
   const [stats, setStats] = useState(null);
   const [usual, setUsual] = useState(null); // what a usual day looks like, per lot (see insights.js)
   const [error, setError] = useState("");
-  const [setup, setSetup] = useState(null); // the lot whose Lot Setup is open
+  const [setup, setSetup] = useState(null); // the lot whose Lot Setup (or camera setup, with "camera: true") is open
   const [example, setExampleState] = useState(!!user.user_metadata?.example_lots); // an owner with lots pressed "See Example Lots"
   const [focus, setFocus] = useState(null); // id of the lot on the Overview
 
@@ -132,7 +133,7 @@ export default function OwnerDesk({ user, name, onAddLot, adding, onStopAdding, 
   const show = adding || setup ? "" : page;
   // No lots yet, or "See Example Lots" is on: every page shows the examples. Coming back from paying (Stripe) always shows the real bill.
   if (lots && !inExample && (!lots.length || example) && show && !window.location.hash.startsWith("#billing")) return (
-    <ExampleDesk page={show} name={name} email={user.email} onAddLot={onAddLot} onBack={lots.length ? () => { setExample(false); go("overview"); } : null} onDriverSide={leave(onDriverSide)} onLogOut={leave(onLogOut)} newsCount={newsCount} onNews={news[0]?.open}
+    <ExampleDesk page={show} name={name} email={user.email} onAddLot={onAddLot} onBack={lots.length ? () => { setExample(false); go("overview"); } : null} onSpaces={onSpaces && leave(onSpaces)} onDriverSide={leave(onDriverSide)} onLogOut={leave(onLogOut)} newsCount={newsCount} onNews={news[0]?.open}
       onPage={(p) => { if (pageFromHash() !== p) window.history.replaceState(null, "", "#owner/" + p); }} />
   );
   if (show === "wall") return <OwnerWall {...shared} error={error} onExit={closeWall} />;
@@ -146,6 +147,7 @@ export default function OwnerDesk({ user, name, onAddLot, adding, onStopAdding, 
         <div className="ow-me">
           <p title={user.email}>{name || user.email}</p>
           {!inExample && <button type="button" onClick={() => { if (adding) onStopAdding(); setSetup(null); setExample(true); }}><Icon><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 100-6 3 3 0 000 6z" /></Icon><span>Example Lots</span></button>}
+          {onSpaces && <button type="button" onClick={leave(onSpaces)}><Icon><path d="M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6" /></Icon><span>My Driveways</span></button>}
           <button type="button" onClick={leave(onDriverSide)}><Icon><path d="M7 7h13l-3-3M17 17H4l3 3" /></Icon><span>Driver Side</span></button>
           <button type="button" onClick={leave(onLogOut)}><Icon><path d="M10 4H4v16h6M15 8l4 4-4 4M19 12H9" /></Icon><span>Log Out</span></button>
         </div>
@@ -153,10 +155,10 @@ export default function OwnerDesk({ user, name, onAddLot, adding, onStopAdding, 
       <main className="ow-main">
         <BellSpot.Provider value={<OwnerBell log={alerts} onSeen={sawAlerts} stats={stats} extras={news} onPick={openAlert} inExample={inExample} />}>
         {adding && <div className="ow-embed">{adding}</div>}
-        {!adding && setup && <div className="ow-embed"><LotSetup lot={setup} onClose={(saved) => { setSetup(null); if (saved) load(); }} /></div>}
+        {!adding && setup && <div className="ow-embed">{setup.camera ? <CameraSetup lot={setup} onDone={() => { setSetup(null); load(); }} /> : <LotSetup lot={setup} onClose={(saved) => { setSetup(null); if (saved) load(); }} />}</div>}
         {show === "overview" && <Overview {...shared} error={error} focus={focus} setFocus={setFocus} reload={load} onScreens={() => go("screens")} onWall={openWall} onExample={() => setExample(true)} />}
         {show === "screens" && <Screens {...shared} error={error} watch={(lot) => { setFocus(lot.id); go("overview"); }} />}
-        {show === "lots" && <Lots {...shared} error={error} setOpen={setOpen} removeLot={removeLot} watch={(lot) => { setFocus(lot.id); go("overview"); }} setUp={setSetup} reload={load} />}
+        {show === "lots" && <Lots {...shared} error={error} setOpen={setOpen} removeLot={removeLot} watch={(lot) => { setFocus(lot.id); go("overview"); }} setUp={(lot, what) => setSetup(what === "camera" ? { ...lot, camera: true } : lot)} reload={load} />}
         {show === "count" && <Count {...shared} error={error} />}
         {show === "insights" && <Insights {...shared} error={error} focus={focus} />}
         {show === "reports" && <Reports {...shared} error={error} />}
