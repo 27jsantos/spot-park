@@ -227,7 +227,7 @@ export default function Landing({ onLogIn }) {
               <div className="lp-phone"><img src="/landing/driver-map.webp" width="710" height="1463" loading="lazy" alt="Map of live lots with the number of open spots at each one" /></div>
               <div className="lp-phone"><img src="/landing/driver-spots.webp" width="720" height="1483" loading="lazy" alt="Drawing of a lot with open spots in green and the driver's spot in yellow" /></div>
             </div>
-            <div className="lp-eg">Example screens</div>
+            <div className="lp-eg">Example screens. Map © OpenStreetMap contributors</div>
             <Points list={DRV} />
             <div className="lp-cta">
               <span className="lp-btn" style={{ background: "#000", color: "#fff" }}>App Store · Coming Soon</span>
