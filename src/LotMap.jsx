@@ -1,7 +1,7 @@
 import React, { useId, useState, useEffect } from "react";
 import { defaultLayout, fixLayout, blocks, spotId, rowName, cameraForRow } from "./lotLayout";
 import { LotArt, PAVED, useRoom } from "./LiveViews";
-import { fetchLiveCams, fetchApprovedSpots, camCounts, camStatus, agoText, lastSeenText, lotDrawing, nearestOpen, photoSpots, spotNames } from "./liveLot";
+import { fetchLiveCams, fetchApprovedSpots, camCounts, camStatus, agoText, lastSeenText, lotDrawing, photoSpots, spotNames } from "./liveLot";
 
 // Live Lot View (option 7): the lot drawn from above. Cars show where spots are taken,
 // green "P" boxes show open spots. When a Lot Box camera is sending, it shows the real camera view instead.
@@ -207,14 +207,24 @@ export default function LotMap({ lot, onBack, canEdit, onEdit, driver }) {
   const spotName = pickedCam && !noPick ? spotNames(pickedCam)[pick.i] : null;
   const spotTaken = !!spotName && !pickedCam.preds[pick.i].empty;
 
+  // Open spots, nearest first, camera by camera.
+  const openSpots = () => (curCam ? [curCam, ...cams.filter((c) => c !== curCam)] : cams).flatMap((c) =>
+    c.preds.map((p, i) => ({ cam: c.key, i, empty: p.empty, y: p.y + p.h / 2 })).filter((s) => s.empty).sort((a, b) => b.y - a.y));
+  // First press: the nearest open spot. "Pick Another Spot": the next one, then around again.
   function takeMe() {
     if (noPick || !live) return;
-    const order = curCam ? [curCam, ...cams.filter((c) => c !== curCam)] : cams;
-    for (const c of order) {
-      const i = nearestOpen(c);
-      if (i !== null) { setPick({ cam: c.key, i }); if (curTab === "all") setTab(c.key); return; }
-    }
-    alert("No open spots right now. Try again in a minute.");
+    const list = openSpots(), at = pick ? list.findIndex((s) => s.cam === pick.cam && s.i === pick.i) : -1;
+    if (!list.length) return alert("No open spots right now. Try again in a minute.");
+    if (at >= 0 && list.length === 1) return alert("This is the only open spot right now.");
+    const next = list[(at + 1) % list.length];
+    setPick({ cam: next.cam, i: next.i });
+    if (curTab !== "diagram" && keys.includes(next.cam)) setTab(next.cam);
+    showSpot(next.cam);
+  }
+  // Bring the drawing with the picked spot onto the screen.
+  function showSpot(key) {
+    const el = driver && document.getElementById("lot-cam-" + key);
+    if (el) el.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }
   const dirUrl = lot.latitude && lot.longitude ? "https://www.google.com/maps/dir/?api=1&destination=" + lot.latitude + "," + lot.longitude : null;
   const leg = (c, t) => <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontWeight: 700, fontSize: 13 }}><span style={{ width: 16, height: 16, borderRadius: 4, background: c, display: "block" }} />{t}</span>;
@@ -226,6 +236,7 @@ export default function LotMap({ lot, onBack, canEdit, onEdit, driver }) {
 
   // Drivers keep these buttons on the screen, under the diagram, without scrolling.
   const pinned = driver && live;
+  const going = !!spotName && !spotTaken; // a spot is picked: the green button is now the way there
 
   return (
     <div style={page}>
@@ -277,7 +288,7 @@ export default function LotMap({ lot, onBack, canEdit, onEdit, driver }) {
               <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14 }}>
                 <div style={{ color: noCount ? "#CBD5E1" : "#86EFAC", fontSize: 12, fontWeight: 700, textAlign: "center" }}>{noCount ? "From The Last Scan — Not Live Right Now" : "Built From The Camera — Same Spots"}</div>
                 {cams.map((c) => (
-                  <div key={c.key}>
+                  <div key={c.key} id={"lot-cam-" + c.key} style={{ scrollMarginTop: 10 }}>
                     {many && <div style={{ fontSize: 14, fontWeight: 800, marginBottom: 4 }}>{c.name}</div>}
                     <CamDiagram cam={c} pick={pickIn(c)} onPick={noPick ? undefined : choose(c)} cars={canEdit && !driver && !noCount} />
                   </div>
@@ -312,8 +323,9 @@ export default function LotMap({ lot, onBack, canEdit, onEdit, driver }) {
             {lot.latitude && lot.longitude && <div style={{ fontSize: 13, fontWeight: 700, marginTop: 6, lineHeight: 1.4 }}>Maps takes you to the lot. Then use the diagram to find {spotName}. {old ? "This is from the last scan, " + lastSeenText(pickedCam.time) + ". It may have been taken since then." : "The spot isn't held for you."}</div>}
           </div>
         )}
-        {live && <button type="button" disabled={noPick} style={{ ...bigBtn(noPick ? "#64748B" : GREEN), ...(noPick ? { cursor: "default" } : {}) }} onClick={takeMe}>Take Me To A Spot</button>}
-        {dirUrl && <a href={dirUrl} target="_blank" rel="noreferrer" style={bigBtn("#3B6FE0")}>{spotName && !spotTaken ? "Get Directions To Spot " + spotName : "Get Directions To Lot"}</a>}
+        {live && !going && <button type="button" disabled={noPick} style={{ ...bigBtn(noPick ? "#64748B" : GREEN), ...(noPick ? { cursor: "default" } : {}) }} onClick={takeMe}>Take Me To A Spot</button>}
+        {dirUrl && <a href={dirUrl} target="_blank" rel="noreferrer" style={bigBtn(going ? GREEN : "#3B6FE0")}>{going ? "Get Directions To Spot " + spotName : "Get Directions To Lot"}</a>}
+        {live && going && <button type="button" style={bigBtn("#3B6FE0")} onClick={takeMe}>Pick Another Spot</button>}
         </div>
         </div>
         {canEdit && (
