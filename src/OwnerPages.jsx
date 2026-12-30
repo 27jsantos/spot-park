@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { supabase } from "./supabaseClient";
 import { hourText, stayText, updatedText } from "./ownerStats";
 import { fetchLiveCams, camStatus, agoText, lastSeenText } from "./liveLot";
-import { CameraPicture, LotDiagram, MOVING } from "./LiveViews";
+import { CameraPicture, LotDiagram, MOVING, OFF_SPOT } from "./LiveViews";
 import { loadReport, hoursOf, lotDays, rowsToCsv, stayWords } from "./reports";
 import { loadLastDay, needsAttention, usualCarsByNow, versusUsual } from "./insights";
 import { CountBars, DayChart, DayBars, BusyTimes, busiestTime } from "./OwnerCharts";
@@ -200,7 +200,7 @@ export function LiveScreens({ lot }) {
           <CameraPicture cam={cam} />
           {status === "live" && <i key={cam.key} className="ow-scan" />}
           <span className="ow-tag"><i className="ow-dot" style={{ background: status === "live" ? "#2BF08A" : "#FF4D5E" }} />{when}</span>
-          <span className="ow-keys"><span><i style={{ background: "#2BF08A" }} />Open</span><span><i style={{ background: "#FF4D5E" }} />Taken</span>{cam.moving?.length > 0 && <span><i style={{ background: MOVING }} />Moving</span>}</span>
+          <span className="ow-keys"><span><i style={{ background: "#2BF08A" }} />Open</span><span><i style={{ background: "#FF4D5E" }} />Taken</span>{cam.moving?.length > 0 && <span><i style={{ background: MOVING }} />Moving</span>}{cam.offSpot?.length > 0 && <span><i style={{ background: OFF_SPOT }} />{cam.offSpot.length} Not In A Spot</span>}</span>
         </div>
       </section>
       <section className="ow-panel">

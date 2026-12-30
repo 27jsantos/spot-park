@@ -1,7 +1,7 @@
 // The two live pictures on the owner website: the camera photo with the AI's boxes,
 // and the lot drawn from straight above. Both come from the same scan, so the spots always match.
 import React, { useId, useLayoutEffect, useRef, useState } from "react";
-import { lotDrawing, marksOf, spotNames } from "./liveLot";
+import { lotDrawing, photoSpots, spotNames } from "./liveLot";
 
 // Zoom in on the parking spots instead of the sky. The picture area is twice as wide as it is tall.
 function zoom(cam) {
@@ -20,60 +20,30 @@ function zoom(cam) {
 
 // The corner marks around a spot or a car.
 const corners = (x, y, r, b, k) => `M${x} ${y + k}V${y}H${x + k}M${r - k} ${y}H${r}V${y + k}M${r} ${b - k}V${b}H${r - k}M${x + k} ${b}H${x}V${b - k}`;
-export const MOVING = "#4D94FF";
-
-// The best place for a name in a spot: the point furthest from its edges and from the cars in front of it.
-function clearest(q, cars) {
-  let best = null, most = 0;
-  for (let a = 1; a < 16; a++) for (let b = 1; b < 16; b++) {
-    const s = a / 16, t = b / 16, at = (k) => (q[0][k] * (1 - s) + q[3][k] * s) * (1 - t) + (q[1][k] * (1 - s) + q[2][k] * s) * t, x = at(0), y = at(1);
-    let far = Infinity;
-    q.forEach((p, k) => { const o = q[(k + 1) % 4]; far = Math.min(far, Math.abs((o[0] - p[0]) * (y - p[1]) - (o[1] - p[1]) * (x - p[0])) / Math.hypot(o[0] - p[0], o[1] - p[1])); });
-    for (const [l, u, r, d] of cars) far = Math.min(far, Math.hypot(Math.max(l - x, 0, x - r), Math.max(u - y, 0, y - d)));
-    if (far > most * 1.02) { most = far; best = [x, y]; }
-  }
-  return best;
-}
+export const MOVING = "#4D94FF"; // driving by
+export const OFF_SPOT = "#FF9F2E"; // parked where there is no spot
+const GREEN = "#2BF08A";
+const CarBox = ({ box: [x, y, r, b], color, fill }) => <><rect x={x} y={y} width={r - x} height={b - y} fill={color} fillOpacity={fill} /><path d={corners(x, y, r, b, Math.min(r - x, b - y) * 0.22)} fill="none" stroke={color} strokeWidth="2.5" vectorEffect="non-scaling-stroke" /></>;
 
 // plain = a small picture without spot names.
 export function CameraPicture({ cam, plain }) {
   const names = spotNames(cam); // open spots carry the same name here and on the diagram
   const view = zoom(cam), smallest = view.split(" ")[2] / 50, id = "ow-cut" + useId().replace(/\W/g, "");
-  const marks = marksOf(cam), cars = [...cam.preds.filter((p) => !p.empty).map((p) => [p.x - p.w / 2, p.y - p.h / 2, p.x + p.w / 2, p.y + p.h / 2]), ...(cam.moving || [])];
+  const { cars, open } = photoSpots(cam);
   return (
     <svg className="ow-cam" viewBox={view} preserveAspectRatio="xMidYMid slice" role="img" aria-label={`${cam.name} photo with ${cam.preds.filter((p) => p.empty).length} open spots in green`}>
       <defs><filter id="ow-tint"><feColorMatrix values=".30 .35 .10 0 0  .30 .42 .14 0 .02  .34 .48 .22 0 .06  0 0 0 1 0" /></filter></defs>
       <image filter="url(#ow-tint)" href={cam.uri} width={cam.width} height={cam.height} preserveAspectRatio="none" />
-      {marks && <mask id={id} maskUnits="userSpaceOnUse" x="0" y="0" width={cam.width} height={cam.height}><rect width={cam.width} height={cam.height} fill="#fff" />{cars.map(([x, y, r, b], i) => <rect key={i} x={x} y={y} width={r - x} height={b - y} fill="#000" />)}</mask>}
-      {cam.preds.map((p, i) => {
-        const x = p.x - p.w / 2, y = p.y - p.h / 2, r = x + p.w, b = y + p.h, k = Math.min(p.w, p.h) * 0.22;
-        const color = p.empty ? "#2BF08A" : "#FF4D5E";
-        const name = (x, y, size) => p.empty && !plain && <text x={x} y={y} dy=".36em" textAnchor="middle" fontSize={Math.max(smallest, size)} fontWeight="700" fill="#fff" stroke="#03130A" strokeWidth="3" paintOrder="stroke" vectorEffect="non-scaling-stroke">{names[i]}</text>;
-        // An open spot with known corners is colored on the ground itself, but never over a parked car.
-        if (p.empty && marks) {
-          const q = marks[i], cx = q.reduce((t, c) => t + c[0], 0) / 4, cy = q.reduce((t, c) => t + c[1], 0) / 4, shape = q.map(([x, y]) => [cx + (x - cx) * 0.88, cy + (y - cy) * 0.88]);
-          const [tx, ty] = clearest(shape, cars) || [cx, cy];
-          return (
-            <g key={i}>
-              <polygon points={shape.join(" ")} fill={color} fillOpacity=".42" stroke={color} strokeWidth="2.5" strokeLinejoin="round" vectorEffect="non-scaling-stroke" mask={`url(#${id})`} />
-              {name(tx, ty, Math.min(p.h * 0.5, p.w * 0.4))}
-            </g>
-          );
-        }
-        return (
-          <g key={i}>
-            <rect x={x} y={y} width={p.w} height={p.h} fill={color} fillOpacity={p.empty ? 0.34 : 0.12} />
-            <path d={corners(x, y, r, b, k)} fill="none" stroke={color} strokeWidth="2.5" vectorEffect="non-scaling-stroke" />
-            {name(p.x, p.y, Math.min(p.h * 0.5, p.w * 0.4))}
-          </g>
-        );
-      })}
-      {cam.moving?.map(([x, y, r, b], i) => (
-        <g key={"m" + i}>
-          <rect x={x} y={y} width={r - x} height={b - y} fill={MOVING} fillOpacity=".22" />
-          <path d={corners(x, y, r, b, Math.min(r - x, b - y) * 0.22)} fill="none" stroke={MOVING} strokeWidth="2.5" vectorEffect="non-scaling-stroke" />
-        </g>
-      ))}
+      <mask id={id} maskUnits="userSpaceOnUse" x="0" y="0" width={cam.width} height={cam.height}><rect width={cam.width} height={cam.height} fill="#fff" />{cars.map(([x, y, r, b], i) => <rect key={i} x={x} y={y} width={r - x} height={b - y} fill="#000" />)}</mask>
+      <g mask={`url(#${id})`}>
+        {open.map(({ i, shape, painted }) => { const [[x, y], , [r, b]] = shape; return painted
+          ? <polygon key={i} points={shape.join(" ")} fill={GREEN} fillOpacity=".42" stroke={GREEN} strokeWidth="2.5" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+          : <g key={i}><rect x={x} y={y} width={r - x} height={b - y} fill={GREEN} fillOpacity=".34" /><path d={corners(x, y, r, b, Math.min(r - x, b - y) * 0.22)} fill="none" stroke={GREEN} strokeWidth="2.5" vectorEffect="non-scaling-stroke" /></g>; })}
+      </g>
+      {cam.preds.map((p, i) => !p.empty && <CarBox key={i} box={[p.x - p.w / 2, p.y - p.h / 2, p.x + p.w / 2, p.y + p.h / 2]} color="#FF4D5E" fill=".12" />)}
+      {cam.moving?.map((box, i) => <CarBox key={"m" + i} box={box} color={MOVING} fill=".22" />)}
+      {cam.offSpot?.map((box, i) => <CarBox key={"o" + i} box={box} color={OFF_SPOT} fill=".22" />)}
+      {!plain && open.map(({ i, at: [x, y] }) => { const p = cam.preds[i]; return <text key={i} x={x} y={y} dy=".36em" textAnchor="middle" fontSize={Math.max(smallest, Math.min(p.h * 0.5, p.w * 0.4))} fontWeight="700" fill="#fff" stroke="#03130A" strokeWidth="3" paintOrder="stroke" vectorEffect="non-scaling-stroke">{names[i]}</text>; })}
     </svg>
   );
 }
@@ -163,13 +133,13 @@ export function LotArt({ d, pick, onPick, waiting }) {
       <g pointerEvents="none">
         {spots.map((s) => { const open = s.empty || s.i === pick; return <React.Fragment key={s.i}>{!open && !waiting && <Car s={s} few={few} />}</React.Fragment>; })}
       </g>
-      {cars.filter((c) => c.kind === "moving").map((c, i) => (
+      {cars.map((c, i) => { const [color, edge] = c.kind === "off" ? [OFF_SPOT, "#FFC27A"] : [MOVING, "#7FB8FF"]; return (
         <g key={"m" + i} pointerEvents="none">
-          <polygon points={pts(c.q.flat())} fill="none" stroke={MOVING} strokeWidth={wide * 0.16} strokeLinejoin="round" opacity=".18" />
-          <polygon points={pts(c.q.flat())} fill={MOVING} fillOpacity=".28" stroke="#7FB8FF" strokeWidth={Math.max(1.5, wide * 0.05)} strokeLinejoin="round" />
+          <polygon points={pts(c.q.flat())} fill="none" stroke={color} strokeWidth={wide * 0.16} strokeLinejoin="round" opacity=".18" />
+          <polygon points={pts(c.q.flat())} fill={color} fillOpacity=".28" stroke={edge} strokeWidth={Math.max(1.5, wide * 0.05)} strokeLinejoin="round" />
           <Car s={{ ...c, wide: c.wide / 0.74, long: c.long / 0.8 }} few={few} />
         </g>
-      ))}
+      ); })}
       <Greens d={d} />
       <g pointerEvents="none">{spots.map((s) => { const open = s.empty || s.i === pick || waiting; return <React.Fragment key={s.i}>{name(s, open && !waiting ? "#04210F" : "#FFFFFF", open ? font * 1.1 : small)}</React.Fragment>; })}</g>
     </>

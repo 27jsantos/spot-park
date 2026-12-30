@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from "react";
+import React, { useId, useState, useEffect } from "react";
 import { defaultLayout, fixLayout, blocks, spotId, rowName, cameraForRow } from "./lotLayout";
 import { LotArt, PAVED, useRoom } from "./LiveViews";
-import { fetchLiveCams, fetchApprovedSpots, camCounts, camStatus, agoText, lastSeenText, lotDrawing, nearestOpen, spotNames } from "./liveLot";
+import { fetchLiveCams, fetchApprovedSpots, camCounts, camStatus, agoText, lastSeenText, lotDrawing, nearestOpen, photoSpots, spotNames } from "./liveLot";
 
 // Live Lot View (option 7): the lot drawn from above. Cars show where spots are taken,
 // green "P" boxes show open spots. When a Lot Box camera is sending, it shows the real camera view instead.
@@ -10,6 +10,7 @@ export const NAVY = "#0d2c64";
 const GREEN = "#16A34A";
 const GOLD = "#F5B800";
 const BLUE = "#4D94FF"; // a car driving by: never counted as open or taken
+const ORANGE = "#FF9F2E"; // a car parked where there is no spot: it has its own count
 
 export function loadLayout(lot) {
   try {
@@ -82,7 +83,8 @@ export function LotGrid({ layout, mode, taken, target, selected, onTapSpot }) {
 // The real camera photo. Open spots glow green, cars get a red box,
 // the picked spot glows gold. Click a green spot to pick it.
 function CameraView({ cam, pick, onPick, small, dim }) {
-  const pct = (v, total) => (v / total) * 100 + "%";
+  const pct = (v, total) => (v / total) * 100 + "%", id = "cut" + useId().replace(/\W/g, ""), { cars, open } = photoSpots(cam);
+  const at = (x1, y1, x2, y2) => ({ position: "absolute", left: pct(x1, cam.width), top: pct(y1, cam.height), width: pct(x2 - x1, cam.width), height: pct(y2 - y1, cam.height), boxSizing: "border-box" });
   return (
     <div style={{ position: "relative", width: "100%", aspectRatio: small ? "3 / 2" : undefined, borderRadius: small ? 8 : 12, overflow: "hidden", lineHeight: 0, marginBottom: small ? 0 : 6 }}>
       {!small && pick !== null && pick !== undefined && cam.preds[pick] && (
@@ -92,20 +94,20 @@ function CameraView({ cam, pick, onPick, small, dim }) {
       )}
       <img src={cam.uri} alt={cam.name + " camera photo"} style={{ ...(small ? { width: "100%", height: "100%", display: "block" } : { width: "100%", display: "block" }), }} />
       {dim && <span style={{ position: "absolute", zIndex: 6, top: 6, right: 6, background: "#E5E7EB", color: "#374151", borderRadius: 10, padding: "3px 8px", fontSize: 11, fontWeight: 900, lineHeight: 1.2 }}>Offline</span>}
+      {/* Green for open spots, cut out wherever a car is in front of them */}
+      <svg viewBox={`0 0 ${cam.width} ${cam.height}`} preserveAspectRatio="none" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none" }} aria-hidden="true">
+        <mask id={id} maskUnits="userSpaceOnUse" x="0" y="0" width={cam.width} height={cam.height}><rect width={cam.width} height={cam.height} fill="#fff" />{cars.map(([x, y, r, b], i) => <rect key={i} x={x} y={y} width={r - x} height={b - y} fill="#000" />)}</mask>
+        <g mask={`url(#${id})`}>{open.map(({ i, shape }) => <polygon key={i} points={shape.join(" ")} fill={i === pick ? GOLD : "#22C55E"} fillOpacity={i === pick ? 0.55 : 0.45} stroke={i === pick ? GOLD : "#22C55E"} strokeWidth={small ? 1 : 3} vectorEffect="non-scaling-stroke" />)}</g>
+      </svg>
       {cam.preds.map((p, i) => {
-        const box = { position: "absolute", left: pct(p.x - p.w / 2, cam.width), top: pct(p.y - p.h / 2, cam.height), width: pct(p.w, cam.width), height: pct(p.h, cam.height), boxSizing: "border-box" };
-        const picked = i === pick;
+        const box = at(p.x - p.w / 2, p.y - p.h / 2, p.x + p.w / 2, p.y + p.h / 2);
         if (!p.empty) return <div key={i} style={{ ...box, border: (small ? 1 : 2) + "px solid #DC2626", pointerEvents: "none" }} />;
-        const look = { border: (small ? 1 : 3) + "px solid " + (picked ? GOLD : "#22C55E"), background: picked ? "rgba(245,184,0,0.55)" : "rgba(34,197,94,0.45)" };
-        if (small || !onPick) return <div key={i} style={{ ...box, ...look, pointerEvents: "none" }} />;
-        return (
-          <div key={i} role="button" tabIndex={0} aria-label={"Open Spot " + (i + 1)} onClick={() => onPick(i)} onKeyDown={(e) => { if (e.key === "Enter") onPick(i); }}
-            style={{ ...box, ...look, minWidth: 24, minHeight: 24, cursor: "pointer" }} />
-        );
+        if (small || !onPick) return null;
+        return <div key={i} role="button" tabIndex={0} aria-label={"Open Spot " + (i + 1)} onClick={() => onPick(i)} onKeyDown={(e) => { if (e.key === "Enter") onPick(i); }} style={{ ...box, minWidth: 24, minHeight: 24, cursor: "pointer" }} />;
       })}
-      {cam.moving.map(([x1, y1, x2, y2], i) => (
-        <div key={"m" + i} style={{ position: "absolute", left: pct(x1, cam.width), top: pct(y1, cam.height), width: pct(x2 - x1, cam.width), height: pct(y2 - y1, cam.height), boxSizing: "border-box", border: (small ? 1 : 3) + "px solid " + BLUE, background: "rgba(77,148,255,0.22)", pointerEvents: "none" }} />
-      ))}
+      {[[BLUE, "rgba(77,148,255,0.22)", cam.moving], [ORANGE, "rgba(255,159,46,0.22)", cam.offSpot || []]].map(([color, fill, list]) => list.map((b, i) => (
+        <div key={color + i} style={{ ...at(...b), border: (small ? 1 : 3) + "px solid " + color, background: fill, pointerEvents: "none" }} />
+      )))}
     </div>
   );
 }
@@ -126,9 +128,9 @@ function MiniDiagram({ cams }) {
 // Diagram built from the camera: dark red with a car = taken, green = open, gold = your spot. Every spot has its name, like "F4".
 // Every row sits where it is in the photo and leans the same way, and all spots are the same size.
 // waiting = no camera yet, so every spot is gray with its name.
-function CamDiagram({ cam, pick, onPick, waiting }) {
+function CamDiagram({ cam, pick, onPick, waiting, cars }) {
   const [box, room] = useRoom({ width: 340 });
-  const d = lotDrawing(cam, { width: room.width, most: 60 }, 30); // a very wide lot slides sideways, so its spots stay big enough to tap
+  const d = lotDrawing(cam, { width: room.width, most: 60, cars }, 30); // a very wide lot slides sideways, so its spots stay big enough to tap
   return (
     <div style={{ background: PAVED, borderRadius: 14, boxSizing: "border-box", width: "100%", overflow: "hidden", paddingBottom: waiting ? 0 : 10 }}>
       {!d.spots.length && <div style={{ color: "#FFFFFF", textAlign: "center", fontWeight: 700, padding: 20 }}>No Spots Found Yet</div>}
@@ -184,7 +186,10 @@ export default function LotMap({ lot, onBack, canEdit, onEdit }) {
   const noCount = status === "dark" || status === "offline" || (!status && !byOwner);
   const open = camNow && camNow.total > 0 ? camNow.open : ownerOpen || 0;
   const total = camNow && camNow.total > 0 ? camNow.total : ownerTotal;
-  const showsMoving = (curCam ? [curCam] : curTab === "all" ? photos : []).some((c) => c.moving.length > 0);
+  // Which cameras the guide speaks about. The drawing shows these cars to the owner, while the cameras are live.
+  const shown = curCam ? [curCam] : curTab === "all" ? photos : curTab === "diagram" && canEdit && !noCount ? cams || [] : [];
+  const offSpot = shown.reduce((n, c) => n + c.offSpot.length, 0);
+  const showsMoving = shown.some((c) => c.moving.length > 0);
   const pickIn = (cam) => (pick && pick.cam === cam.key ? pick.i : null);
   const choose = (cam) => (i) => setPick({ cam: cam.key, i });
   const pickedCam = pick && cams.find((c) => c.key === pick.cam);
@@ -258,7 +263,7 @@ export default function LotMap({ lot, onBack, canEdit, onEdit }) {
                 {cams.map((c) => (
                   <div key={c.key}>
                     {many && <div style={{ fontSize: 14, fontWeight: 800, marginBottom: 4 }}>{c.name}</div>}
-                    <CamDiagram cam={c} pick={pickIn(c)} onPick={noCount ? undefined : choose(c)} />
+                    <CamDiagram cam={c} pick={pickIn(c)} onPick={noCount ? undefined : choose(c)} cars={canEdit && !noCount} />
                   </div>
                 ))}
               </div>
@@ -274,7 +279,7 @@ export default function LotMap({ lot, onBack, canEdit, onEdit }) {
           </>
         )}
         {live ? <div style={{ display: "flex", justifyContent: "center", gap: 18, margin: "12px 0 10px" }}>
-          {leg("#22C55E", "Open")}{leg("#DC2626", "Taken")}{showsMoving && leg(BLUE, "Moving")}{leg(GOLD, "Your Spot")}
+          {leg("#22C55E", "Open")}{leg("#DC2626", "Taken")}{showsMoving && leg(BLUE, "Moving")}{offSpot > 0 && leg(ORANGE, offSpot + " Not In A Spot")}{leg(GOLD, "Your Spot")}
         </div> : <div style={{ height: 14 }} />}
         {live && !noCount && pickedCam && (
           <div style={card}>

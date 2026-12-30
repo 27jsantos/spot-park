@@ -8,7 +8,7 @@ const here = path.dirname(fileURLToPath(import.meta.url)), at = (p) => path.join
 const load = async (file) => import("data:text/javascript;base64," + Buffer.from(fs.readFileSync(file, "utf8").replace(/^import .*supabaseClient.*$/m, "const supabase = globalThis.fakeDb;").replace(/^import .*lotScenes.*$/m, "const SCENES = globalThis.scenes;")).toString("base64"));
 const src = fs.existsSync(at("src/liveLot.js")) ? "src/" : "";
 const { SCENES } = await load(at(src + "lotScenes.js")); globalThis.scenes = SCENES;
-const { lotDrawing, lotPlan, diagramRows, spotNames, camCounts } = await load(at(src + "liveLot.js"));
+const { lotDrawing, lotPlan, diagramRows, spotNames, camCounts, photoSpots } = await load(at(src + "liveLot.js"));
 const { defaultLayout, fixLayout, allSpots } = await load(at(src + "lotLayout.js"));
 const LOTS = JSON.parse(fs.readFileSync(path.join(here, "lots.json"), "utf8"));
 
@@ -174,6 +174,27 @@ run("the drawing stays still when cars come and go", () => {
 run("very big lots are fast, and names that can't be read are left out", () => {
   const cam = camOf(made(12, 20, 36)), was = performance.now(), d = lotDrawing(cam, { width: 527, height: 367 });
   must(performance.now() - was < 1500, "took too long: " + Math.round(performance.now() - was) + " ms"); must(d.spots.length === 720 && (d.font === 0 || d.font >= 7), "names");
+});
+run("cars that are not in a spot: orange or blue, never on a spot, a tree or each other, and never counted", () => {
+  const inside = ([x, y], q) => q.every((a, i) => { const b = q[(i + 1) % 4]; return (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]) >= 0; }) || q.every((a, i) => { const b = q[(i + 1) % 4]; return (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]) <= 0; });
+  const dots = (q) => { const o = []; for (let i = 1; i < 8; i++) for (let j = 1; j < 8; j++) { const u = i / 8, v = j / 8, m = (k) => (q[0][k] * (1 - u) + q[1][k] * u) * (1 - v) + (q[3][k] * (1 - u) + q[2][k] * u) * v; o.push([m(0), m(1)]); } return o; };
+  let shown = 0, asked = 0;
+  for (const [n, l] of [...Object.entries(LOTS.real), ...Object.entries(LOTS.examples)]) for (const scene of [null, SCENES["1"]]) for (let k = 0; k < 8; k++) {
+    const w = l.width, h = l.height, some = (m) => Array.from({ length: m }, () => { const x = rnd() * 0.85 * w, y = rnd() * 0.85 * h; return [x, y, x + 0.08 * w, y + 0.08 * h]; });
+    const base = { ...camOf(l), key: n + "loose" + !!scene, scene }, cam = { ...base, moving: some(k % 3), offSpot: some(1 + (k % 2)) }, d = lotDrawing(cam, { width: 700, height: 420, cars: true });
+    asked += cam.moving.length + cam.offSpot.length; shown += d.cars.length;
+    must(camCounts([{ ...cam, time: new Date() }]).open === camCounts([{ ...base, time: new Date() }]).open, n + ": the count changed");
+    must(!lotDrawing(cam, { width: 700, height: 420 }).cars.length, n + ": cars where nobody asked for them");
+    d.cars.forEach((c, i) => {
+      must(c.kind === "off" || c.kind === "moving", n + ": kind");
+      must(d.spots.every((s) => !dots(c.q).some((p) => inside(p, s.q))), n + ": a car on a spot");
+      must(d.cars.every((o, j) => i === j || !dots(c.q).some((p) => inside(p, o.q))), n + ": two cars on each other");
+      must((d.scene.trees || []).every(([x, y]) => !inside([x * d.scale + d.left, y * d.scale + d.top], c.q)), n + ": a car under a tree");
+    });
+    const p = photoSpots(cam);
+    must(p.cars.length === cam.preds.filter((s) => !s.empty).length + cam.moving.length + cam.offSpot.length, n + ": green is not cut out of every car");
+  }
+  must(shown >= 0.98 * asked, `only ${shown} of ${asked} cars drawn`);
 });
 run("a plan that doesn't fit the boxes is not used", () => { const l = made(0, 2, 8); check("short plan", camOf(l, l.boxes, l.plan.slice(1))); });
 run("two cameras: each has its own drawing, and the counts add up", () => {

@@ -21,6 +21,7 @@ function toCam(data) {
     width: data.width || 1, height: data.height || 1,
     preds: (data.boxes || []).map(([x1, y1, x2, y2, empty], i) => ({ x: (x1 + x2) / 2, y: (y1 + y2) / 2, w: x2 - x1, h: y2 - y1, empty: !!empty, plan: data.plan?.length === data.boxes.length ? data.plan[i] : null })),
     moving: data.moving || [], // cars driving by, [left, top, right, bottom]. Never counted as open or taken
+    offSpot: data.off_spot || [], // cars parked where there is no spot, boxes like moving. They have their own count, never open or taken
     drawing: data.drawing || SCENES[data.lot_id]?.drawing || null, // a lot's own finished drawing, with trees and islands. Only when someone made one for it
     scene: SCENES[data.lot_id] || null, // what is really around its spots, marked by hand from its photo
     time: new Date(t),
@@ -73,7 +74,7 @@ export async function fetchApprovedSpots(lotId) {
     const { data } = await supabase.from("lot_spots").select("cam_order, spots").eq("lot_id", lotId).order("cam_order");
     return (data || []).filter((d) => d.spots && d.spots.length).map((d) => {
       const height = 1000, width = height * (d.spots[0].ratio || 16 / 9);
-      return { key: "new" + d.cam_order, name: "Camera " + d.cam_order, width, height, moving: [], preds: d.spots.map(({ box: [x1, y1, x2, y2] }) => ({ x: ((x1 + x2) / 2) * width, y: ((y1 + y2) / 2) * height, w: (x2 - x1) * width, h: (y2 - y1) * height, empty: false, plan: null })) };
+      return { key: "new" + d.cam_order, name: "Camera " + d.cam_order, width, height, moving: [], offSpot: [], preds: d.spots.map(({ box: [x1, y1, x2, y2] }) => ({ x: ((x1 + x2) / 2) * width, y: ((y1 + y2) / 2) * height, w: (x2 - x1) * width, h: (y2 - y1) * height, empty: false, plan: null })) };
     });
   } catch (e) {
     return [];
@@ -345,7 +346,7 @@ export function lotPlan(cam) {
 export function lotDrawing(cam, room = { width: 600 }, small = 0) {
   if (!cam.preds.length) return { width: room.width, height: room.height || 0, spots: [], cars: [], scene: null, font: 0, scale: 1, left: 0, top: 0 };
   const names = spotNames(cam), lay = layoutOf(cam, names), { pitch } = lay, shapes = cam.preds.map((_, i) => lay.spots[names[i]]);
-  const cars = room.cars ? lay.cars && cam.moving?.length ? lay.cars.map((c) => ({ kind: "moving", ...c })) : looseCars(cam, shapes, pitch) : [];
+  const cars = room.cars ? lay.cars && cam.moving?.length ? lay.cars.map((c) => ({ kind: "moving", ...c })) : looseCars(cam, shapes, pitch, lay.trees || []) : [];
   // Room for a lane, also where no car drives right now, so the drawing stays still. The spots stay in the middle.
   const all = [...shapes.flatMap((s) => s.q), ...(lay.room || [])], edge = Math.min(12, 0.03 * room.width), box = around(all), more = around([...all, ...(room.cars ? lay.beside || [] : []), ...cars.flatMap((c) => c.q)]);
   const sx = lay.room ? 0 : Math.max(box.left - more.left, more.right - box.right), sy = lay.room ? 0 : Math.max(box.top - more.top, more.bottom - box.bottom);
@@ -393,6 +394,33 @@ function layoutOf(cam, names) {
 
 // The painted corners of every spot, when they are known: 8 numbers after its place and row. Otherwise null.
 export const marksOf = (cam) => (cam.preds.length && cam.preds.every((p) => p.plan?.length === 10 && p.plan.every(Number.isFinite)) ? cam.preds.map((p) => [2, 4, 6, 8].map((k) => [p.plan[k], p.plan[k + 1]])) : null);
+
+// What an open spot looks like on the photo: its painted shape when the corners are known, otherwise its box. Green never covers a car,
+// so "cars" is every car's box, to cut out of it. at = the clearest place for the spot's name.
+export function photoSpots(cam) {
+  const marks = marksOf(cam), box = (p) => [p.x - p.w / 2, p.y - p.h / 2, p.x + p.w / 2, p.y + p.h / 2];
+  const cars = [...cam.preds.filter((p) => !p.empty).map(box), ...(cam.moving || []), ...(cam.offSpot || [])];
+  const open = cam.preds.flatMap((p, i) => {
+    if (!p.empty) return [];
+    const [x, y, r, b] = box(p), q = marks ? marks[i] : [[x, y], [x, b], [r, b], [r, y]], c = mid(q), shape = marks ? q.map((v) => move(c, less(v, c), 0.88)) : q;
+    return [{ i, shape, painted: !!marks, at: clearest(shape, cars) || c }];
+  });
+  return { cars, open };
+}
+// The point in a shape that is furthest from its edges and from the cars in front of it. null = a car hides all of it.
+function clearest(q, cars) {
+  let best = null, most = 0;
+  const b = around(q), near = cars.filter(([l, u, r, d]) => l < b.right && r > b.left && u < b.bottom && d > b.top);
+  if (!near.length) return mid(q);
+  for (let i = 1; i < 16; i++) for (let j = 1; j < 16; j++) {
+    const p = move(move(q[0], less(q[3], q[0]), i / 16), less(move(q[1], less(q[2], q[1]), i / 16), move(q[0], less(q[3], q[0]), i / 16)), j / 16);
+    let far = Infinity;
+    q.forEach((a, k) => { const d = less(q[(k + 1) % 4], a), e = less(p, a); far = Math.min(far, Math.abs(d[0] * e[1] - d[1] * e[0]) / (Math.hypot(d[0], d[1]) || 1)); });
+    for (const [l, u, r, d] of near) far = Math.min(far, Math.hypot(Math.max(l - p[0], 0, p[0] - r), Math.max(u - p[1], 0, p[1] - d)));
+    if (far > most * 1.02) { most = far; best = p; }
+  }
+  return best;
+}
 
 // One spot, ready to draw. head = from its middle to the front of the car, as long as the spot is deep.
 function shapeOf(q, head, pitch, gray) {
@@ -587,12 +615,12 @@ function lanesOf(blocks, pitch, deep) {
 }
 
 // Cars that are not in a spot: driving by, or parked where there is no spot. Each keeps its place next to the closest spot, but never on one.
-function looseCars(cam, shapes, pitch) {
+function looseCars(cam, shapes, pitch, trees) {
   const f = 1320 / cam.width, out = [], foot = (p) => [p.x * f, (p.y + p.h / 2) * f];
   for (const [kind, list] of [["off", cam.offSpot || []], ["moving", cam.moving || []]]) for (const [x1, y1, x2, y2] of list) {
     const c = [((x1 + x2) / 2) * f, y2 * f], far = cam.preds.map((p) => Math.hypot(...less(foot(p), c))), i = far.indexOf(Math.min(...far)), near = shapes[i], d = less(c, foot(cam.preds[i])), k = pitch / Math.max(1, cam.preds[i].w * f);
     const at = move([near.x, near.y], d, Math.min(k, (3 * pitch) / Math.max(1, Math.hypot(...d)))), h = kind === "off" ? near.h : near.u[1] > 0 ? [-near.u[0], -near.u[1]] : near.u;
-    const free = (s) => shapes.every((o) => !push(s.q, o.q)) && out.every((o) => !push(s.q, o.q));
+    const free = (s) => shapes.every((o) => !push(s.q, o.q)) && out.every((o) => !push(s.q, o.q)) && trees.every(([x, y, r]) => away([x, y], s.q) > 0.8 * r);
     // The closest free place, looked for in circles around its own place.
     let best = null;
     for (let r = 0; r < 60 && !best; r++) for (let t = 0; t < (r ? 16 : 1) && !best; t++) { const a = (t * Math.PI) / 8, s = carAt(move(at, [Math.cos(a), Math.sin(a)], 0.12 * r * pitch), h, 0.7 * pitch); if (free(s)) best = s; }
